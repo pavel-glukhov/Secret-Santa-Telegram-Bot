@@ -10,12 +10,9 @@ from alembic import context
 from app.core.config.app_config import load_config
 
 config = context.config
-section = config.config_ini_section
 
-config.set_section_option(section, "DB_USER", load_config().db.user)
-config.set_section_option(section, "DB_PASS", load_config().db.password)
-config.set_section_option(section, "DB_HOST", load_config().db.host)
-config.set_section_option(section, "DB_NAME", load_config().db.name)
+# the same URL as the application uses (with the port); '%' is escaped for configparser
+config.set_main_option("sqlalchemy.url", load_config().db.postgres_url.replace('%', '%%'))
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)

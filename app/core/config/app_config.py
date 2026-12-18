@@ -5,6 +5,7 @@ from functools import lru_cache
 
 import yaml
 from dotenv import load_dotenv
+from sqlalchemy.engine import URL
 
 ROOT_PATH = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(__file__))))
 dotenv_path = os.path.join(ROOT_PATH, '.env')
@@ -50,12 +51,16 @@ class DataBaseConfig:
     max_overflow: int
 
     @property
-    def postgres_url(self):
-        return (f'postgresql+asyncpg://'
-                f'{self.user}:'
-                f'{self.password}'
-                f'@{self.host}/'
-                f'{self.name}')
+    def postgres_url(self) -> str:
+        # URL.create escapes special characters of the password
+        return URL.create(
+            drivername='postgresql+asyncpg',
+            username=self.user,
+            password=self.password,
+            host=self.host,
+            port=int(self.port) if self.port else None,
+            database=self.name,
+        ).render_as_string(hide_password=False)
 
 
 @dataclass
