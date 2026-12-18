@@ -47,3 +47,22 @@ async def non_text_input(message: types.Message,
                          lang: TranslationMainSchema):
     """A sticker, photo, etc. was sent where text is expected: the state is kept."""
     await message.answer(text=lang.messages.validation.text_expected)
+
+
+@router.callback_query(F.data.regexp(r'^.+_\d+$'))
+async def room_unavailable(callback: types.CallbackQuery,
+                           lang: TranslationMainSchema):
+    """
+    A room button nobody handled: the room was deleted or the user has no
+    access to it anymore (old messages keep their buttons).
+    """
+    logger.info(f"Unhandled room callback {callback.data!r} from {callback.from_user.id}")
+    await callback.answer()
+    if not isinstance(callback.message, types.Message):
+        return
+    await callback.message.edit_text(
+        text=lang.messages.validation.room_unavailable,
+        reply_markup=generate_inline_keyboard(
+            {lang.buttons.return_back_button: 'root_menu'}
+        )
+    )

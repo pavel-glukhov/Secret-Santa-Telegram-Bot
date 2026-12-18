@@ -29,6 +29,18 @@ async def join_to_room_inv_welcome_message(event: types.Message | types.Callback
         room_id = int(match.group(1))
 
     room = await RoomRepo(session).get(room_number=room_id)
+    if not room or room.is_closed:
+        text = lang.messages.rooms_menu.subscribe.room_is_not_exist_or_closed_invitation
+        keyboard_inline = generate_inline_keyboard(
+            {lang.buttons.return_back_button: 'root_menu'}
+        )
+        if isinstance(event, types.CallbackQuery):
+            await event.answer()
+            await event.message.edit_text(text=text, reply_markup=keyboard_inline)
+        else:
+            await event.answer(text=text, reply_markup=keyboard_inline)
+        return
+
     keyboard_inline = generate_inline_keyboard(
         {lang.buttons.enter_to_joined_room: f'room_invite_{room_id}'}
     )

@@ -1,4 +1,5 @@
 import logging
+import re
 
 from aiogram import F, Router, types
 from aiogram.filters import Command
@@ -64,15 +65,16 @@ async def start(message: types.Message, state: FSMContext,
     await root_menu(message, session=session, lang=lang, edit_message=False)
 
 
+INVITATION_PAYLOAD_RE = re.compile(r'room_(\d+)')
+
+
 def check_payload(message):
     """Checking of payload data if user went to the bot via invitation url"""
     parts = message.text.split(" ", maxsplit=1)
     if len(parts) == 2:
-        payload = parts[1]
-
-        if payload.startswith("room_"):
-            room_id = int(payload.removeprefix("room_"))
-            return {'room_id': room_id}
+        match = INVITATION_PAYLOAD_RE.fullmatch(parts[1].strip())
+        if match:
+            return {'room_id': int(match.group(1))}
     return None
 
 

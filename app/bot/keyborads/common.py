@@ -34,8 +34,7 @@ async def create_common_keyboards(message: types.Message,
 
     if user_rooms:
         for room in user_rooms:
-            owner = room.owner
-            is_owner = owner.user_id == user_id
+            is_owner = room.owner_id == user_id
             # add all users rooms' buttons
             keyboard_dict.update(
                 {
