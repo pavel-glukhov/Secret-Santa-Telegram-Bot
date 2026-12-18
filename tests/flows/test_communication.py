@@ -78,7 +78,7 @@ async def test_message_with_html_chars_is_delivered(tg, session):
     await tg.click(A, f"room_closed-con-rec_{ROOM}")
     await tg.send(A, "size < 42 & > 40")
     assert tg.api.errors == []
-    assert "size < 42 & > 40" in "\n".join(m.text for m in tg.messages(B))
+    assert "size < 42 & > 40" in tg.rendered_texts(B)
 
 
 async def test_sticker_instead_of_message_does_not_crash(tg, session):

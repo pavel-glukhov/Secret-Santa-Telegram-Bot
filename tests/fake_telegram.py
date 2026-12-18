@@ -13,6 +13,7 @@ broken requests fail in tests the way they fail in production:
 * Outgoing texts that still contain ``{placeholder}`` markers are recorded as
   violations (the fixture fails the test on teardown).
 """
+import html
 import itertools
 import json
 import re
@@ -70,6 +71,11 @@ def validate_html(text: str) -> None:
     if stack:
         raise FakeApiError(
             400, f"Bad Request: can't parse entities: can't find end tag corresponding to \"{stack[-1]}\"")
+
+
+def rendered(text: str) -> str:
+    """Text of an HTML message as the user sees it: tags removed, entities decoded."""
+    return html.unescape(TAG_RE.sub("", text))
 
 
 def validate_markup(markup: Any) -> None:
@@ -285,6 +291,10 @@ class TgClient:
 
     def messages(self, user_id: int) -> list[SentMessage]:
         return [m for m in self.api.outbox if m.chat_id == user_id]
+
+    def rendered_texts(self, user_id: int) -> str:
+        """All messages to the user joined, as displayed by Telegram (HTML rendered)."""
+        return "\n".join(rendered(m.text) for m in self.messages(user_id))
 
     def last_message(self, user_id: int) -> SentMessage | None:
         msgs = self.messages(user_id)
