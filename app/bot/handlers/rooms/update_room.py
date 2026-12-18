@@ -5,6 +5,7 @@ from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.bot.filters.rooms import RoomAccess
 from app.bot.keyborads.common import generate_inline_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
 from app.bot.states.rooms_states import ChangeRoomName
@@ -15,7 +16,7 @@ logger = logging.getLogger(__name__)
 router = Router()
 
 
-@router.callback_query(F.data.startswith('room_change-name'))
+@router.callback_query(F.data.startswith('room_change-name'), RoomAccess('owner'))
 async def update_room_name(callback: types.CallbackQuery,
                            state: FSMContext,
                            lang: TranslationMainSchema,
@@ -37,7 +38,8 @@ async def update_room_name(callback: types.CallbackQuery,
 
 
 @router.message(lambda message: len(message.text.lower()) > 16,
-                StateFilter(ChangeRoomName.waiting_for_room_name))
+                StateFilter(ChangeRoomName.waiting_for_room_name),
+                RoomAccess('owner'))
 async def process_change_room_name_invalid(message: types.Message,
                                            state: FSMContext,
                                            lang: TranslationMainSchema):
@@ -60,7 +62,7 @@ async def process_change_room_name_invalid(message: types.Message,
     )
 
 
-@router.message(ChangeRoomName.waiting_for_room_name)
+@router.message(ChangeRoomName.waiting_for_room_name, RoomAccess('owner'))
 async def update_room_name_get_value(message: types.Message,
                                      state: FSMContext,
                                      session: AsyncSession,

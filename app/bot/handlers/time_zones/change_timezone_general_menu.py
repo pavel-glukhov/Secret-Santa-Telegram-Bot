@@ -91,7 +91,13 @@ async def process_timezone_callback(callback: types.CallbackQuery,
                                     state: FSMContext,
                                     session: AsyncSession,
                                     lang: TranslationMainSchema):
-    timezone = callback.data.split(':')[-1]
+    timezone = callback.data.split(':', 1)[-1]
+    if timezone not in pytz.all_timezones_set:
+        # callback data comes from the client: never store an unknown timezone
+        logger.warning(f'Unknown timezone [{timezone}] from [{callback.from_user.id}]')
+        await callback.answer()
+        return
+
     state_data = await state.get_data()
     room_number = state_data.get('room_number')
 

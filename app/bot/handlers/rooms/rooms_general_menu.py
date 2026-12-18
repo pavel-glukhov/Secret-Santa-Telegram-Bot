@@ -3,6 +3,7 @@ import logging
 from aiogram import F, Router, types
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.bot.filters.rooms import RoomAccess
 from app.bot.handlers.formatters import profile_information_formatter
 from app.bot.keyborads.common import generate_inline_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
@@ -15,7 +16,7 @@ logger = logging.getLogger(__name__)
 router = Router()
 
 
-@router.callback_query(F.data.startswith('room_menu'))
+@router.callback_query(F.data.startswith('room_menu'), RoomAccess('member'))
 async def my_room(callback: types.CallbackQuery,
                   session: AsyncSession,
                   lang: TranslationMainSchema,

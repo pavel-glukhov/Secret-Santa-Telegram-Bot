@@ -4,6 +4,7 @@ from aiogram import F, Router, types
 from aiogram.fsm.context import FSMContext
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.bot.filters.rooms import RoomAccess
 from app.bot.keyborads.common import generate_inline_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
 from app.bot.states.rooms_states import ChangeOwner
@@ -16,7 +17,7 @@ logger = logging.getLogger(__name__)
 router = Router()
 
 
-@router.callback_query(F.data.startswith('room_change-owner'))
+@router.callback_query(F.data.startswith('room_change-owner'), RoomAccess('owner'))
 async def change_room_owner(callback: types.CallbackQuery,
                             state: FSMContext,
                             lang: TranslationMainSchema,
@@ -37,7 +38,7 @@ async def change_room_owner(callback: types.CallbackQuery,
     await state.set_state(ChangeOwner.waiting_for_owner_name)
 
 
-@router.message(ChangeOwner.waiting_for_owner_name)
+@router.message(ChangeOwner.waiting_for_owner_name, RoomAccess('owner'))
 async def process_changing_owner(message: types.Message,
                                  state: FSMContext,
                                  session: AsyncSession, lang: TranslationMainSchema):

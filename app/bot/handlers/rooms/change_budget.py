@@ -4,6 +4,7 @@ from aiogram import F, Router, types
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from sqlalchemy.ext.asyncio import AsyncSession
+from app.bot.filters.rooms import RoomAccess
 from app.bot.utils import safe_delete_message
 
 from app.bot.keyborads.common import generate_inline_keyboard
@@ -15,7 +16,7 @@ logger = logging.getLogger(__name__)
 router = Router()
 
 
-@router.callback_query(F.data.startswith('room_change-budget'))
+@router.callback_query(F.data.startswith('room_change-budget'), RoomAccess('owner'))
 async def change_room_budget(callback: types.CallbackQuery,
                              state: FSMContext,
                              lang: TranslationMainSchema,
@@ -39,7 +40,8 @@ async def change_room_budget(callback: types.CallbackQuery,
 
 @router.message(lambda message:
                 len(message.text.lower()) > 16,
-                StateFilter(ChangeBudget.waiting_for_budget))
+                StateFilter(ChangeBudget.waiting_for_budget),
+                RoomAccess('owner'))
 async def process_change_budget_invalid(message: types.Message,
                                         state: FSMContext,
                                         lang: TranslationMainSchema):
@@ -59,7 +61,7 @@ async def process_change_budget_invalid(message: types.Message,
     await bot_message.edit_text(text=message_text, reply_markup=keyboard_inline)
 
 
-@router.message(ChangeBudget.waiting_for_budget)
+@router.message(ChangeBudget.waiting_for_budget, RoomAccess('owner'))
 async def process_changing_budget(message: types.Message,
                                   state: FSMContext,
                                   session: AsyncSession,

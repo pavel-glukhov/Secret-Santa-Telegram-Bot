@@ -5,6 +5,7 @@ from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.bot.filters.rooms import RoomAccess
 from app.bot.keyborads.common import generate_inline_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
 from app.bot.states.rooms_states import DeleteRoom
@@ -16,7 +17,7 @@ logger = logging.getLogger(__name__)
 router = Router()
 
 
-@router.callback_query(F.data.startswith('room_delete'))
+@router.callback_query(F.data.startswith('room_delete'), RoomAccess('owner'))
 async def delete_room(callback: types.CallbackQuery,
                       state: FSMContext,
                       lang: TranslationMainSchema,
@@ -40,7 +41,8 @@ async def delete_room(callback: types.CallbackQuery,
 
 
 @router.message(lambda message: message.text.lower() not in ['confirm'],
-                StateFilter(DeleteRoom.waiting_conformation))
+                StateFilter(DeleteRoom.waiting_conformation),
+                RoomAccess('owner'))
 async def process_delete_room_invalid(message: types.Message,
                                       state: FSMContext,
                                       lang: TranslationMainSchema):
@@ -68,7 +70,8 @@ async def process_delete_room_invalid(message: types.Message,
 
 
 @router.message(lambda message: message.text.lower() in ['confirm'],
-                StateFilter(DeleteRoom.waiting_conformation))
+                StateFilter(DeleteRoom.waiting_conformation),
+                RoomAccess('owner'))
 async def completed_process_delete_room(message: types.Message,
                                         state: FSMContext,
                                         session: AsyncSession,

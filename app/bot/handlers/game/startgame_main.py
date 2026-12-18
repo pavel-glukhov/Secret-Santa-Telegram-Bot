@@ -12,6 +12,7 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 from dateutil.relativedelta import relativedelta
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.bot.filters.rooms import RoomAccess
 from app.bot.communication.result_mailing import send_result_of_game
 from app.bot.keyborads.common import generate_inline_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
@@ -25,7 +26,7 @@ logger = logging.getLogger(__name__)
 router = Router()
 
 
-@router.callback_query(F.data.startswith('room_start-game'))
+@router.callback_query(F.data.startswith('room_start-game'), RoomAccess('owner'))
 async def start_game(callback: types.CallbackQuery,
                      session: AsyncSession,
                      lang: TranslationMainSchema,
@@ -68,7 +69,7 @@ async def start_game(callback: types.CallbackQuery,
     )
 
 
-@router.callback_query(F.data.startswith('room_change-game-dt'))
+@router.callback_query(F.data.startswith('room_change-game-dt'), RoomAccess('owner'))
 async def start_datetime(callback: types.CallbackQuery,
                          state: FSMContext,
                          lang: TranslationMainSchema,
@@ -78,7 +79,7 @@ async def start_datetime(callback: types.CallbackQuery,
     await callback.message.edit_text(text=lang.messages.game_menu.start_game.choose_date)
 
 
-@router.message(DateTimePicker.picking_datetime, F.text)
+@router.message(DateTimePicker.picking_datetime, F.text, RoomAccess('owner'))
 async def datetime_selected(message: Message,
                             state: FSMContext,
                             session: AsyncSession,

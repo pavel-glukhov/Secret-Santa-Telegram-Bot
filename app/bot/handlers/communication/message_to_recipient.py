@@ -4,6 +4,7 @@ from aiogram import F, Router, types
 from aiogram.fsm.context import FSMContext
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.bot.filters.rooms import RoomAccess
 from app.bot.communication.telegram_messaging import safe_send_message
 from app.bot.handlers.communication.general_first_message import \
     send_first_message_to_user
@@ -27,7 +28,7 @@ async def message_to_santa_no_edit(callback: types.CallbackQuery,
     await message_to_recipient(callback, state, lang, edit_message=False)
 
 
-@router.callback_query(F.data.startswith('room_closed-con-rec'))
+@router.callback_query(F.data.startswith('room_closed-con-rec'), RoomAccess('participant'))
 async def message_to_recipient(callback: types.CallbackQuery,
                                state: FSMContext,
                                lang: TranslationMainSchema,
@@ -36,7 +37,7 @@ async def message_to_recipient(callback: types.CallbackQuery,
     await send_first_message_to_user(callback, state, lang, room_number, edit_message, "recipient")
 
 
-@router.message(MessageToRecipient.waiting_message)
+@router.message(MessageToRecipient.waiting_message, RoomAccess('participant'))
 async def completed_message_to_santa(message: types.Message,
                                      state: FSMContext,
                                      session: AsyncSession,
