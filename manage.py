@@ -4,7 +4,7 @@ import logging
 from cryptography.fernet import Fernet
 import requests
 
-from app.core.config.app_config import load_config
+from app.core.config.app_config import load_config, webhook_settings
 from app.core.database.repo.users import UserRepo
 from app.core.database.sessions import get_session
 logger = logging.getLogger(__name__)
@@ -49,11 +49,17 @@ def remove_superuser(telegram_user_id):
 
 
 def register_webhook():
-    url = (
-        f'https://api.telegram.org/bot{load_config().bot.token}/'
-        f'setWebhook?url={load_config().web.domain_name}/bot/')
-    
-    response = requests.get(url)
+    """Point the webhook to the path the webhook runtime listens on."""
+    config = load_config()
+    params = {'url': webhook_settings(config)['webhook_url']}
+    if config.web.webhook_secret:
+        params['secret_token'] = config.web.webhook_secret
+
+    response = requests.post(
+        f'https://api.telegram.org/bot{config.bot.token}/setWebhook',
+        data=params,
+        timeout=10,
+    )
     data = response.json()
     print(f'Result: {data.get("result")}')
     print(f'Result: {data.get("description")}')
