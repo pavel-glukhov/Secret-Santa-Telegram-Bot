@@ -49,7 +49,7 @@ async def non_text_input(message: types.Message,
     await message.answer(text=lang.messages.validation.text_expected)
 
 
-@router.callback_query(F.data.regexp(r'^.+_\d+$'))
+@router.callback_query(F.data.regexp(r'^room_[\w-]+_\d+$'))
 async def room_unavailable(callback: types.CallbackQuery,
                            lang: TranslationMainSchema):
     """

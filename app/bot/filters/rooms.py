@@ -7,7 +7,9 @@ room action is therefore guarded by RoomAccess.
 
 The room number is taken from the callback data (``..._<room_number>``) or,
 for messages sent during an FSM flow, from the ``room_number`` stored in the
-FSM data by the callback that started the flow.
+FSM data by the callback that started the flow. Buttons shown inside a flow
+(e.g. calendar days) whose data does not end with the room number use
+``room_from_state=True``.
 """
 import logging
 from typing import Literal
@@ -39,11 +41,15 @@ class RoomAccess(Filter):
     member      -- the user is a member of the room (owner included unless
                    allow_owner=False)
     participant -- the user took part in the room's draw
+
+    room_from_state -- for callbacks, take the room number from the FSM data
+                       instead of the callback data
     """
 
-    def __init__(self, role: Role, allow_owner: bool = True):
+    def __init__(self, role: Role, allow_owner: bool = True, room_from_state: bool = False):
         self.role = role
         self.allow_owner = allow_owner
+        self.room_from_state = room_from_state
 
     async def __call__(self,
                        event: CallbackQuery | Message,
@@ -62,9 +68,8 @@ class RoomAccess(Filter):
             )
         return allowed
 
-    @staticmethod
-    async def _room_number(event: CallbackQuery | Message, state: FSMContext) -> int | None:
-        if isinstance(event, CallbackQuery):
+    async def _room_number(self, event: CallbackQuery | Message, state: FSMContext) -> int | None:
+        if isinstance(event, CallbackQuery) and not self.room_from_state:
             return parse_room_number(event.data)
         value = (await state.get_data()).get('room_number')
         return int(value) if value is not None and str(value).isdigit() else None

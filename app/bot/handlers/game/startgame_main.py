@@ -2,7 +2,7 @@ import asyncio
 import logging
 import random
 from calendar import monthrange
-from datetime import date, datetime
+from datetime import date, datetime, time, timedelta
 
 import pytz
 from aiogram import F, Router, types
@@ -25,6 +25,18 @@ from app.core.scheduler.operations import TaskScheduler
 logger = logging.getLogger(__name__)
 
 router = Router()
+
+# Time ranges offered after a day is chosen; the draw time is random inside the range.
+TIME_RANGES = (
+    ("00:00", "06:00"),
+    ("06:00", "09:00"),
+    ("09:00", "12:00"),
+    ("12:00", "15:00"),
+    ("15:00", "18:00"),
+    ("18:00", "21:00"),
+    ("21:00", "00:00"),
+)
+TYPED_DATETIME_FORMAT = "%Y-%m-%d %H:%M"
 
 
 @router.callback_query(F.data.startswith('room_start-game'), RoomAccess('owner'))
@@ -73,93 +85,114 @@ async def start_game(callback: types.CallbackQuery,
 @router.callback_query(F.data.startswith('room_change-game-dt'), RoomAccess('owner'))
 async def start_datetime(callback: types.CallbackQuery,
                          state: FSMContext,
+                         session: AsyncSession,
                          lang: TranslationMainSchema,
                          room_number: int):
     await state.update_data(room_number=room_number)
     await state.set_state(DateTimePicker.picking_datetime)
-    await callback.message.edit_text(text=lang.messages.game_menu.start_game.choose_date)
+    today = (await _user_now(session, callback.from_user.id)).date()
+    await callback.message.edit_text(
+        text=lang.messages.game_menu.start_game.choose_date,
+        reply_markup=_generate_calendar(today.year, today.month, today, lang)
+    )
+
+
+@router.callback_query(DateTimePicker.picking_datetime, F.data.startswith('cal_month_'),
+                       RoomAccess('owner', room_from_state=True))
+async def calendar_change_month(callback: CallbackQuery,
+                                session: AsyncSession,
+                                lang: TranslationMainSchema):
+    await callback.answer()
+    try:
+        _, _, year, month = callback.data.split("_")
+        month_start = date(int(year), int(month), 1)
+    except ValueError:
+        return
+    today = (await _user_now(session, callback.from_user.id)).date()
+    if month_start < today.replace(day=1):
+        return
+    await callback.message.edit_text(
+        text=lang.messages.game_menu.start_game.choose_date,
+        reply_markup=_generate_calendar(month_start.year, month_start.month, today, lang)
+    )
+
+
+@router.callback_query(DateTimePicker.picking_datetime, F.data.startswith('cal_day_'),
+                       RoomAccess('owner', room_from_state=True))
+async def calendar_day_selected(callback: CallbackQuery,
+                                state: FSMContext,
+                                session: AsyncSession,
+                                lang: TranslationMainSchema):
+    await callback.answer()
+    try:
+        selected_day = date.fromisoformat(callback.data.removeprefix('cal_day_'))
+    except ValueError:
+        return
+    now = (await _user_now(session, callback.from_user.id)).replace(tzinfo=None)
+    if selected_day < now.date():
+        return
+
+    await state.update_data(selected_date=selected_day.isoformat())
+    await callback.message.edit_text(
+        text=format_html(lang.messages.game_menu.start_game.choose_time,
+                         date=selected_day.strftime("%d.%m.%Y")),
+        reply_markup=_generate_time_ranges_keyboard(selected_day, now, lang)
+    )
+
+
+@router.callback_query(DateTimePicker.picking_datetime, F.data.startswith('cal_time_'),
+                       RoomAccess('owner', room_from_state=True))
+async def calendar_time_selected(callback: CallbackQuery,
+                                 state: FSMContext,
+                                 session: AsyncSession,
+                                 lang: TranslationMainSchema):
+    await callback.answer()
+    state_data = await state.get_data()
+    try:
+        _, _, start, end = callback.data.split("_")
+        selected_day = date.fromisoformat(state_data['selected_date'])
+        start_time, end_time = _parse_hhmm(start), _parse_hhmm(end)
+    except (KeyError, ValueError):
+        return
+
+    now = (await _user_now(session, callback.from_user.id)).replace(tzinfo=None)
+    draw_at = _random_draw_time(selected_day, start_time, end_time, now)
+    text, keyboard = await _apply_draw_time(
+        session, state, lang,
+        room_number=state_data['room_number'],
+        user_id=callback.from_user.id,
+        # a range that is already over is refused by _apply_draw_time as a past time
+        draw_at_local=draw_at or datetime.combine(selected_day, start_time),
+    )
+    await callback.message.edit_text(text=text, reply_markup=keyboard)
 
 
 @router.message(DateTimePicker.picking_datetime, F.text, RoomAccess('owner'))
-async def datetime_selected(message: Message,
-                            state: FSMContext,
-                            session: AsyncSession,
-                            lang: TranslationMainSchema):
+async def datetime_typed(message: Message,
+                         state: FSMContext,
+                         session: AsyncSession,
+                         lang: TranslationMainSchema):
     try:
-        gdt = datetime.fromisoformat(message.text.strip())
+        typed = datetime.fromisoformat(message.text.strip())
     except ValueError:
-        now = datetime.now()
-        await message.answer(text=lang.messages.game_menu.start_game.choose_time + f" (now {now})")
+        tomorrow_evening = datetime.combine(
+            (await _user_now(session, message.from_user.id)).date() + timedelta(days=1),
+            time(18, 0)
+        )
+        await message.answer(text=format_html(
+            lang.messages.game_menu.start_game.invalid_datetime,
+            example=tomorrow_evening.strftime(TYPED_DATETIME_FORMAT)
+        ))
         return
-    selected_date = f'{gdt.year}.{gdt.month}.{gdt.day}'
-    await state.update_data(selected_date=selected_date)
-    semaphore = asyncio.Semaphore(1)
-    user_data = await state.get_data()
-    selected_date = user_data.get("selected_date")
-    room_number = user_data.get("room_number")
-    user = await UserRepo(session).get_user_or_none(message.chat.id)
-    user_timezone = user.timezone
-    desired_time = f"{gdt.hour:02d}:{gdt.minute:02d}"
-    timezone = pytz.timezone(user_timezone) if user_timezone else None
-    selected_date_time = datetime.strptime(
-        f'{selected_date} {desired_time}', "%Y.%m.%d %H:%M"
+
+    state_data = await state.get_data()
+    text, keyboard = await _apply_draw_time(
+        session, state, lang,
+        room_number=state_data['room_number'],
+        user_id=message.from_user.id,
+        draw_at_local=typed.replace(tzinfo=None, second=0, microsecond=0),
     )
-    datetime_obj = _convert_datetime_with_timezone(selected_date_time, timezone) if timezone else selected_date_time
-    current_time = (datetime.now(timezone) if timezone else datetime.now())
-
-    if datetime_obj > current_time:
-        if task := TaskScheduler().get_task(task_id=room_number):
-            task.remove()
-
-        TaskScheduler().add_task(
-            task_func=send_result_of_game,
-            # timezone-aware when the user has a timezone, otherwise server local time
-            date_time=datetime_obj,
-            task_id=room_number,
-            room_number=room_number,
-            semaphore=semaphore
-        )
-
-        await RoomRepo(session).update(
-            room_number,
-            started_at=datetime.now(),
-            closed_at=None, is_closed=False
-        )
-        return_back_button = lang.buttons.return_back_button
-
-        keyboard_inline = generate_inline_keyboard(
-            {
-                return_back_button: f"room_menu_{room_number}"
-            }
-        )
-        message_text = format_html(lang.messages.game_menu.start_game.time_set_to,
-            datetime_set_to=selected_date_time.strftime("%d %b %Y")
-        )
-
-        await message.answer(
-            text=message_text,
-            reply_markup=keyboard_inline
-        )
-
-        await state.clear()
-        return None
-
-    back_to_set_datetime = lang.buttons.game_menu.room_change_game_dt
-    cancel_button = lang.buttons.cancel_button
-
-    keyboard_inline = generate_inline_keyboard(
-        {back_to_set_datetime: f"room_change-game-dt_{room_number}",
-         cancel_button: 'cancel'}
-    )
-
-    current_time_str = current_time.strftime("%Y.%m.%d %H:%M")
-    datetime_obj_str = datetime_obj.strftime("%Y.%m.%d %H:%M")
-
-    message_text = format_html(lang.messages.game_menu.start_game.expired_datetime,
-        current_time_str=current_time_str,
-        datetime_obj_str=datetime_obj_str,
-    )
-    await message.answer(text=message_text, reply_markup=keyboard_inline)
+    await message.answer(text=text, reply_markup=keyboard)
 
 
 @router.callback_query(F.data == "ignore")
@@ -167,19 +200,66 @@ async def ignore_callback(callback: CallbackQuery):
     await callback.answer()
 
 
-async def _incorrect_data_format(
-        message: types.Message,
-        text: str,
-        keyboard_inline: types.InlineKeyboardMarkup) -> None:
-    await message.edit_text(
-        text=text,
-        reply_markup=keyboard_inline
+async def _apply_draw_time(session: AsyncSession,
+                           state: FSMContext,
+                           lang: TranslationMainSchema,
+                           room_number: int,
+                           user_id: int,
+                           draw_at_local: datetime) -> tuple[str, InlineKeyboardMarkup]:
+    """
+    Schedule the draw at draw_at_local (wall time of the user's timezone,
+    server time if the user has none). Returns the answer for the user.
+    """
+    timezone = await _user_timezone(session, user_id)
+    draw_at = timezone.localize(draw_at_local) if timezone else draw_at_local
+    current_time = datetime.now(timezone) if timezone else datetime.now()
+
+    if draw_at <= current_time:
+        keyboard_inline = generate_inline_keyboard(
+            {lang.buttons.game_menu.room_change_game_dt: f"room_change-game-dt_{room_number}",
+             lang.buttons.cancel_button: 'cancel'}
+        )
+        message_text = format_html(lang.messages.game_menu.start_game.expired_datetime,
+            current_time_str=current_time.strftime("%Y.%m.%d %H:%M"),
+            datetime_obj_str=draw_at.strftime("%Y.%m.%d %H:%M"),
+        )
+        return message_text, keyboard_inline
+
+    if task := TaskScheduler().get_task(task_id=room_number):
+        task.remove()
+    TaskScheduler().add_task(
+        task_func=send_result_of_game,
+        # timezone-aware when the user has a timezone, otherwise server local time
+        date_time=draw_at,
+        task_id=room_number,
+        room_number=room_number,
+        semaphore=asyncio.Semaphore(1)
     )
+    await RoomRepo(session).update(
+        room_number,
+        started_at=datetime.now(),
+        closed_at=None, is_closed=False
+    )
+    await state.clear()
+
+    keyboard_inline = generate_inline_keyboard(
+        {lang.buttons.return_back_button: f"room_menu_{room_number}"}
+    )
+    message_text = format_html(lang.messages.game_menu.start_game.time_set_to,
+        datetime_set_to=draw_at_local.strftime("%d %b %Y")
+    )
+    return message_text, keyboard_inline
 
 
-def _convert_datetime_with_timezone(datetime_obj: datetime,
-                                    timezone) -> datetime:
-    return timezone.localize(datetime_obj)
+async def _user_timezone(session: AsyncSession, user_id: int):
+    user = await UserRepo(session).get_user_or_none(user_id)
+    return pytz.timezone(user.timezone) if user and user.timezone else None
+
+
+async def _user_now(session: AsyncSession, user_id: int) -> datetime:
+    """Current time in the user's timezone (server time if it is not set)."""
+    timezone = await _user_timezone(session, user_id)
+    return datetime.now(timezone) if timezone else datetime.now()
 
 
 def _to_user_timezone(datetime_obj: datetime, timezone_name: str | None) -> datetime:
@@ -189,59 +269,91 @@ def _to_user_timezone(datetime_obj: datetime, timezone_name: str | None) -> date
     return datetime_obj
 
 
+def _parse_hhmm(value: str) -> time:
+    if len(value) != 4 or not value.isdigit():
+        raise ValueError(f"Invalid time: {value!r}")
+    return time(int(value[:2]), int(value[2:]))
+
+
+def _range_bounds(day: date, start: time, end: time) -> tuple[datetime, datetime]:
+    """A range ending at or before its start (21:00-00:00) ends on the next day."""
+    start_dt = datetime.combine(day, start)
+    end_dt = datetime.combine(day, end)
+    if end_dt <= start_dt:
+        end_dt += timedelta(days=1)
+    return start_dt, end_dt
+
+
+def _random_draw_time(day: date, start: time, end: time, now: datetime) -> datetime | None:
+    """
+    Random minute of the range on the given day that is still in the future
+    (now is naive wall time), None if the range is already over.
+    """
+    start_dt, end_dt = _range_bounds(day, start, end)
+    earliest = max(start_dt, now.replace(second=0, microsecond=0) + timedelta(minutes=1))
+    minutes = int((end_dt - earliest).total_seconds() // 60)
+    if minutes <= 0:
+        return None
+    return earliest + timedelta(minutes=random.randrange(minutes))
+
+
 def _generate_calendar(year: int,
                        month: int,
+                       today: date,
                        lang: TranslationMainSchema) -> InlineKeyboardMarkup:
+    """Month calendar; days before today cannot be chosen."""
     builder = InlineKeyboardBuilder()
-    month_name = date(year, month, 1).strftime("%B %Y")
+    month_start = date(year, month, 1)
+    prev_month = month_start - relativedelta(months=1)
+    next_month = month_start + relativedelta(months=1)
 
+    can_go_back = month_start > today.replace(day=1)
     builder.row(
-        InlineKeyboardButton(text="⬅️", callback_data=f"prev_{year}_{month}"),
-        InlineKeyboardButton(text=month_name, callback_data="ignore"),
-        InlineKeyboardButton(text="➡️", callback_data=f"next_{year}_{month}")
+        InlineKeyboardButton(
+            text="⬅️" if can_go_back else " ",
+            callback_data=f"cal_month_{prev_month.year}_{prev_month.month}" if can_go_back else "ignore"
+        ),
+        InlineKeyboardButton(text=f"{month:02d}.{year}", callback_data="ignore"),
+        InlineKeyboardButton(text="➡️", callback_data=f"cal_month_{next_month.year}_{next_month.month}")
     )
-    list_of_month_letters = lang.messages.game_menu.start_game.days_short
     builder.row(
-        *[InlineKeyboardButton(
-            text=d, callback_data="ignore") for d in list_of_month_letters]
+        *[InlineKeyboardButton(text=d, callback_data="ignore")
+          for d in lang.messages.game_menu.start_game.days_short]
     )
 
-    first_day = date(year, month, 1)
-    start_day = (first_day.weekday() + 1) % 7
-    total_days = monthrange(year, month)[1]
-
-    row = []
-    for _ in range(start_day):
-        row.append(InlineKeyboardButton(text=" ", callback_data="ignore"))
-
-    for day in range(1, total_days + 1):
-        row.append(InlineKeyboardButton(text=str(day), callback_data=f"date_{year}_{month}_{day}"))
+    # days_short starts with Monday, as date.weekday() does
+    row = [InlineKeyboardButton(text=" ", callback_data="ignore")
+           for _ in range(month_start.weekday())]
+    for day in range(1, monthrange(year, month)[1] + 1):
+        current = date(year, month, day)
+        if current < today:
+            row.append(InlineKeyboardButton(text="·", callback_data="ignore"))
+        else:
+            row.append(InlineKeyboardButton(text=str(day), callback_data=f"cal_day_{current.isoformat()}"))
         if len(row) == 7:
             builder.row(*row)
             row = []
-
     if row:
-        while len(row) < 7:
-            row.append(InlineKeyboardButton(text=" ", callback_data="ignore"))
+        row += [InlineKeyboardButton(text=" ", callback_data="ignore") for _ in range(7 - len(row))]
         builder.row(*row)
 
+    builder.row(InlineKeyboardButton(text=lang.buttons.cancel_button, callback_data="cancel"))
     return builder.as_markup()
 
 
-def _generate_time_ranges_keyboard(lang: TranslationMainSchema) -> InlineKeyboardMarkup:
-    ranges = [
-        ("00:00", "06:00"),
-        ("06:00", "09:00"),
-        ("09:00", "12:00"),
-        ("12:00", "15:00"),
-        ("15:00", "18:00"),
-        ("18:00", "21:00"),
-        ("21:00", "00:00"),
-    ]
+def _generate_time_ranges_keyboard(day: date,
+                                   now: datetime,
+                                   lang: TranslationMainSchema) -> InlineKeyboardMarkup:
+    """Ranges of the chosen day that are not over yet (now is naive wall time)."""
     builder = InlineKeyboardBuilder()
-    for start, end in ranges:
+    for start, end in TIME_RANGES:
+        start_time, end_time = time.fromisoformat(start), time.fromisoformat(end)
+        if _random_draw_time(day, start_time, end_time, now) is None:
+            continue
         label = lang.messages.game_menu.start_game.between.format(start=start, end=end)
-        builder.button(text=label, callback_data=f"time_{start}_{end}")
+        builder.button(text=label,
+                       callback_data=f"cal_time_{start.replace(':', '')}_{end.replace(':', '')}")
+    builder.button(text=lang.buttons.cancel_button, callback_data="cancel")
     builder.adjust(1)
     return builder.as_markup()
 

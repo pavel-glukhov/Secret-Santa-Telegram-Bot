@@ -117,7 +117,8 @@
           "time_set_to": "The mailing date is set for {datetime_set_to}",
           "expired_datetime": "❌ You have entered a past date. Please try again and specify a correct date and time for the draw. \n\n<b>Server time:</b> {current_time_str}\n<b>Your specified time:</b> {datetime_obj_str}",
           "msg_to_send": "<b>The mailing will be sent:</b> {time_to_send}",
-          "choose_date": "Ho-ho-ho! 🎅\n\nTo schedule the mailing time, please choose the desired day:",
+          "choose_date": "Ho-ho-ho! 🎅\n\nTo schedule the mailing time, choose the desired day in the calendar or send the date and time as <code>YYYY-MM-DD HH:MM</code>:",
+          "invalid_datetime": "Could not recognize the date. Choose a day in the calendar or send the date and time as <code>YYYY-MM-DD HH:MM</code>, for example <code>{example}</code>.",
           "choose_time": "You have selected the draw date: {date}\nNow choose the time range for result distribution:",
           "days_short": [
             "Mon",

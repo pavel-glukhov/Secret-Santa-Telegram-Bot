@@ -146,6 +146,7 @@ class StartGame(BaseModel):
     expired_datetime: str
     msg_to_send: str
     choose_date: str
+    invalid_datetime: str
     choose_time: str
     days_short: list
     between: str
