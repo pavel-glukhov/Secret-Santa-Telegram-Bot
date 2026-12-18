@@ -117,7 +117,9 @@ async def _prepare_data_to_send(
             {
                 'user_id': person.player['player_id'],
                 'text': message_text,
-                'player_language': player_language
+                'reply_markup': generate_inline_keyboard(
+                    {player_language.buttons.menu: "start_menu"}
+                ),
             }
         )
     return sending_data

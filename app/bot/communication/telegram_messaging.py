@@ -104,7 +104,7 @@ async def broadcaster(list_users: list) -> None:
                 continue
             tasks.append(safe_send_message(user_id=user['user_id'],
                                            text=user['text'],
-                                           reply_markup={user['player_language'].buttons.menu: "start_menu"}))
+                                           reply_markup=user.get('reply_markup')))
             await asyncio.sleep(.05)  # 20 messages per second
         results = await asyncio.gather(*tasks, return_exceptions=True)
         for result in results:

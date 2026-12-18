@@ -26,6 +26,19 @@ async def cancel_handler(callback: types.CallbackQuery,
 
 
 @router.callback_query(F.data == 'start_menu')
+async def start_menu(callback: types.CallbackQuery,
+                     state: FSMContext,
+                     session: AsyncSession,
+                     lang: TranslationMainSchema):
+    """
+    'Menu' button under notifications (draw results, etc.).
+    Opens the menu in a new message so the notification itself is kept.
+    """
+    await state.clear()
+    await callback.answer()
+    await root_menu(callback, session=session, lang=lang, edit_message=False)
+
+
 @router.message(Command(commands=["start"]))
 async def start(message: types.Message, state: FSMContext,
                 session: AsyncSession,
