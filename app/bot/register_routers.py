@@ -1,3 +1,4 @@
+from app.bot.handlers import fallback
 from app.bot.handlers.communication import (message_to_recipient,
                                             message_to_sender)
 from app.bot.handlers.game import startgame_main
@@ -62,3 +63,5 @@ def register_routers(dp) -> None:
     register_wishes_handlers(dp)
     register_communication_handlers(dp)
     register_room_handlers(dp)
+    # must be the last one: it gets only the updates nobody else handled
+    dp.include_router(fallback.router)

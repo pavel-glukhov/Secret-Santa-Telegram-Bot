@@ -12,6 +12,7 @@ from app.bot.handlers.communication.general_first_message import \
 from app.bot.keyborads.common import generate_inline_keyboard
 from app.bot.languages.loader import language_return_dataclass
 from app.bot.languages.schemes import TranslationMainSchema
+from app.bot.utils import safe_delete_message
 from app.bot.states.communication_states import MessageToSanta
 from app.core.database.repo.communication import CommunicationRepo
 from app.core.database.repo.game_result import GameResultRepo
@@ -40,7 +41,7 @@ async def message_to_santa(callback: types.CallbackQuery,
     await send_first_message_to_user(callback, state, lang, room_number, edit_message, "sender")
 
 
-@router.message(MessageToSanta.waiting_message, RoomAccess('participant'))
+@router.message(MessageToSanta.waiting_message, F.text, RoomAccess('participant'))
 async def completed_message_to_santa(message: types.Message,
                                      state: FSMContext, session: AsyncSession,
                                      lang: TranslationMainSchema):
@@ -48,7 +49,7 @@ async def completed_message_to_santa(message: types.Message,
     user_id = message.chat.id
     room = await RoomRepo(session).get(state_data['room_number'])
 
-    await message.delete()
+    await safe_delete_message(message, log_prefix="completed_message_to_santa")
 
     bot_message = state_data['bot_message_id']
     sender = await GameResultRepo(session).get_sender(room_id=room.number,

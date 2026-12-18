@@ -34,7 +34,7 @@ async def change_user_address(callback: types.CallbackQuery,
     await state.set_state(ChangeAddress.waiting_for_address_information)
 
 
-@router.message(ChangeAddress.waiting_for_address_information)
+@router.message(ChangeAddress.waiting_for_address_information, F.text)
 async def process_changing_owner(message: types.Message,
                                  state: FSMContext,
                                  session: AsyncSession,

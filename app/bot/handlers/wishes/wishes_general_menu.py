@@ -4,6 +4,8 @@ from aiogram import F, Router, types
 from aiogram.fsm.context import FSMContext
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.bot.utils import reply_text_too_long, safe_delete_message
+from app.bot.validation import WISH_MAX_LENGTH
 from app.bot.formatting import format_html
 from app.bot.filters.rooms import RoomAccess
 from app.bot.keyborads.common import generate_inline_keyboard
@@ -63,7 +65,7 @@ async def update_wishes(callback: types.CallbackQuery,
     await state.set_state(ChangeWish.waiting_for_wishes)
 
 
-@router.message(ChangeWish.waiting_for_wishes, RoomAccess('member'))
+@router.message(ChangeWish.waiting_for_wishes, F.text, RoomAccess('member'))
 async def process_updating_wishes(
         message: types.Message,
         state: FSMContext,
@@ -75,7 +77,9 @@ async def process_updating_wishes(
     wish = message.text
     user_id = message.chat.id
 
-    await message.delete()
+    await safe_delete_message(message, log_prefix="process_updating_wishes")
+    if len(wish) > WISH_MAX_LENGTH:
+        return await reply_text_too_long(bot_message, lang, WISH_MAX_LENGTH)
 
     keyboard_inline = generate_inline_keyboard(
         {

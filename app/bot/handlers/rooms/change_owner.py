@@ -39,7 +39,7 @@ async def change_room_owner(callback: types.CallbackQuery,
     await state.set_state(ChangeOwner.waiting_for_owner_name)
 
 
-@router.message(ChangeOwner.waiting_for_owner_name, RoomAccess('owner'))
+@router.message(ChangeOwner.waiting_for_owner_name, F.text, RoomAccess('owner'))
 async def process_changing_owner(message: types.Message,
                                  state: FSMContext,
                                  session: AsyncSession, lang: TranslationMainSchema):

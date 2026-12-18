@@ -287,7 +287,14 @@ class ResultMailing(BaseModel):
     separator: str
 
 
+class Validation(BaseModel):
+    text_expected: str
+    text_too_long: str
+    room_unavailable: str
+
+
 class Messages(BaseModel):
+    validation: Validation
     main_menu: MainMenu
     profile_menu: ProfileMenu
     rooms_menu: RoomsMenu

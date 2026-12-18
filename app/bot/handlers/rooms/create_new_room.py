@@ -1,17 +1,18 @@
 import logging
 
 from aiogram import F, Router, types
-from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.bot.validation import (ROOM_BUDGET_MAX_LENGTH, ROOM_NAME_MAX_LENGTH,
+                                WISH_MAX_LENGTH)
 from app.bot.formatting import format_html
 from app.bot.keyborads.common import generate_inline_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
 from app.bot.states.rooms_states import CreateRoom
 from app.core.config.app_config import load_config
 from app.core.database.repo.rooms import RoomRepo
-from app.bot.utils import safe_delete_message
+from app.bot.utils import reply_text_too_long, safe_delete_message
 
 logger = logging.getLogger(__name__)
 router = Router()
@@ -59,7 +60,7 @@ async def create_room(callback: types.CallbackQuery,
     await state.set_state(CreateRoom.waiting_for_room_name)
 
 
-@router.message(CreateRoom.waiting_for_room_name)
+@router.message(CreateRoom.waiting_for_room_name, F.text)
 async def process_name(message: types.Message,
                        state: FSMContext,
                        lang: TranslationMainSchema):
@@ -74,7 +75,7 @@ async def process_name(message: types.Message,
     keyboard_inline = generate_inline_keyboard(
         {cancel_button: 'cancel'})
 
-    if not len(room_name) < 17:
+    if len(room_name) > ROOM_NAME_MAX_LENGTH:
         cancel_button = lang.buttons.cancel_button
 
         keyboard_inline = generate_inline_keyboard(
@@ -94,9 +95,8 @@ async def process_name(message: types.Message,
     )
 
 
-@router.message(lambda message:
-                len(message.text) > 16,
-                StateFilter(CreateRoom.waiting_for_room_budget))
+@router.message(CreateRoom.waiting_for_room_budget,
+                F.text.len() > ROOM_BUDGET_MAX_LENGTH)
 async def process_budget_invalid(message: types.Message,
                                  state: FSMContext,
                                  lang: TranslationMainSchema):
@@ -120,7 +120,7 @@ async def process_budget_invalid(message: types.Message,
     )
 
 
-@router.message(CreateRoom.waiting_for_room_budget)
+@router.message(CreateRoom.waiting_for_room_budget, F.text)
 async def process_budget(message: types.Message,
                          state: FSMContext,
                          lang: TranslationMainSchema):
@@ -147,7 +147,7 @@ async def process_budget(message: types.Message,
     )
 
 
-@router.message(CreateRoom.waiting_for_room_wishes)
+@router.message(CreateRoom.waiting_for_room_wishes, F.text)
 async def process_wishes(message: types.Message,
                          state: FSMContext,
                          session: AsyncSession,
@@ -157,6 +157,9 @@ async def process_wishes(message: types.Message,
     await safe_delete_message(message, log_prefix="process_wishes")
     app_config = load_config()
     bot_message = state_data['bot_message_id']
+    if len(user_wishes) > WISH_MAX_LENGTH:
+        return await reply_text_too_long(bot_message, lang, WISH_MAX_LENGTH)
+
     keyboard_inline = generate_inline_keyboard(
         {lang.buttons.room_menu.main_buttons.menu: 'root_menu'}
     )

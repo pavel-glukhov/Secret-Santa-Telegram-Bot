@@ -4,10 +4,11 @@ from aiogram import F, Router, types
 from aiogram.fsm.context import FSMContext
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.bot.validation import FIRST_NAME_MAX_LENGTH, LAST_NAME_MAX_LENGTH
 from app.bot.keyborads.common import generate_inline_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
 from app.bot.states.profiles_states import ChangeUserName
-from app.bot.utils import safe_delete_message
+from app.bot.utils import reply_text_too_long, safe_delete_message
 from app.core.database.repo.users import UserRepo
 
 logger = logging.getLogger(__name__)
@@ -31,17 +32,19 @@ async def change_username(callback: types.CallbackQuery,
     await state.set_state(ChangeUserName.waiting_for_first_name)
 
 
-@router.message(ChangeUserName.waiting_for_first_name)
+@router.message(ChangeUserName.waiting_for_first_name, F.text)
 async def process_changing_first_name(message: types.Message,
                                       state: FSMContext,
                                       lang: TranslationMainSchema):
     first_name = message.text
-    await state.update_data(first_name=first_name)
-
     await safe_delete_message(message, log_prefix="process_changing_first_name")
 
     state_data = await state.get_data()
     bot_message = state_data['bot_message_id']
+    if len(first_name) > FIRST_NAME_MAX_LENGTH:
+        return await reply_text_too_long(bot_message, lang, FIRST_NAME_MAX_LENGTH)
+
+    await state.update_data(first_name=first_name)
 
     cancel_button = lang.buttons.cancel_button
     keyboard_inline = generate_inline_keyboard(
@@ -54,7 +57,7 @@ async def process_changing_first_name(message: types.Message,
     await state.set_state(ChangeUserName.waiting_for_last_name)
 
 
-@router.message(ChangeUserName.waiting_for_last_name)
+@router.message(ChangeUserName.waiting_for_last_name, F.text)
 async def process_changing_last_name(message: types.Message,
                                      state: FSMContext,
                                      session: AsyncSession,
@@ -66,6 +69,8 @@ async def process_changing_last_name(message: types.Message,
     bot_message = state_data.get('bot_message_id')
 
     await safe_delete_message(message, log_prefix="process_changing_last_name")
+    if len(last_name) > LAST_NAME_MAX_LENGTH:
+        return await reply_text_too_long(bot_message, lang, LAST_NAME_MAX_LENGTH)
 
     return_back_button = lang.buttons.return_back_button
     keyboard_inline = generate_inline_keyboard(

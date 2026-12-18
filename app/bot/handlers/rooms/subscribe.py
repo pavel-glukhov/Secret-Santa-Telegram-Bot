@@ -5,12 +5,13 @@ from aiogram import F, Router, types
 from aiogram.fsm.context import FSMContext
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.bot.validation import WISH_MAX_LENGTH
 from app.bot.formatting import format_html
 from app.bot.keyborads.common import (create_common_keyboards,
                                       generate_inline_keyboard)
 from app.bot.languages.schemes import TranslationMainSchema
 from app.bot.states.rooms_states import JoinRoom
-from app.bot.utils import safe_delete_message
+from app.bot.utils import reply_text_too_long, safe_delete_message
 from app.core.database.repo.rooms import RoomRepo
 from app.core.database.repo.wishes import WishRepo
 
@@ -101,7 +102,7 @@ async def join_room(callback: types.CallbackQuery,
     await state.set_state(JoinRoom.waiting_for_room_number)
 
 
-@router.message(JoinRoom.waiting_for_room_number)
+@router.message(JoinRoom.waiting_for_room_number, F.text)
 async def process_room_number(message: types.Message,
                               state: FSMContext,
                               session: AsyncSession,
@@ -216,7 +217,7 @@ async def _is_not_exists_room(message,
     )
 
 
-@router.message(JoinRoom.waiting_for_wishes)
+@router.message(JoinRoom.waiting_for_wishes, F.text)
 async def process_room_wishes(message: types.Message,
                               state: FSMContext,
                               session: AsyncSession,
@@ -228,6 +229,9 @@ async def process_room_wishes(message: types.Message,
     bot_message = state_data.get('bot_message_id')
 
     await safe_delete_message(message, log_prefix="process_room_wishes")
+
+    if len(wishes) > WISH_MAX_LENGTH:
+        return await reply_text_too_long(bot_message, lang, WISH_MAX_LENGTH)
 
     await RoomRepo(session).add_member(
         user_id=chat_id,

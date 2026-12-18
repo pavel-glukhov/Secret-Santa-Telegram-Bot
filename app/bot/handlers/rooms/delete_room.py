@@ -1,7 +1,6 @@
 import logging
 
 from aiogram import F, Router, types
-from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,6 +14,8 @@ from app.core.database.repo.rooms import RoomRepo
 from app.core.scheduler.operations import TaskScheduler
 
 logger = logging.getLogger(__name__)
+
+CONFIRMATION_WORD = 'confirm'
 router = Router()
 
 
@@ -41,8 +42,8 @@ async def delete_room(callback: types.CallbackQuery,
     await state.set_state(DeleteRoom.waiting_conformation)
 
 
-@router.message(lambda message: message.text.lower() not in ['confirm'],
-                StateFilter(DeleteRoom.waiting_conformation),
+@router.message(DeleteRoom.waiting_conformation,
+                F.text, F.text.lower() != CONFIRMATION_WORD,
                 RoomAccess('owner'))
 async def process_delete_room_invalid(message: types.Message,
                                       state: FSMContext,
@@ -70,8 +71,8 @@ async def process_delete_room_invalid(message: types.Message,
     )
 
 
-@router.message(lambda message: message.text.lower() in ['confirm'],
-                StateFilter(DeleteRoom.waiting_conformation),
+@router.message(DeleteRoom.waiting_conformation,
+                F.text.lower() == CONFIRMATION_WORD,
                 RoomAccess('owner'))
 async def completed_process_delete_room(message: types.Message,
                                         state: FSMContext,

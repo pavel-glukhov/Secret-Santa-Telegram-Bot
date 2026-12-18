@@ -37,7 +37,7 @@ async def change_phone_number(callback: types.CallbackQuery,
     await state.set_state(ChangePhoneNuber.waiting_for_phone_number)
 
 
-@router.message(ChangePhoneNuber.waiting_for_phone_number)
+@router.message(ChangePhoneNuber.waiting_for_phone_number, F.text)
 async def process_changing_owner(message: types.Message,
                                  state: FSMContext,
                                  session: AsyncSession,

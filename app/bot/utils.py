@@ -1,10 +1,16 @@
-from aiogram.exceptions import TelegramBadRequest
 import logging
+
+from aiogram import types
+from aiogram.exceptions import TelegramBadRequest
+
+from app.bot.formatting import format_html
+from app.bot.keyborads.common import generate_inline_keyboard
+from app.bot.languages.schemes import TranslationMainSchema
 
 logger = logging.getLogger(__name__)
 
 
-async def safe_delete_message(message: "types.Message", log_prefix: str = ""):
+async def safe_delete_message(message: types.Message, log_prefix: str = ""):
     """
     Attempts to safely delete a user or bot message.
     Logs a warning if the deletion fails, but does not interrupt execution.
@@ -18,3 +24,16 @@ async def safe_delete_message(message: "types.Message", log_prefix: str = ""):
         logger.warning(f"{log_prefix} Could not delete message {message.message_id}: {e}")
     except Exception as e:
         logger.error(f"{log_prefix} Error while deleting message {message.message_id}: {e}")
+
+
+async def reply_text_too_long(bot_message: types.Message,
+                              lang: TranslationMainSchema,
+                              max_length: int) -> None:
+    """
+    Tell the user that the text exceeds max_length; the FSM state is kept,
+    so the user can simply send a shorter text.
+    """
+    await bot_message.edit_text(
+        text=format_html(lang.messages.validation.text_too_long, max_length=max_length),
+        reply_markup=generate_inline_keyboard({lang.buttons.cancel_button: 'cancel'})
+    )
