@@ -50,7 +50,9 @@ async def start_game(callback: types.CallbackQuery,
         keyboard.pop(lang.buttons.game_menu.change_time_zone)
     else:
         if task:
-            time_to_send = task.next_run_time.strftime("%b-%d-%Y %H:%M")
+            time_to_send = _to_user_timezone(
+                task.next_run_time, user.timezone
+            ).strftime("%b-%d-%Y %H:%M")
             message_text = lang.messages.game_menu.start_game.msg_to_send.format(
                 time_to_send=time_to_send
             )
@@ -109,7 +111,8 @@ async def datetime_selected(message: Message,
 
         TaskScheduler().add_task(
             task_func=send_result_of_game,
-            date_time=selected_date_time,
+            # timezone-aware when the user has a timezone, otherwise server local time
+            date_time=datetime_obj,
             task_id=room_number,
             room_number=room_number,
             semaphore=semaphore
@@ -175,6 +178,13 @@ async def _incorrect_data_format(
 def _convert_datetime_with_timezone(datetime_obj: datetime,
                                     timezone) -> datetime:
     return timezone.localize(datetime_obj)
+
+
+def _to_user_timezone(datetime_obj: datetime, timezone_name: str | None) -> datetime:
+    """Show scheduler times in the user's timezone (server time if it is not set)."""
+    if timezone_name:
+        return datetime_obj.astimezone(pytz.timezone(timezone_name))
+    return datetime_obj
 
 
 def _generate_calendar(year: int,
