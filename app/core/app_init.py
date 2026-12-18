@@ -1,56 +1,130 @@
+import asyncio
 import logging
-from app.core.database.health import check_database
 
-from redis.exceptions import RedisError, ConnectionError as RedisConnectionError
+from aiogram import Bot
+from aiogram.exceptions import (TelegramAPIError, TelegramNetworkError,
+                                TelegramUnauthorizedError)
+from redis.exceptions import RedisError
 
 from app.bot.languages.loader import load_language_files_to_redis
-from app.bot.loader import dp
+from app.bot.loader import bot, dp
 from app.bot.register_middlewares import register_middlewares
 from app.bot.register_routers import register_routers
-from app.core.config.app_config import setup_logging
+from app.core.config.app_config import AppConfig, setup_logging
+from app.core.config.app_config_validation import validate_room_length_value
+from app.core.database.health import check_database
 from app.core.redis import get_redis_client
 from app.core.scheduler import scheduler
-from app.core.config.app_config_validation import validate_room_length_value
 
 logger = logging.getLogger(__name__)
 
+# seconds each external service may take to answer at startup
+SERVICE_CHECK_TIMEOUT = 10
 
-async def init_application(config):
+
+class StartupError(RuntimeError):
+    """A service the bot cannot work without is unavailable."""
+
+    def __init__(self, failures: list[str]):
+        self.failures = failures
+        super().__init__(
+            "Application startup aborted, unavailable services:\n"
+            + "\n".join(f"  - {failure}" for failure in failures)
+        )
+
+
+async def init_application(config: AppConfig) -> None:
+    """
+    Check the services, then wire the bot and start the scheduler.
+    Raises StartupError listing every unavailable service: nothing is
+    registered or started in that case.
+    """
     setup_logging(config)
     validate_room_length_value(config)
-    redis_ok = await load_languages_to_redis(config)
-    db_ok = await check_database()
 
-    if not redis_ok or not db_ok:
-        if not redis_ok:
-            logger.critical(
-                "Application startup aborted: Redis dependency is unavailable"
-            )
-        if not db_ok:
-            logger.critical(
-                "Application startup aborted: PostgreSQL dependency is unavailable"
-            )
-        return
+    failures = await check_services(config)
+    if failures:
+        raise StartupError(failures)
+
+    if not await load_languages_to_redis(config):
+        raise StartupError(["Redis: the language files could not be loaded"])
+
     register_routers(dp)
     register_middlewares(dp)
-
     scheduler.start()
+    logger.info("All services are available, the bot is initialized")
+
+
+async def check_services(config: AppConfig, telegram_bot: Bot | None = None) -> list[str]:
+    """Check PostgreSQL, Redis and Telegram concurrently; return the failures."""
+    results = await asyncio.gather(
+        _database_failure(config),
+        _within_timeout(redis_failure(config), "Redis"),
+        _within_timeout(telegram_failure(telegram_bot or bot), "Telegram Bot API"),
+    )
+    return [failure for failure in results if failure]
+
+
+async def _database_failure(config: AppConfig) -> str | None:
+    db = config.db
+    try:
+        ok = await asyncio.wait_for(check_database(), SERVICE_CHECK_TIMEOUT)
+    except asyncio.TimeoutError:
+        ok = False
+    if ok:
+        return None
+    return (f"PostgreSQL at {db.host}:{db.port or 5432}, database '{db.name}': "
+            f"no connection (check DATABASE_* settings and that the database is running)")
+
+
+async def redis_failure(config: AppConfig) -> str | None:
+    redis = config.redis
+    try:
+        # the client is synchronous: do not block the event loop
+        await asyncio.to_thread(get_redis_client().ping)
+    except RedisError as e:
+        logger.debug("Redis error details", exc_info=e)
+        return (f"Redis at {redis.host}:{redis.port}, db {redis.db or 0}: {e} "
+                f"(check REDIS_* settings and that Redis is running)")
+    logger.info("Redis connection OK")
+    return None
+
+
+async def telegram_failure(telegram_bot: Bot) -> str | None:
+    try:
+        me = await telegram_bot.get_me()
+    except TelegramUnauthorizedError:
+        return "Telegram Bot API: TELEGRAM_TOKEN was rejected, take the token from @BotFather"
+    except (TelegramNetworkError, TelegramAPIError) as e:
+        logger.debug("Telegram error details", exc_info=e)
+        return f"Telegram Bot API: {e}"
+    logger.info(f"Telegram Bot API OK, the bot is @{me.username}")
+    return None
+
+
+async def _within_timeout(check, service: str) -> str | None:
+    try:
+        return await asyncio.wait_for(check, SERVICE_CHECK_TIMEOUT)
+    except asyncio.TimeoutError:
+        return f"{service}: no answer within {SERVICE_CHECK_TIMEOUT} seconds"
+
+
+def stop_scheduler() -> None:
+    """Stop the scheduler if it was started (it is not when startup failed)."""
+    if scheduler.running:
+        scheduler.shutdown(wait=False)
 
 
 async def load_languages_to_redis(config) -> bool:
     """Load language dicts to redis"""
     try:
-        languages_folder = config.bot.language_folder
         await load_language_files_to_redis(
-            languages_folder,
+            config.bot.language_folder,
             get_redis_client()
         )
         logger.info("Languages successfully loaded into Redis.")
         return True
-    except (RedisConnectionError, RedisError) as e:
-        logger.critical(
-            "Redis is unavailable. "
-            "Make sure Redis is running and accessible at localhost:6379"
-        )
+    except RedisError as e:
+        logger.critical("Redis is unavailable, the language files were not loaded")
         logger.debug("Redis error details", exc_info=e)
         return False

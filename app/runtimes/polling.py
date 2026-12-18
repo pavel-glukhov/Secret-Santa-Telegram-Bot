@@ -1,15 +1,16 @@
 import asyncio
 import logging
 import signal
+import sys
 from contextlib import suppress
 
 from aiogram.exceptions import TelegramAPIError
 from app.bot.loader import bot, dp
-from app.core.app_init import init_application
+from app.core.app_init import StartupError, init_application, stop_scheduler
 from app.core.config.app_config import load_config, setup_logging
-from app.core.scheduler import scheduler
 
 logger = logging.getLogger(__name__)
+
 
 class PollingApp:
     def __init__(self):
@@ -17,6 +18,7 @@ class PollingApp:
         self._polling_task = None
 
     async def start(self):
+        """Raises StartupError when a required service is unavailable."""
         config = load_config()
         setup_logging(config)
 
@@ -40,7 +42,7 @@ class PollingApp:
                 await self._polling_task
 
         logger.info("Stopping scheduler")
-        scheduler.shutdown(wait=False)
+        stop_scheduler()
 
         logger.info("Closing bot session")
         await bot.session.close()
@@ -50,7 +52,9 @@ class PollingApp:
         logger.info("Stop signal received")
         self._stop_event.set()
 
-async def main():
+
+async def main() -> int:
+    """Run the bot; returns the process exit code."""
     app = PollingApp()
     loop = asyncio.get_running_loop()
 
@@ -62,15 +66,23 @@ async def main():
 
     try:
         await app.start()
+        return 0
+    except StartupError as e:
+        logger.critical(str(e))
+        await bot.session.close()
+        return 1
     except TelegramAPIError:
         logger.exception("Telegram API error")
+        return 1
     except Exception:
         logger.exception("Unexpected polling error")
+        return 1
     finally:
         logger.info("Exiting application")
 
+
 if __name__ == "__main__":
     try:
-        asyncio.run(main())
+        sys.exit(asyncio.run(main()))
     except KeyboardInterrupt:
         logger.info("Application stopped by user")

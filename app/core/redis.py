@@ -1,17 +1,20 @@
 from redis import ConnectionPool, Redis
 
-from app.core.config.app_config import load_config
+from app.core.config.app_config import AppConfig, load_config
 
 
-def create_redis_pool():
-    config = load_config()
+def create_redis_pool(config: AppConfig | None = None):
+    config = config or load_config()
     return ConnectionPool(
         host=config.redis.host,
         port=int(config.redis.port),
-        db=config.redis.db,
-        password=config.redis.password,
+        db=int(config.redis.db or 0),
+        password=config.redis.password or None,
         decode_responses=True,
-        encoding="utf-8"
+        encoding="utf-8",
+        # fail fast instead of hanging when Redis is down
+        socket_connect_timeout=5,
+        socket_timeout=5,
     )
 
 

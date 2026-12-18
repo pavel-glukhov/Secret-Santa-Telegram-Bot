@@ -20,15 +20,12 @@ async def check_database() -> bool:
         logger.info("PostgreSQL connection OK")
         return True
 
-    except SQLAlchemyError as e:
-        logger.critical(
-            "PostgreSQL is unavailable. "
-            "Check database connection and configuration."
-        )
+    except (SQLAlchemyError, OSError) as e:
+        # connection refused, unknown host, wrong credentials, missing database...
+        logger.error(f"PostgreSQL is unavailable: {e}")
         logger.debug("Database error details", exc_info=e)
         return False
 
     except Exception as e:
-        logger.critical("Unexpected error during database health check")
-        logger.debug("Unexpected DB error details", exc_info=e)
+        logger.exception("Unexpected error during database health check", exc_info=e)
         return False

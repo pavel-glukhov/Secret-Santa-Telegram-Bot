@@ -20,6 +20,8 @@ class JWTSettings:
 @dataclass()
 class WebSettings:
     domain_name: str
+    # sent by Telegram in X-Telegram-Bot-Api-Secret-Token; checked when set
+    webhook_secret: str | None = None
 
 
 @dataclass
@@ -103,6 +105,7 @@ def load_config() -> AppConfig:
         ),
         web=WebSettings(
             domain_name=os.getenv('DOMAIN_NAME'),
+            webhook_secret=os.getenv('WEBHOOK_SECRET') or None,
         ),
         db=DataBaseConfig(
             name=os.getenv('DATABASE_NAME'),

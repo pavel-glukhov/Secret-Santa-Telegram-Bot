@@ -1,50 +1,54 @@
 import logging
+
 from aiogram.exceptions import TelegramAPIError
 from fastapi import FastAPI
 
 from app.bot.loader import bot
-from app.core.app_init import init_application
-
+from app.core.app_init import StartupError, init_application, stop_scheduler
 from app.core.config.app_config import load_config, webhook_settings
-
 from app.web.register_routers import register_fastapi_routers
 
 logger = logging.getLogger(__name__)
 
-async def setup_webhook(config) -> None:
-    """Set up the Telegram webhook if it differs from the configured URL."""
-    try:
 
-        webhook_url = webhook_settings(config).get('webhook_url')
-        if not webhook_url:
-            logger.error("Webhook URL is not configured")
-            raise ValueError("Webhook URL is missing in configuration")
-        webhook_info = await bot.get_webhook_info()
-        if webhook_info.url != webhook_url:
-            await bot.set_webhook(url=webhook_url)
-            logger.info(f"Webhook set to {webhook_url}")
-        else:
-            logger.info(f"Webhook already set to {webhook_url}")
-    except TelegramAPIError as e:
-        logger.error(f"Failed to set webhook: {str(e)}")
-        raise
+async def setup_webhook(config) -> None:
+    """Point the Telegram webhook to this server."""
+    webhook_url = webhook_settings(config).get('webhook_url')
+    if not webhook_url:
+        raise ValueError("Webhook URL is missing in configuration")
+    # always set: Telegram does not return the secret token to compare with
+    await bot.set_webhook(url=webhook_url, secret_token=config.web.webhook_secret)
+    logger.info(f"Webhook set to https://{config.web.domain_name}/bot/<token>")
 
 
 async def on_startup():
+    """
+    A failure here makes uvicorn stop with "Application startup failed",
+    instead of serving a webhook nobody handles.
+    """
     config = load_config()
-
     try:
         await init_application(config)
         await setup_webhook(config)
-        logger.info("Application started successfully")
-
+    except StartupError as e:
+        logger.critical(str(e))
+        await _close_after_failed_startup()
+        raise
     except TelegramAPIError as e:
-        logger.critical("Application startup failed: Telegram API error")
-        logger.debug("Telegram error details", exc_info=e)
-        return
+        logger.critical(f"Application startup aborted: the webhook could not be set: {e}")
+        await _close_after_failed_startup()
+        raise
+    logger.info("Application started successfully")
+
+
+async def _close_after_failed_startup() -> None:
+    # uvicorn does not run the shutdown handlers when the startup failed
+    stop_scheduler()
+    await bot.session.close()
 
 
 async def on_shutdown():
+    stop_scheduler()
     await bot.session.close()
     logger.info("Application shutdown completed")
 
@@ -55,7 +59,7 @@ def register_event_handlers(app: FastAPI) -> None:
 
 
 def configure_fastapi() -> FastAPI:
-    app = FastAPI(debug=True, docs_url=None, redoc_url=None)
+    app = FastAPI(debug=False, docs_url=None, redoc_url=None, openapi_url=None)
     register_event_handlers(app)
     register_fastapi_routers(app)
     return app
@@ -63,4 +67,3 @@ def configure_fastapi() -> FastAPI:
 
 def create_app() -> FastAPI:
     return configure_fastapi()
-
