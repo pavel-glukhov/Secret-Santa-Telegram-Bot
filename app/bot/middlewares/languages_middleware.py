@@ -4,7 +4,8 @@ from aiogram import BaseMiddleware
 from aiogram.types import Update
 from sqlalchemy.orm import scoped_session
 
-from app.bot.languages.loader import language_return_dataclass
+from app.bot.languages.loader import (language_return_dataclass,
+                                      resolve_language)
 from app.core.database.repo.users import UserRepo
 
 
@@ -36,12 +37,12 @@ class LanguageMiddleware(BaseMiddleware):
             if chat_id is not None:
                 data['available_languages'] = available_languages
                 user_language = await UserRepo(session).get_user_language(chat_id)
-                if user_language:
-                    data['lang'] = await language_return_dataclass(self.redis_client(), user_language)
-                else:
-                    data['lang'] = await language_return_dataclass(
-			self.redis_client(), 'ru'
-		    )
+                if not user_language:
+                    from_user = data.get('event_from_user')
+                    user_language = resolve_language(
+                        from_user.language_code if from_user else None
+                    )
+                data['lang'] = await language_return_dataclass(self.redis_client(), user_language)
 
             return await handler(event, data)
 

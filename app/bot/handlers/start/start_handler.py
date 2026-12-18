@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.bot.handlers.rooms.subscribe import join_to_room_inv_welcome_message
 from app.bot.handlers.start.language import select_language
 from app.bot.keyborads.common import create_common_keyboards
+from app.bot.languages.loader import resolve_language
 from app.bot.languages.schemes import TranslationMainSchema
 from app.core.database.repo.users import UserRepo
 
@@ -31,7 +32,7 @@ async def start(message: types.Message, state: FSMContext,
                 lang: TranslationMainSchema,
                 available_languages: list):
     await state.clear()
-    await create_user_or_enable(message, session)
+    await create_user_or_enable(message, session, _language_code(message))
 
     if payload_data := check_payload(message):
         await room_invitation(payload_data, lang, message, session, available_languages)
@@ -76,7 +77,7 @@ async def root_menu(data: types.Message | types.CallbackQuery,
                     edit_message=True):
     message = data.message if isinstance(data, types.CallbackQuery) else data
 
-    user = await create_user_or_enable(message, session)
+    user = await create_user_or_enable(message, session, _language_code(data))
     keyboard = await create_common_keyboards(message, session, lang)
     is_profile_filled = user.encrypted_address, user.encrypted_number
 
@@ -92,18 +93,37 @@ async def root_menu(data: types.Message | types.CallbackQuery,
     await send(text=message_text, reply_markup=keyboard)
 
 
+def _language_code(event: types.Message | types.CallbackQuery) -> str | None:
+    """Telegram language_code of the user who triggered the event (never the bot)."""
+    from_user = event.from_user
+    if from_user is None or from_user.is_bot:
+        return None
+    return from_user.language_code
+
+
 async def create_user_or_enable(message: types.Message,
-                                session: AsyncSession):
-    user, created = await UserRepo(session).get_or_create(
+                                session: AsyncSession,
+                                language_code: str | None = None):
+    """
+    :param language_code: Telegram language_code of the user, used to pick
+        the bot language for users who have not chosen one yet.
+    """
+    language = resolve_language(language_code)
+    user_repo = UserRepo(session)
+    user, created = await user_repo.get_or_create(
         user_id=message.chat.id,
         username=message.chat.username,
         first_name=message.chat.first_name,
-        last_name=message.chat.last_name
+        last_name=message.chat.last_name,
+        language=language,
     )
     if created:
         logger.info(f'The new user [ID:{message.chat.id}] has been created')
+    elif not user.language:
+        await user_repo.update_user(message.chat.id, language=language)
+        user.language = language
 
     if not user.is_active:
-        await UserRepo(session).enable_user(message.chat.id)
+        await user_repo.enable_user(message.chat.id)
         logger.info(f'The user [ID:{message.chat.id}] has been enabled')
     return user
