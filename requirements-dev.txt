@@ -1,0 +1,3 @@
+-r requirements.txt
+fakeredis==2.41.0
+httpx==0.29.0
