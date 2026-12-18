@@ -1,3 +1,4 @@
+from app.bot.formatting import format_html
 from app.bot.languages.schemes import TranslationMainSchema
 
 
@@ -21,7 +22,7 @@ def message_formatter(
         f'{first_name} {last_name}' if all([first_name, last_name])
         else first_name
     )
-    message_text = player_language.message_formatter.message_text.format(
+    message_text = format_html(player_language.message_formatter.message_text,
         sender_name=sender_name,
         full_name=full_name,
         address=address,

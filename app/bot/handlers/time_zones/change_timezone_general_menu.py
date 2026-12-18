@@ -9,6 +9,7 @@ from aiogram.types import InlineKeyboardButton
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.bot.formatting import format_html
 from app.bot.handlers.pagination import Pagination
 from app.bot.keyborads.common import generate_inline_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
@@ -106,7 +107,7 @@ async def process_timezone_callback(callback: types.CallbackQuery,
     else:
         callback_query = "profile_edit"
 
-    message_text = lang.messages.time_zone_menu.selected_timezone.format(
+    message_text = format_html(lang.messages.time_zone_menu.selected_timezone,
         timezone=timezone
     )
     keyboard = {

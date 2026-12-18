@@ -3,6 +3,7 @@ import logging
 from aiogram import F, Router, types
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.bot.formatting import format_html
 from app.bot.filters.rooms import RoomAccess
 from app.bot.keyborads.common import generate_inline_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
@@ -26,14 +27,14 @@ async def left_room(callback: types.CallbackQuery,
             return_back_button: "root_menu",
         }
     )
-    message_text = lang.messages.rooms_menu.unsubscribe.unsubscribe_first_msg.format(
+    message_text = format_html(lang.messages.rooms_menu.unsubscribe.unsubscribe_first_msg,
         room_number=room_number
     )
 
     await callback.message.edit_text(
         text=message_text,
     )
-    message_text = lang.messages.rooms_menu.unsubscribe.unsubscribe_second_msg.format(
+    message_text = format_html(lang.messages.rooms_menu.unsubscribe.unsubscribe_second_msg,
         room_number=room_number
     )
 

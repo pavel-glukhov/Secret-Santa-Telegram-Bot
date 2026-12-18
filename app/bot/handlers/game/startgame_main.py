@@ -12,6 +12,7 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 from dateutil.relativedelta import relativedelta
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.bot.formatting import format_html
 from app.bot.filters.rooms import RoomAccess
 from app.bot.communication.result_mailing import send_result_of_game
 from app.bot.keyborads.common import generate_inline_keyboard
@@ -54,11 +55,11 @@ async def start_game(callback: types.CallbackQuery,
             time_to_send = _to_user_timezone(
                 task.next_run_time, user.timezone
             ).strftime("%b-%d-%Y %H:%M")
-            message_text = lang.messages.game_menu.start_game.msg_to_send.format(
+            message_text = format_html(lang.messages.game_menu.start_game.msg_to_send,
                 time_to_send=time_to_send
             )
         else:
-            message_text = lang.messages.game_menu.start_game.time_not_set.format(
+            message_text = format_html(lang.messages.game_menu.start_game.time_not_set,
                 timezone=timezone
             )
 
@@ -131,7 +132,7 @@ async def datetime_selected(message: Message,
                 return_back_button: f"room_menu_{room_number}"
             }
         )
-        message_text = lang.messages.game_menu.start_game.time_set_to.format(
+        message_text = format_html(lang.messages.game_menu.start_game.time_set_to,
             datetime_set_to=selected_date_time.strftime("%d %b %Y")
         )
 
@@ -154,7 +155,7 @@ async def datetime_selected(message: Message,
     current_time_str = current_time.strftime("%Y.%m.%d %H:%M")
     datetime_obj_str = datetime_obj.strftime("%Y.%m.%d %H:%M")
 
-    message_text = lang.messages.game_menu.start_game.expired_datetime.format(
+    message_text = format_html(lang.messages.game_menu.start_game.expired_datetime,
         current_time_str=current_time_str,
         datetime_obj_str=datetime_obj_str,
     )

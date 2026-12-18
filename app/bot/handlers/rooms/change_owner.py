@@ -4,6 +4,7 @@ from aiogram import F, Router, types
 from aiogram.fsm.context import FSMContext
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.bot.formatting import format_html
 from app.bot.filters.rooms import RoomAccess
 from app.bot.keyborads.common import generate_inline_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
@@ -64,7 +65,7 @@ async def process_changing_owner(message: types.Message,
 
         if count_rooms < load_config().room.user_rooms_count:
             await RoomRepo(session).change_owner(new_owner, room_number)
-            message_text = lang.messages.rooms_menu.change_owner.change_owner_room_first_msg.format(
+            message_text = format_html(lang.messages.rooms_menu.change_owner.change_owner_room_first_msg,
                 new_owner=new_owner
             )
             logger.info(f'The owner [{previous_owner}] of room '

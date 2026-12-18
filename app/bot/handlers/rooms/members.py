@@ -3,6 +3,7 @@ import logging
 from aiogram import F, Router, types
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.bot.formatting import SafeHtml, escape, format_html
 from app.bot.filters.rooms import RoomAccess
 from app.bot.keyborads.common import generate_inline_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
@@ -27,7 +28,7 @@ async def members_list(callback: types.CallbackQuery,
     room = await RoomRepo(session).get(room_number)
     members = room.members
 
-    message_text = lang.messages.rooms_menu.members.menu_msg.format(
+    message_text = format_html(lang.messages.rooms_menu.members.menu_msg,
         room_name=room.name,
         room_number=room_number,
         member_string=_generate_user_name_list(members)
@@ -39,23 +40,26 @@ async def members_list(callback: types.CallbackQuery,
     )
 
 
-def _generate_user_name_list(members) -> str:
+def _generate_user_name_list(members) -> SafeHtml:
     member_string = ''
     for number, member in enumerate(members, start=1):
-        if member.first_name:
-            if member.username and member.last_name:
-                user_name = (f'@{member.username} - '
-                             f'{member.first_name} {member.last_name}')
-            elif member.username and not member.last_name:
-                user_name = f'@{member.username} - {member.first_name}'
-            elif not member.username and member.last_name:
-                user_name = f'{member.first_name} {member.last_name}'
+        username = escape(member.username)
+        first_name = escape(member.first_name)
+        last_name = escape(member.last_name)
+        if first_name:
+            if username and last_name:
+                user_name = (f'@{username} - '
+                             f'{first_name} {last_name}')
+            elif username and not last_name:
+                user_name = f'@{username} - {first_name}'
+            elif not username and last_name:
+                user_name = f'{first_name} {last_name}'
 
             else:
-                user_name = member.first_name
+                user_name = first_name
         else:
             user_name = None
 
         member_string += (
             f'{number}) {user_name}\n')
-    return member_string
+    return SafeHtml(member_string)

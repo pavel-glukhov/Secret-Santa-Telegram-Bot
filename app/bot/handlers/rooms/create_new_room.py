@@ -5,6 +5,7 @@ from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.bot.formatting import format_html
 from app.bot.keyborads.common import generate_inline_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
 from app.bot.states.rooms_states import CreateRoom
@@ -38,7 +39,7 @@ async def create_room(callback: types.CallbackQuery,
                 return_back_button: "root_menu",
             }
         )
-        message_text = lang.messages.rooms_menu.create_new_room.limit.format(
+        message_text = format_html(lang.messages.rooms_menu.create_new_room.limit,
             maximal_count_rooms=user_rooms_limit
         )
 
@@ -84,7 +85,7 @@ async def process_name(message: types.Message,
                                            reply_markup=keyboard_inline)
     await state.set_state(CreateRoom.waiting_for_room_budget)
 
-    message_text = lang.messages.rooms_menu.create_new_room.create_new_room_second_msg.format(
+    message_text = format_html(lang.messages.rooms_menu.create_new_room.create_new_room_second_msg,
         room_name=room_name
     )
     await bot_message.edit_text(
@@ -136,7 +137,7 @@ async def process_budget(message: types.Message,
     await state.update_data(room_budget=room_budget)
 
     await state.set_state(CreateRoom.waiting_for_room_wishes)
-    message_text = lang.messages.rooms_menu.create_new_room.create_new_room_third_msg.format(
+    message_text = format_html(lang.messages.rooms_menu.create_new_room.create_new_room_third_msg,
         room_budget=room_budget
     )
 
@@ -168,14 +169,14 @@ async def process_wishes(message: types.Message,
     logger.info(
         f'The new room "{room.number}" has been created by {message.chat.id}'
     )
-    message_text = lang.messages.rooms_menu.create_new_room.create_new_room_forth_msg.format(
+    message_text = format_html(lang.messages.rooms_menu.create_new_room.create_new_room_forth_msg,
         room_name=room.name,
         room_number=room.number
     )
     await bot_message.edit_text(text=message_text)
 
     message_text = (
-        lang.messages.rooms_menu.create_new_room.join_room_url.format(
+        format_html(lang.messages.rooms_menu.create_new_room.join_room_url,
             url=f"https://t.me/{app_config.bot.telegram_login}?start=room_{room.number}"
         )
     )

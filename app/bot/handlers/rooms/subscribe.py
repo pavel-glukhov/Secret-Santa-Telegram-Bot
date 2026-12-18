@@ -5,6 +5,7 @@ from aiogram import F, Router, types
 from aiogram.fsm.context import FSMContext
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.bot.formatting import format_html
 from app.bot.keyborads.common import (create_common_keyboards,
                                       generate_inline_keyboard)
 from app.bot.languages.schemes import TranslationMainSchema
@@ -32,13 +33,13 @@ async def join_to_room_inv_welcome_message(event: types.Message | types.Callback
     )
 
     if isinstance(event, types.CallbackQuery):
-        await event.message.edit_text(text=lang.messages.rooms_menu.subscribe.room_invitation.format(
+        await event.message.edit_text(text=format_html(lang.messages.rooms_menu.subscribe.room_invitation,
         room_name=room.name,
         room_id=room_id),
         reply_markup=keyboard_inline)
         await event.answer()
     else:
-        await event.answer(text=lang.messages.rooms_menu.subscribe.room_invitation.format(
+        await event.answer(text=format_html(lang.messages.rooms_menu.subscribe.room_invitation,
         room_name=room.name,
         room_id=room_id),
         reply_markup=keyboard_inline)
@@ -246,7 +247,7 @@ async def process_room_wishes(message: types.Message,
             to_room_button: f"room_menu_{room_number}",
         }
     )
-    message_text = lang.messages.rooms_menu.subscribe.subscribe_third_msg.format(
+    message_text = format_html(lang.messages.rooms_menu.subscribe.subscribe_third_msg,
         room_number=room_number
     )
 

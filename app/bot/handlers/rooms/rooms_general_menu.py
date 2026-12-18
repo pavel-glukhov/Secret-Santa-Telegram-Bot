@@ -3,6 +3,7 @@ import logging
 from aiogram import F, Router, types
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.bot.formatting import format_html
 from app.bot.filters.rooms import RoomAccess
 from app.bot.handlers.formatters import profile_information_formatter
 from app.bot.keyborads.common import generate_inline_keyboard
@@ -89,20 +90,20 @@ def _generate_keyboard_dict(room_number: int,
 
 def _generate_message_text(room, scheduler_task, lang, user_id) -> str:
     app_config = load_config()
-    text_control_room = lang.messages.rooms_menu.main.text_control_room.format(
+    text_control_room = format_html(lang.messages.rooms_menu.main.text_control_room,
         room_name=room.name,
         room_number=room.number,
         room_budget=room.budget,
     )
     if user_id == room.owner_id:
-        room_url = lang.messages.rooms_menu.main.text_control_room_url.format(
+        room_url = format_html(lang.messages.rooms_menu.main.text_control_room_url,
         room_url=f"https://t.me/{app_config.bot.telegram_login}?start=room_{room.number}"
         )
         text_control_room += room_url
 
     if scheduler_task:
         next_time_run = scheduler_task.next_run_time.strftime("%Y-%b-%d")
-        text_control_room += lang.messages.rooms_menu.main.text_control_room_scheduler.format(
+        text_control_room += format_html(lang.messages.rooms_menu.main.text_control_room_scheduler,
             next_time_run=next_time_run
         )
     else:
@@ -150,7 +151,7 @@ def _generate_inactive_room_response(room_number: int,
         del keyboard_dict[activate_room_button]
         del keyboard_dict[room_settings_button]
 
-    message_text = lang.messages.rooms_menu.main.room_closed_uns.format(
+    message_text = format_html(lang.messages.rooms_menu.main.room_closed_uns,
         room_number=room_number
     )
 
@@ -175,7 +176,7 @@ def _generate_active_room_response(room_number: int,
 
     user_information = profile_information_formatter(recipient, lang)
 
-    message_text = lang.messages.rooms_menu.main.room_closed_suc.format(
+    message_text = format_html(lang.messages.rooms_menu.main.room_closed_suc,
         user_information=user_information
     )
     return message_text, keyboard_dict

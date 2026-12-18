@@ -4,6 +4,7 @@ from aiogram import F, Router, types
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from sqlalchemy.ext.asyncio import AsyncSession
+from app.bot.formatting import format_html
 from app.bot.filters.rooms import RoomAccess
 from app.bot.utils import safe_delete_message
 
@@ -80,7 +81,7 @@ async def process_changing_budget(message: types.Message,
     )
     await RoomRepo(session).update(room_number, budget=new_budget)
 
-    message_text = lang.messages.rooms_menu.change_budget.change_budget_second_msg.format(
+    message_text = format_html(lang.messages.rooms_menu.change_budget.change_budget_second_msg,
         room_number=room_number,
         new_budget=new_budget
     )

@@ -4,6 +4,7 @@ import re
 from aiogram import F, Router, types
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.bot.formatting import format_html
 from app.bot.keyborads.common import generate_inline_keyboard
 from app.bot.languages.loader import language_return_dataclass
 from app.core.database.repo.users import UserRepo
@@ -48,7 +49,7 @@ async def update_language(callback: types.CallbackQuery,
         app_language.buttons.continue_button: continue_callback
     })
 
-    message_text = app_language.messages.main_menu.select_language_answer.format(
+    message_text = format_html(app_language.messages.main_menu.select_language_answer,
         language=selected_language.upper()
     )
 

@@ -3,6 +3,7 @@ import datetime
 import logging
 import random
 
+from app.bot.formatting import format_html
 from app.bot.communication.forrmatter import message_formatter
 from app.bot.communication.telegram_messaging import (broadcaster,
                                                       safe_send_message)
@@ -156,7 +157,7 @@ async def _insufficient_number_players(room_number: int,
         keyboard_inline = {
             app_language.buttons.menu: "start_menu",
         }
-        message_text = app_language.result_mailing.message_text.format(
+        message_text = format_html(app_language.result_mailing.message_text,
             room_name=room.name
         )
         await safe_send_message(

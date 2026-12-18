@@ -5,6 +5,7 @@ from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.bot.formatting import format_html
 from app.bot.filters.rooms import RoomAccess
 from app.bot.keyborads.common import generate_inline_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
@@ -88,7 +89,7 @@ async def update_room_name_get_value(message: types.Message,
     logger.info(f'The user[{message.from_user.id}] '
                 f'changed name of the [{room_number}]')
 
-    message_text = lang.messages.rooms_menu.update_room.update_room_second_msg.format(
+    message_text = format_html(lang.messages.rooms_menu.update_room.update_room_second_msg,
         new_room_name=new_room_name
     )
     await bot_message.edit_text(

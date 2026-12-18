@@ -4,6 +4,7 @@ from aiogram import F, Router, types
 from aiogram.fsm.context import FSMContext
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.bot.formatting import format_html
 from app.bot.filters.rooms import RoomAccess
 from app.bot.communication.telegram_messaging import safe_send_message
 from app.bot.handlers.communication.general_first_message import \
@@ -61,7 +62,7 @@ async def completed_message_to_santa(message: types.Message,
     recipient_language = await UserRepo(session).get_user_language(recipient.user_id)
     recipient_app_lng = await language_return_dataclass(get_redis_client(), recipient_language)
 
-    first_message_text = recipient_app_lng.messages.communication_menu.message_to_recipient.msg_text.format(
+    first_message_text = format_html(recipient_app_lng.messages.communication_menu.message_to_recipient.msg_text,
         room_name=room.name,
         room_number=room.number,
         text_message=message.text,

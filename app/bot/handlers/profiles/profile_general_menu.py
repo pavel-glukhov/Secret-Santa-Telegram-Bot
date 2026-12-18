@@ -3,6 +3,7 @@ import logging
 from aiogram import F, Router, types
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.bot.formatting import format_html
 from app.bot.handlers.formatters import profile_information_formatter
 from app.bot.keyborads.common import generate_inline_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
@@ -29,7 +30,7 @@ async def my_profile(callback: types.CallbackQuery,
     user = await UserRepo(session).get_user_or_none(callback.message.chat.id)
     user_information = profile_information_formatter(user, lang)
 
-    message_text = lang.messages.profile_menu.main_menu.menu_message.format(
+    message_text = format_html(lang.messages.profile_menu.main_menu.menu_message,
         user_information=user_information)
 
     await callback.message.edit_text(

@@ -3,6 +3,7 @@ import logging
 from aiogram import F, Router, types
 from aiogram.filters import Command
 
+from app.bot.formatting import format_html
 from app.bot.keyborads.common import generate_inline_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
 from app.core.config.app_config import load_config
@@ -22,7 +23,7 @@ async def about_game(data: types.Message | types.CallbackQuery,
             lang.buttons.return_back_button: "root_menu",
         }
     )
-    message_text = lang.messages.main_menu.about_message.format(
+    message_text = format_html(lang.messages.main_menu.about_message,
         room_user_rooms_count=load_config().room.user_rooms_count,
         support_account=load_config().support_account
     )

@@ -5,6 +5,7 @@ from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.bot.formatting import format_html
 from app.bot.filters.rooms import RoomAccess
 from app.bot.keyborads.common import generate_inline_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
@@ -29,7 +30,7 @@ async def delete_room(callback: types.CallbackQuery,
     keyboard_inline = generate_inline_keyboard(
         {cancel_button: 'cancel'})
 
-    message_text = lang.messages.rooms_menu.delete_room.delete_room_first_msg.format(
+    message_text = format_html(lang.messages.rooms_menu.delete_room.delete_room_first_msg,
         room_number=room_number
     )
 
@@ -59,7 +60,7 @@ async def process_delete_room_invalid(message: types.Message,
     await safe_delete_message(message, log_prefix="process_delete_room_invalid")
     bot_message = state_data['bot_message_id']
 
-    message_text = lang.messages.rooms_menu.delete_room.error_command_verif.format(
+    message_text = format_html(lang.messages.rooms_menu.delete_room.error_command_verif,
         room_number=room_number
     )
 

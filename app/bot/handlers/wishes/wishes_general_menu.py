@@ -4,6 +4,7 @@ from aiogram import F, Router, types
 from aiogram.fsm.context import FSMContext
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.bot.formatting import format_html
 from app.bot.filters.rooms import RoomAccess
 from app.bot.keyborads.common import generate_inline_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
@@ -33,7 +34,7 @@ async def show_wishes(callback: types.CallbackQuery,
     user_id = callback.message.chat.id
     wishes = await WishRepo(session).get(user_id, room_number)
 
-    message_text = lang.messages.wishes_menu.your_wishes.format(
+    message_text = format_html(lang.messages.wishes_menu.your_wishes,
         wishes=wishes
     )
     await callback.message.edit_text(text=message_text,
@@ -90,7 +91,7 @@ async def process_updating_wishes(
     room = await RoomRepo(session).get(room_number)
     await state.clear()
 
-    message_text = lang.messages.wishes_menu.changed_wishes.format(
+    message_text = format_html(lang.messages.wishes_menu.changed_wishes,
         room_name=room.name, wish=wish
     )
     await bot_message.edit_text(text=message_text,

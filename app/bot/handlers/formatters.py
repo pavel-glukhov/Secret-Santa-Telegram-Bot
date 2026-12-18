@@ -1,3 +1,4 @@
+from app.bot.formatting import SafeHtml, escape
 from app.bot.languages.schemes import TranslationMainSchema
 from app.core.database.models import User
 
@@ -28,13 +29,13 @@ def user_information_formatter(
 
 def profile_information_formatter(
         user: User,
-        lang: TranslationMainSchema) -> str:
+        lang: TranslationMainSchema) -> SafeHtml:
     full_name, address, number, timezone = user_information_formatter(
         user, lang)
     formatted_text = (
-        f"{lang.formatter.full_name}: {full_name}\n"
-        f"{lang.formatter.address}: {address}\n"
-        f"{lang.formatter.number}: {number}\n"
-        f"{lang.formatter.timezone}: {timezone}\n"
+        f"{lang.formatter.full_name}: {escape(full_name)}\n"
+        f"{lang.formatter.address}: {escape(address)}\n"
+        f"{lang.formatter.number}: {escape(number)}\n"
+        f"{lang.formatter.timezone}: {escape(timezone)}\n"
     )
-    return formatted_text
+    return SafeHtml(formatted_text)
