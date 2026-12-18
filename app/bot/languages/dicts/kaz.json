@@ -218,6 +218,8 @@
       }
     },
     "formatter": {
+      "name_is_not_specified": "аты көрсетілмеген",
+      "wish_is_not_specified": "тілектер әлі көрсетілмеген",
       "address_is_not_specified": "мекенжай көрсетілмеген",
       "number_is_not_specified": "нөмір көрсетілмеген",
       "timezone_is_not_specified": "уақыт белдеуі көрсетілмеген",

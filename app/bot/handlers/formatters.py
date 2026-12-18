@@ -23,7 +23,7 @@ def user_information_formatter(
     timezone = (user.timezone
                 or lang.formatter.timezone_is_not_specified)
 
-    full_name = get_full_name(user)
+    full_name = get_full_name(user) or lang.formatter.name_is_not_specified
     return [full_name, address, phone_number, timezone]
 
 

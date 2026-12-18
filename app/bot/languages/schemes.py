@@ -267,6 +267,8 @@ class Buttons(BaseModel):
 
 
 class Formatter(BaseModel):
+    name_is_not_specified: str
+    wish_is_not_specified: str
     address_is_not_specified: str
     number_is_not_specified: str
     timezone_is_not_specified: str

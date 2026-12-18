@@ -1,5 +1,7 @@
 import logging
+from datetime import datetime
 
+import pytz
 from aiogram import types
 from aiogram.exceptions import TelegramBadRequest
 
@@ -24,6 +26,13 @@ async def safe_delete_message(message: types.Message, log_prefix: str = ""):
         logger.warning(f"{log_prefix} Could not delete message {message.message_id}: {e}")
     except Exception as e:
         logger.error(f"{log_prefix} Error while deleting message {message.message_id}: {e}")
+
+
+def to_user_timezone(datetime_obj: datetime, timezone_name: str | None) -> datetime:
+    """Show scheduler times in the user's timezone (server time if it is not set)."""
+    if timezone_name:
+        return datetime_obj.astimezone(pytz.timezone(timezone_name))
+    return datetime_obj
 
 
 async def reply_text_too_long(bot_message: types.Message,

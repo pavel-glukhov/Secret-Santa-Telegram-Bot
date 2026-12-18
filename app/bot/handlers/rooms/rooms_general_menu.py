@@ -8,9 +8,11 @@ from app.bot.filters.rooms import RoomAccess
 from app.bot.handlers.formatters import profile_information_formatter
 from app.bot.keyborads.common import generate_inline_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
+from app.bot.utils import to_user_timezone
 from app.core.config.app_config import load_config
 from app.core.database.repo.game_result import GameResultRepo
 from app.core.database.repo.rooms import RoomRepo
+from app.core.database.repo.users import UserRepo
 from app.core.scheduler.operations import TaskScheduler
 
 logger = logging.getLogger(__name__)
@@ -36,7 +38,9 @@ async def my_room(callback: types.CallbackQuery,
     keyboard_dict = _generate_keyboard_dict(
         room_number, is_room_owner, scheduler_task, lang)
 
-    message_text = _generate_message_text(room, scheduler_task, lang, user_id)
+    user = await UserRepo(session).get_user_or_none(user_id)
+    message_text = _generate_message_text(room, scheduler_task, lang, user_id,
+                                          user.timezone if user else None)
 
     await callback.message.edit_text(
         text=message_text,
@@ -88,7 +92,7 @@ def _generate_keyboard_dict(room_number: int,
     return is_not_owner_keyboard
 
 
-def _generate_message_text(room, scheduler_task, lang, user_id) -> str:
+def _generate_message_text(room, scheduler_task, lang, user_id, timezone_name: str | None) -> str:
     app_config = load_config()
     text_control_room = format_html(lang.messages.rooms_menu.main.text_control_room,
         room_name=room.name,
@@ -102,7 +106,7 @@ def _generate_message_text(room, scheduler_task, lang, user_id) -> str:
         text_control_room += room_url
 
     if scheduler_task:
-        next_time_run = scheduler_task.next_run_time.strftime("%Y-%b-%d")
+        next_time_run = to_user_timezone(scheduler_task.next_run_time, timezone_name).strftime("%Y-%b-%d")
         text_control_room += format_html(lang.messages.rooms_menu.main.text_control_room_scheduler,
             next_time_run=next_time_run
         )

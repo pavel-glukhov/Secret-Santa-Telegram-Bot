@@ -211,6 +211,8 @@
       }
     },
     "formatter": {
+      "name_is_not_specified": "имя не указано",
+      "wish_is_not_specified": "пожелания пока не указаны",
       "address_is_not_specified": "адрес не указан",
       "number_is_not_specified": "номер не указан",
       "timezone_is_not_specified": "часовой пояс не указан",

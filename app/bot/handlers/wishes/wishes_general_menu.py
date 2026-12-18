@@ -37,7 +37,7 @@ async def show_wishes(callback: types.CallbackQuery,
     wishes = await WishRepo(session).get(user_id, room_number)
 
     message_text = format_html(lang.messages.wishes_menu.your_wishes,
-        wishes=wishes
+        wishes=wishes or lang.formatter.wish_is_not_specified
     )
     await callback.message.edit_text(text=message_text,
                             reply_markup=keyboard_inline)

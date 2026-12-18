@@ -18,6 +18,7 @@ from app.bot.communication.result_mailing import send_result_of_game
 from app.bot.keyborads.common import generate_inline_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
 from app.bot.states.start_game_states import DateTimePicker
+from app.bot.utils import to_user_timezone
 from app.core.database.repo.rooms import RoomRepo
 from app.core.database.repo.users import UserRepo
 from app.core.scheduler.operations import TaskScheduler
@@ -64,7 +65,7 @@ async def start_game(callback: types.CallbackQuery,
         keyboard.pop(lang.buttons.game_menu.change_time_zone)
     else:
         if task:
-            time_to_send = _to_user_timezone(
+            time_to_send = to_user_timezone(
                 task.next_run_time, user.timezone
             ).strftime("%b-%d-%Y %H:%M")
             message_text = format_html(lang.messages.game_menu.start_game.msg_to_send,
@@ -260,13 +261,6 @@ async def _user_now(session: AsyncSession, user_id: int) -> datetime:
     """Current time in the user's timezone (server time if it is not set)."""
     timezone = await _user_timezone(session, user_id)
     return datetime.now(timezone) if timezone else datetime.now()
-
-
-def _to_user_timezone(datetime_obj: datetime, timezone_name: str | None) -> datetime:
-    """Show scheduler times in the user's timezone (server time if it is not set)."""
-    if timezone_name:
-        return datetime_obj.astimezone(pytz.timezone(timezone_name))
-    return datetime_obj
 
 
 def _parse_hhmm(value: str) -> time:

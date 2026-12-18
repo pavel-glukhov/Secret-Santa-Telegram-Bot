@@ -218,6 +218,8 @@
       }
     },
     "formatter": {
+      "name_is_not_specified": "ім'я не вказане",
+      "wish_is_not_specified": "побажання ще не вказані",
       "address_is_not_specified": "адреса не вказана",
       "number_is_not_specified": "номер не вказаний",
       "timezone_is_not_specified": "часовий пояс не вказаний",

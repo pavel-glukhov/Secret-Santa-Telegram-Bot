@@ -218,6 +218,8 @@
       }
     },
     "formatter": {
+      "name_is_not_specified": "name not provided",
+      "wish_is_not_specified": "no wishes yet",
       "address_is_not_specified": "address not provided",
       "number_is_not_specified": "number not provided",
       "timezone_is_not_specified": "timezone not provided",

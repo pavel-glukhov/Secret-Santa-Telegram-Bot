@@ -31,7 +31,7 @@ async def members_list(callback: types.CallbackQuery,
     message_text = format_html(lang.messages.rooms_menu.members.menu_msg,
         room_name=room.name,
         room_number=room_number,
-        member_string=_generate_user_name_list(members)
+        member_string=_generate_user_name_list(members, lang.formatter.name_is_not_specified)
     )
 
     await callback.message.edit_text(
@@ -40,7 +40,8 @@ async def members_list(callback: types.CallbackQuery,
     )
 
 
-def _generate_user_name_list(members) -> SafeHtml:
+def _generate_user_name_list(members, unnamed: str = '?') -> SafeHtml:
+    """unnamed is shown for a member with neither a first name nor a username."""
     member_string = ''
     for number, member in enumerate(members, start=1):
         username = escape(member.username)
@@ -57,8 +58,10 @@ def _generate_user_name_list(members) -> SafeHtml:
 
             else:
                 user_name = first_name
+        elif username:
+            user_name = f'@{username}'
         else:
-            user_name = None
+            user_name = escape(unnamed)
 
         member_string += (
             f'{number}) {user_name}\n')
