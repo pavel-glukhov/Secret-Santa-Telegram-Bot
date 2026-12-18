@@ -31,13 +31,14 @@ async def start(message: types.Message, state: FSMContext,
                 lang: TranslationMainSchema,
                 available_languages: list):
     await state.clear()
+    await create_user_or_enable(message, session)
 
     if payload_data := check_payload(message):
         await room_invitation(payload_data, lang, message, session, available_languages)
         return None
 
     if not lang:
-        await create_user_or_enable(message, session)
+#        await create_user_or_enable(message, session)
         await select_language(message, available_languages)
 
         return None
@@ -62,7 +63,7 @@ async def room_invitation(data, lang, message, session, available_languages):
     room_id = data.get("room_id")
 
     if not lang:
-        await create_user_or_enable(message, session)
+#        await create_user_or_enable(message, session)
         await select_language(message, available_languages, **data)
         return None
     await join_to_room_inv_welcome_message(message, lang, session, room_id)

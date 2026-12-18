@@ -1,15 +1,13 @@
 import asyncio
-import datetime
 import logging
 import random
 from calendar import monthrange
-from datetime import date
+from datetime import date, datetime
 
 import pytz
 from aiogram import F, Router, types
 from aiogram.fsm.context import FSMContext
-from aiogram.types import (CallbackQuery, InlineKeyboardButton,
-                           InlineKeyboardMarkup)
+from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from dateutil.relativedelta import relativedelta
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -74,140 +72,89 @@ async def start_datetime(callback: types.CallbackQuery,
                          lang: TranslationMainSchema,
                          room_number: int):
     await state.update_data(room_number=room_number)
-    await state.set_state(DateTimePicker.picking_date)
-    today = date.today()
-    await callback.message.edit_text(
-        text=lang.messages.game_menu.start_game.choose_date,
-        reply_markup=_generate_calendar(today.year, today.month, lang)
-    )
+    await state.set_state(DateTimePicker.picking_datetime)
+    await callback.message.edit_text(text=lang.messages.game_menu.start_game.choose_date)
 
 
-@router.callback_query(DateTimePicker.picking_date,
-                       F.data.startswith("prev_"))
-async def calendar_prev(callback: CallbackQuery,
-                        lang: TranslationMainSchema):
-    _, year, month = callback.data.split("_")
-    new_date = date(int(year), int(month), 1) - relativedelta(months=1)
-
-    await callback.message.edit_reply_markup(
-        reply_markup=_generate_calendar(new_date.year, new_date.month, lang))
-    await callback.answer()
-
-
-@router.callback_query(DateTimePicker.picking_date,
-                       F.data.startswith("next_"))
-async def calendar_next(callback: CallbackQuery,
-                        lang: TranslationMainSchema):
-    _, year, month = callback.data.split("_")
-    new_date = date(int(year), int(month), 1) + relativedelta(months=1)
-
-    await callback.message.edit_reply_markup(
-        reply_markup=_generate_calendar(new_date.year, new_date.month, lang))
-    await callback.answer()
-
-
-@router.callback_query(DateTimePicker.picking_date,
-                       F.data.startswith("date_"))
-async def date_selected(callback: CallbackQuery,
-                        state: FSMContext,
-                        lang: TranslationMainSchema):
-    _, year, month, day = callback.data.split("_")
-    selected_date = f'{year}.{month}.{day}'
+@router.message(DateTimePicker.picking_datetime, F.text)
+async def datetime_selected(message: Message,
+                            state: FSMContext,
+                            session: AsyncSession,
+                            lang: TranslationMainSchema):
+    try:
+        gdt = datetime.fromisoformat(message.text.strip())
+    except ValueError:
+        now = datetime.now()
+        await message.answer(text=lang.messages.game_menu.start_game.choose_time + f" (now {now})")
+        return
+    selected_date = f'{gdt.year}.{gdt.month}.{gdt.day}'
     await state.update_data(selected_date=selected_date)
-    await state.set_state(DateTimePicker.picking_time)
-
-    await callback.message.edit_text(
-        text=lang.messages.game_menu.start_game.choose_date.format(
-            date=datetime.datetime.strptime(selected_date, "%Y.%m.%d").date()
-        ),
-        reply_markup=_generate_time_ranges_keyboard(lang)
-    )
-
-
-@router.callback_query(DateTimePicker.picking_time,
-                       F.data.startswith("time_"))
-async def time_selected(callback: CallbackQuery,
-                        state: FSMContext,
-                        session: AsyncSession,
-                        lang: TranslationMainSchema):
     semaphore = asyncio.Semaphore(1)
-
     user_data = await state.get_data()
     selected_date = user_data.get("selected_date")
     room_number = user_data.get("room_number")
-
-    user = await UserRepo(session).get_user_or_none(callback.message.chat.id)
+    user = await UserRepo(session).get_user_or_none(message.chat.id)
     user_timezone = user.timezone
-
-    _, start, end = callback.data.split("_")
-    random_time = _get_random_time(start, end)
-
+    desired_time = f"{gdt.hour:02d}:{gdt.minute:02d}"
     timezone = pytz.timezone(user_timezone) if user_timezone else None
-    selected_date_time = datetime.datetime.strptime(
-        f'{selected_date} {random_time}', "%Y.%m.%d %H:%M"
+    selected_date_time = datetime.strptime(
+        f'{selected_date} {desired_time}', "%Y.%m.%d %H:%M"
     )
+    datetime_obj = _convert_datetime_with_timezone(selected_date_time, timezone) if timezone else selected_date_time
+    current_time = (datetime.now(timezone) if timezone else datetime.now())
 
-    datetime_obj = _convert_datetime_with_timezone(
-        selected_date_time, timezone) if timezone else selected_date_time
+    if datetime_obj > current_time:
+        if task := TaskScheduler().get_task(task_id=room_number):
+            task.remove()
 
-    current_time = (datetime.datetime.now(timezone)
-                    if timezone else datetime.datetime.now())
+        TaskScheduler().add_task(
+            task_func=send_result_of_game,
+            date_time=selected_date_time,
+            task_id=room_number,
+            room_number=room_number,
+            semaphore=semaphore
+        )
 
-    if datetime_obj:
-        if datetime_obj > current_time:
-            if task := TaskScheduler().get_task(task_id=room_number):
-                task.remove()
-
-            TaskScheduler().add_task(
-                task_func=send_result_of_game,
-                date_time=selected_date_time,
-                task_id=room_number,
-                room_number=room_number,
-                semaphore=semaphore
-            )
-
-            await RoomRepo(session).update(
-                room_number,
-                started_at=datetime.datetime.now(),
-                closed_at=None, is_closed=False
-            )
-            return_back_button = lang.buttons.return_back_button
-
-            keyboard_inline = generate_inline_keyboard(
-                {
-                    return_back_button: f"room_menu_{room_number}"
-                }
-            )
-            message_text = lang.messages.game_menu.start_game.time_set_to.format(
-                datetime_set_to=selected_date_time.strftime("%d %b %Y")
-            )
-
-            await callback.message.edit_text(
-                text=message_text,
-                reply_markup=keyboard_inline
-            )
-
-            await state.clear()
-            return None
-
-        back_to_set_datetime = lang.buttons.game_menu.room_change_game_dt
-        cancel_button = lang.buttons.cancel_button
+        await RoomRepo(session).update(
+            room_number,
+            started_at=datetime.now(),
+            closed_at=None, is_closed=False
+        )
+        return_back_button = lang.buttons.return_back_button
 
         keyboard_inline = generate_inline_keyboard(
-            {back_to_set_datetime: f"room_change-game-dt_{room_number}",
-             cancel_button: 'cancel'}
+            {
+                return_back_button: f"room_menu_{room_number}"
+            }
+        )
+        message_text = lang.messages.game_menu.start_game.time_set_to.format(
+            datetime_set_to=selected_date_time.strftime("%d %b %Y")
         )
 
-        current_time_str = current_time.strftime("%Y.%m.%d %H:%M")
-        datetime_obj_str = datetime_obj.strftime("%Y.%m.%d %H:%M")
-
-        message_text = lang.messages.game_menu.start_game.expired_datetime.format(
-            current_time_str=current_time_str,
-            datetime_obj_str=datetime_obj_str
+        await message.answer(
+            text=message_text,
+            reply_markup=keyboard_inline
         )
 
-        await _incorrect_data_format(callback.message, message_text,
-                                     keyboard_inline)
+        await state.clear()
+        return None
+
+    back_to_set_datetime = lang.buttons.game_menu.room_change_game_dt
+    cancel_button = lang.buttons.cancel_button
+
+    keyboard_inline = generate_inline_keyboard(
+        {back_to_set_datetime: f"room_change-game-dt_{room_number}",
+         cancel_button: 'cancel'}
+    )
+
+    current_time_str = current_time.strftime("%Y.%m.%d %H:%M")
+    datetime_obj_str = datetime_obj.strftime("%Y.%m.%d %H:%M")
+
+    message_text = lang.messages.game_menu.start_game.expired_datetime.format(
+        current_time_str=current_time_str,
+        datetime_obj_str=datetime_obj_str,
+    )
+    await message.answer(text=message_text, reply_markup=keyboard_inline)
 
 
 @router.callback_query(F.data == "ignore")
