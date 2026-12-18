@@ -9,6 +9,7 @@ from app.bot.communication.telegram_messaging import (broadcaster,
 from app.bot.communication.users_checker import checking_user_is_active
 from app.bot.keyborads.common import generate_inline_keyboard
 from app.bot.languages.loader import language_return_dataclass
+from app.core.database.models import User
 from app.core.database.repo.game_result import GameResultRepo
 from app.core.database.repo.rooms import RoomRepo
 from app.core.database.repo.wishes import WishRepo
@@ -65,6 +66,13 @@ async def send_result_of_game(room_number,
 
     async with get_session() as session:
         async with semaphore:
+            if not await RoomRepo(session).is_exists(room_number):
+                logger.warning(
+                    f'The draw for the room [{room_number}] was skipped: '
+                    f'the room does not exist anymore.'
+                )
+                return None
+
             verified_users = await creating_active_users_pool(room_number, session, redis_client)
 
             if not _check_sending_capability(verified_users):
@@ -136,26 +144,26 @@ async def _insufficient_number_players(room_number: int,
                                        session) -> None:
 
     room = await RoomRepo(session).get(room_number)
-    owner = room.owner
-    app_language = await language_return_dataclass(get_redis_client(), owner.language)
-    
-    keyboard_inline = {
-        app_language.buttons.menu: "start_menu",
-    }
     await RoomRepo(session).update(room_number,
                                    is_closed=True,
                                    closed_at=datetime.datetime.now())
-    
     TaskScheduler().remove_task(room_number)
-    message_text = app_language.result_mailing.message_text.format(
-        room_name=room.name
-    )
-    
-    await safe_send_message(
-        user_id=owner.user_id,
-        text=message_text,
-        reply_markup=generate_inline_keyboard(keyboard_inline)
-    )
-    
+
+    # The owner may have deleted the account (rooms.owner_id is SET NULL).
+    owner = await session.get(User, room.owner_id) if room.owner_id else None
+    if owner is not None:
+        app_language = await language_return_dataclass(get_redis_client(), owner.language)
+        keyboard_inline = {
+            app_language.buttons.menu: "start_menu",
+        }
+        message_text = app_language.result_mailing.message_text.format(
+            room_name=room.name
+        )
+        await safe_send_message(
+            user_id=owner.user_id,
+            text=message_text,
+            reply_markup=generate_inline_keyboard(keyboard_inline)
+        )
+
     logger.info(f'Insufficient number of players '
                 f'for the room [{room_number}]. The task was removed.')

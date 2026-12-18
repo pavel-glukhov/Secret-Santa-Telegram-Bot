@@ -10,6 +10,7 @@ from app.bot.languages.schemes import TranslationMainSchema
 from app.bot.states.rooms_states import DeleteRoom
 from app.bot.utils import safe_delete_message
 from app.core.database.repo.rooms import RoomRepo
+from app.core.scheduler.operations import TaskScheduler
 
 logger = logging.getLogger(__name__)
 router = Router()
@@ -86,6 +87,7 @@ async def completed_process_delete_room(message: types.Message,
     is_room_deleted = await RoomRepo(session).delete(room_number=room_number)
 
     if is_room_deleted:
+        TaskScheduler().remove_task(room_number)
         message_text = lang.messages.rooms_menu.delete_room.delete_room_second_msg
         await bot_message.edit_text(
             text=message_text,
