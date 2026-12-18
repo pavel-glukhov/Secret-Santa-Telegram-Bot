@@ -115,7 +115,7 @@ def load_config() -> AppConfig:
             password=os.getenv("REDIS_PASSWORD"),
         ),
         room=RoomConfig(
-            room_number_length=int(os.getenv('ROOM_NUBER_LENGTH')),
+            room_number_length=int(os.getenv('ROOM_NUMBER_LENGTH')),
             user_rooms_count=int(os.getenv('USER_ROOMS_LIMIT'))
         ),
         log=LoggingConfig(

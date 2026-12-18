@@ -39,7 +39,9 @@ class LanguageMiddleware(BaseMiddleware):
                 if user_language:
                     data['lang'] = await language_return_dataclass(self.redis_client(), user_language)
                 else:
-                    data['lang'] = None
+                    data['lang'] = await language_return_dataclass(
+			self.redis_client(), 'ru'
+		    )
 
             return await handler(event, data)
 
