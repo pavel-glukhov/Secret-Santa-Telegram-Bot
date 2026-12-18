@@ -87,7 +87,7 @@ async def root_menu(data: types.Message | types.CallbackQuery,
 
     user, _ = await create_user_or_enable(message, session, _language_code(data))
     keyboard = await create_common_keyboards(message, session, lang)
-    is_profile_filled = user.encrypted_address, user.encrypted_number
+    is_profile_filled = bool(user.encrypted_address and user.encrypted_number)
 
     text_reminder_notification_for_user = lang.messages.main_menu.menu_reminder
     text_menu_message = lang.messages.main_menu.menu

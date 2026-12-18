@@ -16,8 +16,6 @@ router = Router()
 @router.message(Command(commands=['about']))
 async def about_game(data: types.Message | types.CallbackQuery,
                      lang: TranslationMainSchema):
-    message = data.message if isinstance(data, types.CallbackQuery) else data
-
     keyboard_inline = generate_inline_keyboard(
         {
             lang.buttons.return_back_button: "root_menu",
@@ -28,4 +26,8 @@ async def about_game(data: types.Message | types.CallbackQuery,
         support_account=load_config().support_account
     )
 
-    await message.edit_text(text=message_text, reply_markup=keyboard_inline)
+    if isinstance(data, types.CallbackQuery):
+        await data.message.edit_text(text=message_text, reply_markup=keyboard_inline)
+    else:
+        # the bot cannot edit the user's own /about message
+        await data.answer(text=message_text, reply_markup=keyboard_inline)

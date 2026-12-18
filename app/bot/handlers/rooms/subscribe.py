@@ -187,10 +187,9 @@ async def _handle_existing_member(
         language):
     keyboard_inline = await create_common_keyboards(message, session, language)
 
-    await _edit_bot_message(
-        bot_message_id,
-        language.messages.rooms_menu.subscribe.already_joined,
-        keyboard_inline
+    await bot_message_id.edit_text(
+        text=language.messages.rooms_menu.subscribe.already_joined,
+        reply_markup=keyboard_inline
     )
 
     logger.info(

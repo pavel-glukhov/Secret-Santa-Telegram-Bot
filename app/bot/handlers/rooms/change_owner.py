@@ -46,7 +46,7 @@ async def process_changing_owner(message: types.Message,
     state_data = await state.get_data()
     room_number = state_data['room_number']
     previous_owner = message.chat.id
-    new_owner = message.text
+    new_owner = message.text.strip().removeprefix('@')
     await safe_delete_message(message, log_prefix="process_changing_owner")
     bot_message = state_data['bot_message_id']
     return_back_button = lang.buttons.return_back_button
@@ -57,21 +57,21 @@ async def process_changing_owner(message: types.Message,
         }
     )
     user = await UserRepo(session).get_user_or_none(new_owner)
+    rooms = RoomRepo(session)
 
     if not user:
         message_text = lang.messages.rooms_menu.change_owner.user_is_not_exist
+    elif (user.user_id == previous_owner
+          or await rooms.get_count_user_rooms(user.user_id) >= load_config().room.user_rooms_count
+          # the new owner must be a member of the room
+          or not await rooms.change_owner(new_owner, room_number)):
+        message_text = lang.messages.rooms_menu.change_owner.error
     else:
-        count_rooms = await RoomRepo(session).get_count_user_rooms(user.user_id)
-
-        if count_rooms < load_config().room.user_rooms_count:
-            await RoomRepo(session).change_owner(new_owner, room_number)
-            message_text = format_html(lang.messages.rooms_menu.change_owner.change_owner_room_first_msg,
-                new_owner=new_owner
-            )
-            logger.info(f'The owner [{previous_owner}] of room '
-                        f'[{room_number}] has been changed to [{user.user_id}]')
-        else:
-            message_text = lang.messages.rooms_menu.change_owner.error
+        message_text = format_html(lang.messages.rooms_menu.change_owner.change_owner_room_second_msg,
+            new_owner=f'@{user.username}'
+        )
+        logger.info(f'The owner [{previous_owner}] of room '
+                    f'[{room_number}] has been changed to [{user.user_id}]')
 
     await bot_message.edit_text(
         text=message_text,
