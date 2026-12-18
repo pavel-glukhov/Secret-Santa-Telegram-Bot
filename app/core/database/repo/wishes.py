@@ -85,7 +85,9 @@ class WishRepo:
         :param room_id: Room number
         """
         result = await self.session.execute(
-            select(WishRoom).filter_by(user_id=user_id, room_id=room_id)
+            select(WishRoom)
+            .join(Room, WishRoom.room_id == Room.id)
+            .filter(WishRoom.user_id == user_id, Room.number == room_id)
         )
         user_wish_in_room = result.scalar_one_or_none()
 

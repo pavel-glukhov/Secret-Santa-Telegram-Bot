@@ -98,7 +98,7 @@ class RoomRepo:
         )
         await WishRepo(self.session).create_or_update_wish_for_room(
             user_id=user_id,
-            room_id=room.id,
+            room_id=room.number,  # WishRepo takes the room number
             wish=user_wish
         )
 

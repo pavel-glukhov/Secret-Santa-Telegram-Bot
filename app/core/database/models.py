@@ -33,11 +33,17 @@ class User(Base):
     language = Column(String(3), nullable=True)
     room_owner = relationship("Room", back_populates="owner")
     members = relationship("Room", secondary=rooms_users, back_populates="members")
-    wishes_in_room = relationship("WishRoom",
-                                  back_populates="user", overlaps="user_wishes")
-    user_wishes = relationship("WishRoom", back_populates="user", overlaps="wishes_in_room")
-    recipients = relationship("GameResult", foreign_keys='GameResult.recipient_id', back_populates="recipient")
-    senders = relationship("GameResult", foreign_keys='GameResult.sender_id', back_populates="sender")
+    # Rows referencing a user are handled by the ON DELETE rules of the
+    # database (passive_deletes): the ORM must not try to blank out the
+    # primary key of wishes_rooms when a user is deleted.
+    wishes_in_room = relationship("WishRoom", back_populates="user",
+                                  overlaps="user_wishes", passive_deletes=True)
+    user_wishes = relationship("WishRoom", back_populates="user",
+                               overlaps="wishes_in_room", passive_deletes=True)
+    recipients = relationship("GameResult", foreign_keys='GameResult.recipient_id',
+                              back_populates="recipient", passive_deletes=True)
+    senders = relationship("GameResult", foreign_keys='GameResult.sender_id',
+                           back_populates="sender", passive_deletes=True)
 
     def get_address(self) -> str | None:
         if self.encrypted_address:
@@ -70,8 +76,10 @@ class Room(Base):
 
     owner = relationship("User", back_populates="room_owner")
     members = relationship("User", secondary=rooms_users, back_populates="members", lazy="selectin")
-    wishes = relationship("WishRoom", back_populates="room", cascade="all, delete-orphan")
-    results_of_rooms = relationship("GameResult", back_populates="room")
+    wishes = relationship("WishRoom", back_populates="room",
+                          cascade="all, delete-orphan", passive_deletes=True)
+    # draw results of a deleted room are removed by ON DELETE CASCADE
+    results_of_rooms = relationship("GameResult", back_populates="room", passive_deletes=True)
 
     def __str__(self):
         return f"Room {self.number}: {self.name}"
@@ -93,8 +101,8 @@ class GameResult(Base):
 
     id = Column(Integer, primary_key=True)
     room_id = Column(Integer, ForeignKey('rooms.id', ondelete='CASCADE'))
-    recipient_id = Column(BigInteger, ForeignKey('users.user_id'))
-    sender_id = Column(BigInteger, ForeignKey('users.user_id'))
+    recipient_id = Column(BigInteger, ForeignKey('users.user_id', ondelete='SET NULL'))
+    sender_id = Column(BigInteger, ForeignKey('users.user_id', ondelete='SET NULL'))
     assigned_at = Column(DateTime(timezone=True), server_default=func.now())
 
     room = relationship("Room", back_populates="results_of_rooms")
