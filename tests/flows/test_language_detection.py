@@ -23,9 +23,13 @@ def test_resolve_language(code, expected):
 
 
 async def test_new_user_language_is_taken_from_telegram_and_saved(tg, session):
+    """Until the user picks a language on the selection screen, the Telegram one is used."""
     await tg.send(USER, "/start", **{"from": _from("en-GB")})
     assert (await get_user(session, USER)).language == "eng"
-    assert "Join" in " ".join(tg.buttons(USER)), "menu must already be in English"
+    assert any(d.startswith("slct_lang_") for d in tg.callback_data(USER))
+
+    await tg.click(USER, "root_menu")
+    assert "Join" in " ".join(tg.buttons(USER)), "menu must be in English"
 
 
 async def test_new_user_with_unsupported_language_gets_default(tg, session):

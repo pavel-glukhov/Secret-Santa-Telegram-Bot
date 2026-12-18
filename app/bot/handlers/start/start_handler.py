@@ -10,6 +10,7 @@ from app.bot.handlers.start.language import select_language
 from app.bot.keyborads.common import create_common_keyboards
 from app.bot.languages.loader import resolve_language
 from app.bot.languages.schemes import TranslationMainSchema
+from app.core.database.models import User
 from app.core.database.repo.users import UserRepo
 
 logger = logging.getLogger(__name__)
@@ -45,16 +46,18 @@ async def start(message: types.Message, state: FSMContext,
                 lang: TranslationMainSchema,
                 available_languages: list):
     await state.clear()
-    await create_user_or_enable(message, session, _language_code(message))
+    _, is_new_user = await create_user_or_enable(message, session, _language_code(message))
+    payload_data = check_payload(message)
 
-    if payload_data := check_payload(message):
-        await room_invitation(payload_data, lang, message, session, available_languages)
+    if is_new_user:
+        # A new user chooses the language first. Until then the language
+        # detected from Telegram is used; the invitation (if any) follows
+        # the selection.
+        await select_language(message, available_languages, **(payload_data or {}))
         return None
 
-    if not lang:
-#        await create_user_or_enable(message, session)
-        await select_language(message, available_languages)
-
+    if payload_data:
+        await join_to_room_inv_welcome_message(message, lang, session, payload_data['room_id'])
         return None
 
     await message.answer(text=lang.messages.main_menu.start_message)
@@ -73,16 +76,6 @@ def check_payload(message):
     return None
 
 
-async def room_invitation(data, lang, message, session, available_languages):
-    room_id = data.get("room_id")
-
-    if not lang:
-#        await create_user_or_enable(message, session)
-        await select_language(message, available_languages, **data)
-        return None
-    await join_to_room_inv_welcome_message(message, lang, session, room_id)
-
-
 @router.callback_query(F.data == 'root_menu')
 async def root_menu(data: types.Message | types.CallbackQuery,
                     session: AsyncSession,
@@ -90,7 +83,7 @@ async def root_menu(data: types.Message | types.CallbackQuery,
                     edit_message=True):
     message = data.message if isinstance(data, types.CallbackQuery) else data
 
-    user = await create_user_or_enable(message, session, _language_code(data))
+    user, _ = await create_user_or_enable(message, session, _language_code(data))
     keyboard = await create_common_keyboards(message, session, lang)
     is_profile_filled = user.encrypted_address, user.encrypted_number
 
@@ -116,10 +109,11 @@ def _language_code(event: types.Message | types.CallbackQuery) -> str | None:
 
 async def create_user_or_enable(message: types.Message,
                                 session: AsyncSession,
-                                language_code: str | None = None):
+                                language_code: str | None = None) -> tuple[User, bool]:
     """
     :param language_code: Telegram language_code of the user, used to pick
         the bot language for users who have not chosen one yet.
+    :return: the user and whether it has just been created
     """
     language = resolve_language(language_code)
     user_repo = UserRepo(session)
@@ -139,4 +133,4 @@ async def create_user_or_enable(message: types.Message,
     if not user.is_active:
         await user_repo.enable_user(message.chat.id)
         logger.info(f'The user [ID:{message.chat.id}] has been enabled')
-    return user
+    return user, created

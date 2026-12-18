@@ -4,7 +4,11 @@ from tests.factories import get_user, make_room, make_user
 USER = 1001
 
 
-async def test_start_creates_user_and_shows_main_menu(tg, session):
+LANGUAGES = ("eng", "ru", "kaz", "uk")
+
+
+async def test_first_start_creates_user_and_offers_language_selection(tg, session):
+    """Agreed behaviour: a new user chooses the language first."""
     tg.user(USER, first_name="Ann", username="ann", last_name="Lee")
     await tg.send(USER, "/start")
 
@@ -12,11 +16,40 @@ async def test_start_creates_user_and_shows_main_menu(tg, session):
     assert user is not None
     assert (user.username, user.first_name, user.last_name) == ("ann", "Ann", "Lee")
     assert user.is_active
+    assert {f"slct_lang_{code}" for code in LANGUAGES} <= set(tg.callback_data(USER))
+    assert await tg.state(USER) is None
+
+
+async def test_after_choosing_language_new_user_gets_main_menu(tg, session):
+    await tg.send(USER, "/start")
+    await tg.click(USER, "slct_lang_eng")
+    assert (await get_user(session, USER)).language == "eng"
+    assert tg.callback_data(USER) == ["root_menu"]
+
+    await tg.click(USER, "root_menu")
     data = tg.callback_data(USER)
     assert "menu_join_room" in data
     assert "menu_create_new_room" in data
     assert "menu_user_profile" in data
-    assert await tg.state(USER) is None
+
+
+async def test_start_of_existing_user_shows_main_menu(tg, session):
+    await make_user(session, USER, language="eng")
+    await tg.send(USER, "/start")
+    data = tg.callback_data(USER)
+    assert "menu_join_room" in data and "menu_user_profile" in data
+
+
+async def test_first_start_by_invitation_link_offers_language_then_invitation(tg, session):
+    await make_user(session, 2002, language="eng")
+    await make_room(session, owner_id=2002, number=654321, name="Family")
+
+    await tg.send(USER, "/start room_654321")
+    assert f"slct_lang_eng_f_inv_wlc_msg_654321" in tg.callback_data(USER)
+
+    await tg.click(USER, "slct_lang_eng_f_inv_wlc_msg_654321")
+    await tg.click(USER, tg.callback_data(USER)[0])
+    assert "room_invite_654321" in tg.callback_data(USER)
 
 
 async def test_start_reenables_disabled_user(tg, session):
