@@ -103,7 +103,6 @@ async def start_datetime(callback: types.CallbackQuery,
 async def calendar_change_month(callback: CallbackQuery,
                                 session: AsyncSession,
                                 lang: TranslationMainSchema):
-    await callback.answer()
     try:
         _, _, year, month = callback.data.split("_")
         month_start = date(int(year), int(month), 1)
@@ -124,7 +123,6 @@ async def calendar_day_selected(callback: CallbackQuery,
                                 state: FSMContext,
                                 session: AsyncSession,
                                 lang: TranslationMainSchema):
-    await callback.answer()
     try:
         selected_day = date.fromisoformat(callback.data.removeprefix('cal_day_'))
     except ValueError:
@@ -147,7 +145,6 @@ async def calendar_time_selected(callback: CallbackQuery,
                                  state: FSMContext,
                                  session: AsyncSession,
                                  lang: TranslationMainSchema):
-    await callback.answer()
     state_data = await state.get_data()
     try:
         _, _, start, end = callback.data.split("_")
@@ -198,7 +195,7 @@ async def datetime_typed(message: Message,
 
 @router.callback_query(F.data == "ignore")
 async def ignore_callback(callback: CallbackQuery):
-    await callback.answer()
+    """Calendar filler buttons; the answer is sent by CallbackAnswerMiddleware."""
 
 
 async def _apply_draw_time(session: AsyncSession,

@@ -25,7 +25,6 @@ async def select_language(event: types.Message | types.CallbackQuery,
 
     if isinstance(event, types.CallbackQuery):
         await event.message.edit_text(text=message_text, reply_markup=keyboard_inline)
-        await event.answer()
     else:
         await event.answer(text=message_text, reply_markup=keyboard_inline)
 
@@ -53,7 +52,6 @@ async def update_language(callback: types.CallbackQuery,
         language=selected_language.upper()
     )
 
-    await callback.answer()
     await callback.message.edit_text(
         text=message_text,
         reply_markup=keyboard_inline

@@ -37,7 +37,6 @@ async def start_menu(callback: types.CallbackQuery,
     Opens the menu in a new message so the notification itself is kept.
     """
     await state.clear()
-    await callback.answer()
     await root_menu(callback, session=session, lang=lang, edit_message=False)
 
 

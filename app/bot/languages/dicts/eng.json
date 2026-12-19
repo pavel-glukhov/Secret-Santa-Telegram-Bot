@@ -1,6 +1,9 @@
 {
   "eng": {
     "messages": {
+      "errors": {
+        "unexpected": "😔 Something went wrong. The current action was cancelled, please try again from the menu."
+      },
       "validation": {
         "text_expected": "Please send a text message.",
         "text_too_long": "The text is too long: no more than {max_length} characters are allowed. Please make it shorter.",

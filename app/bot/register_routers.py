@@ -1,4 +1,4 @@
-from app.bot.handlers import fallback
+from app.bot.handlers import errors, fallback
 from app.bot.handlers.communication import (message_to_recipient,
                                             message_to_sender)
 from app.bot.handlers.game import startgame_main
@@ -57,6 +57,7 @@ def register_room_handlers(dp) -> None:
 
 
 def register_routers(dp) -> None:
+    dp.include_router(errors.router)
     register_start_handlers(dp)
     register_profile_handlers(dp)
     register_game_handlers(dp)

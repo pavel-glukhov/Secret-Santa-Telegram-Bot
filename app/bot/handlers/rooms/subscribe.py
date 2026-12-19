@@ -35,7 +35,6 @@ async def join_to_room_inv_welcome_message(event: types.Message | types.Callback
             {lang.buttons.return_back_button: 'root_menu'}
         )
         if isinstance(event, types.CallbackQuery):
-            await event.answer()
             await event.message.edit_text(text=text, reply_markup=keyboard_inline)
         else:
             await event.answer(text=text, reply_markup=keyboard_inline)
@@ -50,7 +49,6 @@ async def join_to_room_inv_welcome_message(event: types.Message | types.Callback
         room_name=room.name,
         room_id=room_id),
         reply_markup=keyboard_inline)
-        await event.answer()
     else:
         await event.answer(text=format_html(lang.messages.rooms_menu.subscribe.room_invitation,
         room_name=room.name,
@@ -77,7 +75,6 @@ async def room_invitation(callback: types.CallbackQuery,
 
     members = [user.user_id for user in room.members]
     if callback.message.chat.id in members:
-        await callback.answer()
         await callback.message.answer(lang.messages.rooms_menu.subscribe.already_joined)
         return None
 

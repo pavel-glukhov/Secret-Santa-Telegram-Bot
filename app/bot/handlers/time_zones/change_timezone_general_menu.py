@@ -96,7 +96,6 @@ async def process_timezone_callback(callback: types.CallbackQuery,
     if timezone not in pytz.all_timezones_set:
         # callback data comes from the client: never store an unknown timezone
         logger.warning(f'Unknown timezone [{timezone}] from [{callback.from_user.id}]')
-        await callback.answer()
         return
 
     state_data = await state.get_data()

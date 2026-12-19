@@ -290,6 +290,10 @@ class ResultMailing(BaseModel):
     separator: str
 
 
+class Errors(BaseModel):
+    unexpected: str
+
+
 class Validation(BaseModel):
     text_expected: str
     text_too_long: str
@@ -297,6 +301,7 @@ class Validation(BaseModel):
 
 
 class Messages(BaseModel):
+    errors: Errors
     validation: Validation
     main_menu: MainMenu
     profile_menu: ProfileMenu

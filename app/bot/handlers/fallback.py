@@ -57,7 +57,6 @@ async def room_unavailable(callback: types.CallbackQuery,
     access to it anymore (old messages keep their buttons).
     """
     logger.info(f"Unhandled room callback {callback.data!r} from {callback.from_user.id}")
-    await callback.answer()
     if not isinstance(callback.message, types.Message):
         return
     await callback.message.edit_text(
