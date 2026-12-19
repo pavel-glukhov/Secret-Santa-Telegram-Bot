@@ -167,6 +167,7 @@ Create `.env` based on `.env.example`.
 |  | `REDIS_DB` | Redis database index                                       | `0` |                                                                                                                      |
 |  | `REDIS_PASSWORD` | Redis password                                             | *(empty)* | If auth is disabled                                                                                                  |
 | **Webhook & SSL (Certbot)** | `DOMAIN_NAME` | Domain name for webhook (no http/https)                    | ❌ *none* | Required for webhook                                                                                                 |
+|  | `WEBHOOK_SECRET` | Secret Telegram sends with every webhook request | *(empty)* | Optional. 1–256 chars `A-Z a-z 0-9 _ -`; requests without it are rejected when set |
 |  | `EMAIL` | Email for SSL certificates                                 | ❌ *none* | Required for webhook                                                                                                 |
 | **System** | `SERVER_TIMEZONE` | Server timezone                                            | `Asia/Almaty` |                                                                                                                      |
 |  | `BACKUP_ROOT` | local folder for postgres and redis backups                | `/var/backups/secret-santa-bot` |                                                                                                                      |
@@ -258,7 +259,7 @@ python manage.py register_webhook
 
 **Manually via Telegram API**
 ```text
-https://api.telegram.org/bot{telegram_token}/setWebhook?url=https://{domain_name}/bot/
+https://api.telegram.org/bot{telegram_token}/setWebhook?url=https://{domain_name}/bot/{telegram_token}
 ```
 
 ---
@@ -305,6 +306,37 @@ docker compose version
 ```
 
 Make sure the Docker daemon is running.
+
+---
+
+## Startup Checks
+
+On startup the bot checks PostgreSQL, Redis and the Telegram Bot API (the token).
+If any of them is unavailable, nothing is started: the bot logs one message
+listing every unavailable service with its address and exits
+(polling: exit code 1; webhook: uvicorn stops with "Application startup failed").
+
+```text
+Application startup aborted, unavailable services:
+  - PostgreSQL at db:5432, database 'santa': no connection (check DATABASE_* settings ...)
+  - Telegram Bot API: TELEGRAM_TOKEN was rejected, take the token from @BotFather
+```
+
+---
+
+## Local Checks
+
+All checks (compilation, migrations, the test suite) run locally with one command,
+no external CI service is needed:
+
+```bash
+pip install -r requirements-dev.txt
+python scripts/check.py           # everything
+python scripts/check.py --fast    # without the test suite
+python scripts/check.py --install-hook   # run the checks before every git push
+```
+
+The tests need neither PostgreSQL, Redis nor Telegram: they are emulated in-process.
 
 ---
 

@@ -165,6 +165,7 @@
 |  | `REDIS_DB` | Номер базы Redis                                                     | `0` |                                                                                                                                         |
 |  | `REDIS_PASSWORD` | Пароль Redis                                                         | *(пусто)* | Если не используется                                                                                                                    |
 | **Webhook & SSL (Certbot)** | `DOMAIN_NAME` | Домен для webhook (без http/https)                                   | ❌ *нет* | Обязателен для webhook                                                                                                                  |
+|  | `WEBHOOK_SECRET` | Секрет, который Telegram передаёт с каждым запросом webhook | *(пусто)* | Необязателен. 1–256 символов `A-Z a-z 0-9 _ -`; если задан, запросы без него отклоняются |
 |  | `EMAIL` | Email для Certbot                                                    | ❌ *нет* | Обязателен для webhook                                                                                                                  |
 | **System** | `SERVER_TIMEZONE` | Таймзона сервера                                                     | `Asia/Almaty` |                                                                                                                                         |
 |  | `BACKUP_ROOT` | Локальная папка для бекапов postgres и redis                         | `/var/backups/secret-santa-bot` |                                                                                                                      |
@@ -261,7 +262,7 @@ python manage.py register_webhook
 
 **Вручную через Telegram API**
 ```text
-https://api.telegram.org/bot{telegram_token}/setWebhook?url=https://{domain_name}/bot/
+https://api.telegram.org/bot{telegram_token}/setWebhook?url=https://{domain_name}/bot/{telegram_token}
 ```
 
 ---
@@ -308,6 +309,37 @@ docker compose version
 ```
 
 Убедитесь, что Docker daemon запущен.
+
+---
+
+## Проверка сервисов при запуске
+
+При запуске бот проверяет PostgreSQL, Redis и Telegram Bot API (токен).
+Если что-то недоступно, ничего не запускается: бот пишет в лог одно сообщение
+со списком недоступных сервисов и их адресами и завершается
+(polling: код выхода 1; webhook: uvicorn останавливается с "Application startup failed").
+
+```text
+Application startup aborted, unavailable services:
+  - PostgreSQL at db:5432, database 'santa': no connection (check DATABASE_* settings ...)
+  - Telegram Bot API: TELEGRAM_TOKEN was rejected, take the token from @BotFather
+```
+
+---
+
+## Локальные проверки
+
+Все проверки (компиляция, миграции, тесты) запускаются локально одной командой,
+внешний CI не нужен:
+
+```bash
+pip install -r requirements-dev.txt
+python scripts/check.py           # всё
+python scripts/check.py --fast    # без тестов
+python scripts/check.py --install-hook   # запускать проверки перед каждым git push
+```
+
+Тестам не нужны ни PostgreSQL, ни Redis, ни Telegram: они эмулируются внутри процесса.
 
 ---
 
