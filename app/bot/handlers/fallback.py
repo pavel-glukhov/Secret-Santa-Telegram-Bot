@@ -12,7 +12,7 @@ from app.bot.keyboards.common import back_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
 from app.bot.states.communication_states import (MessageToRecipient,
                                                  MessageToSanta)
-from app.bot.states.profiles_states import (ChangeAddress, ChangePhoneNuber,
+from app.bot.states.profiles_states import (ChangeAddress, ChangePhoneNumber,
                                             ChangeUserName)
 from app.bot.states.rooms_states import (ChangeBudget, ChangeOwner,
                                          ChangeRoomName, CreateRoom,
@@ -43,7 +43,7 @@ TEXT_INPUT_STATES = (
     ChangeAddress.waiting_for_address_information,
     ChangeUserName.waiting_for_first_name,
     ChangeUserName.waiting_for_last_name,
-    ChangePhoneNuber.waiting_for_phone_number,
+    ChangePhoneNumber.waiting_for_phone_number,
     ChangeWish.waiting_for_wishes,
     MessageToSanta.waiting_message,
     MessageToRecipient.waiting_message,

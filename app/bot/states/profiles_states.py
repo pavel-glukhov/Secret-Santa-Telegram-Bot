@@ -10,8 +10,12 @@ class ChangeUserName(StatesGroup):
     waiting_for_last_name = State()
 
 
-class ChangePhoneNuber(StatesGroup):
+class ChangePhoneNumber(StatesGroup):
     waiting_for_phone_number = State()
+
+
+# the old misspelled name, kept for code that still imports it
+ChangePhoneNuber = ChangePhoneNumber
 
 
 class DeleteUserInformation(StatesGroup):

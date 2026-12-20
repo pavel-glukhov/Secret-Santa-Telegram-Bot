@@ -8,7 +8,7 @@ from app.bot.formatting import format_html
 from app.bot.keyboards.common import back_keyboard, cancel_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
 from app.bot.prompt import edit_prompt, start_flow
-from app.bot.states.profiles_states import ChangePhoneNuber
+from app.bot.states.profiles_states import ChangePhoneNumber
 from app.bot.utils import safe_delete_message
 from app.bot.validation import parse_phone_number
 from app.core.config.app_config import load_config
@@ -23,12 +23,12 @@ router = Router()
 async def change_phone_number(callback: types.CallbackQuery,
                               state: FSMContext,
                               lang: TranslationMainSchema):
-    await start_flow(callback, state, ChangePhoneNuber.waiting_for_phone_number,
+    await start_flow(callback, state, ChangePhoneNumber.waiting_for_phone_number,
                      text=lang.messages.profile_menu.change_number.change_number_first_msg,
                      reply_markup=cancel_keyboard(lang))
 
 
-@router.message(ChangePhoneNuber.waiting_for_phone_number, F.text)
+@router.message(ChangePhoneNumber.waiting_for_phone_number, F.text)
 async def process_changing_number(message: types.Message,
                                   state: FSMContext,
                                   session: AsyncSession,

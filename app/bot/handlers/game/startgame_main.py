@@ -39,6 +39,8 @@ TIME_RANGES = (
 )
 TIME_RANGE_CALLBACKS = {f"cal_time_{start.replace(':', '')}_{end.replace(':', '')}" for start, end in TIME_RANGES}
 TYPED_DATETIME_FORMAT = "%Y-%m-%d %H:%M"
+# the draw time as the owner sees it: in the game menu and when it is set
+DRAW_TIME_FORMAT = "%b-%d-%Y %H:%M"
 
 
 @router.callback_query(room_action('start-game'), RoomAccess('owner'))
@@ -76,7 +78,7 @@ async def start_game(callback: types.CallbackQuery,
         if task:
             time_to_send = to_user_timezone(
                 task.next_run_time, user.timezone
-            ).strftime("%b-%d-%Y %H:%M")
+            ).strftime(DRAW_TIME_FORMAT)
             message_text = format_html(lang.messages.game_menu.start_game.msg_to_send,
                 time_to_send=time_to_send
             )
@@ -258,7 +260,7 @@ async def _apply_draw_time(session: AsyncSession,
         {lang.buttons.return_back_button: f"room_menu_{room_number}"}
     )
     message_text = format_html(lang.messages.game_menu.start_game.time_set_to,
-        datetime_set_to=draw_at_local.strftime("%d %b %Y")
+        datetime_set_to=draw_at_local.strftime(DRAW_TIME_FORMAT)
     )
     return message_text, keyboard_inline
 
@@ -296,10 +298,12 @@ def _random_draw_time(day: date, start: time, end: time, now: datetime) -> datet
     """
     start_dt, end_dt = _range_bounds(day, start, end)
     earliest = max(start_dt, now.replace(second=0, microsecond=0) + timedelta(minutes=1))
-    minutes = int((end_dt - earliest).total_seconds() // 60)
-    if minutes <= 0:
+    if earliest >= end_dt:
         return None
-    return earliest + timedelta(minutes=random.randrange(minutes))
+    picked = datetime.combine(
+        earliest.date(), time.fromisoformat(_get_random_time(f"{earliest:%H:%M}", f"{end_dt:%H:%M}")))
+    # the range may cross midnight (21:00-00:00 picked at 23:30)
+    return picked if picked >= earliest else picked + timedelta(days=1)
 
 
 def _generate_calendar(year: int,
@@ -364,6 +368,7 @@ def _generate_time_ranges_keyboard(day: date,
 
 
 def _get_random_time(start_str: str, end_str: str) -> str:
+    """Random "HH:MM" in [start_str, end_str); an end at or before the start is on the next day."""
     start_hour, start_minute = map(int, start_str.split(":"))
     end_hour, end_minute = map(int, end_str.split(":"))
 

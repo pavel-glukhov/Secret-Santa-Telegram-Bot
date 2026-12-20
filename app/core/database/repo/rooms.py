@@ -10,6 +10,9 @@ from app.core.database.models import Room, User, WishRoom, rooms_users
 from app.core.database.repo.wishes import WishRepo
 
 
+RANDOM_NUMBER_ATTEMPTS = 5
+
+
 class RoomRepo:
     def __init__(self, session: AsyncSession):
         self.session = session
@@ -31,9 +34,7 @@ class RoomRepo:
         if not user:
             raise ValueError(f"User with id {owner_id} does not exist.")
 
-        rooms_result = await (self.session.execute(select(Room.number)))
-        list_of_rooms = rooms_result.scalars().all()
-        unique_number = await self._get_room_unique_number(list_of_rooms)
+        unique_number = await self._free_room_number()
 
         room = Room(name=name, budget=budget, owner_id=owner_id, number=unique_number)
         self.session.add(room)
@@ -286,13 +287,28 @@ class RoomRepo:
         )
         return result.scalar()
 
+    async def _free_room_number(self) -> int:
+        """
+        A random room number nobody uses. A few random numbers are tried
+        first (one query each); only when they are all taken, which happens
+        when the pool is nearly full, all used numbers are loaded.
+        """
+        min_number, max_number = self._number_range()
+        for _ in range(RANDOM_NUMBER_ATTEMPTS):
+            number = random.randint(min_number, max_number)
+            if not await self.is_exists(number):
+                return number
+        used = (await self.session.execute(select(Room.number))).scalars().all()
+        return await self._get_room_unique_number(used)
+
+    @staticmethod
+    def _number_range() -> tuple[int, int]:
+        length = load_config().room.room_number_length
+        return 10 ** (length - 1), 10 ** length - 1
+
     @staticmethod
     async def _get_room_unique_number(list_of_rooms) -> int:
-        length = load_config().room.room_number_length
-
-        min_number = 10 ** (length - 1)
-        max_number = 10 ** length - 1
-
+        min_number, max_number = RoomRepo._number_range()
         used_numbers = set(list_of_rooms)
 
         if len(used_numbers) >= max_number - min_number + 1:
