@@ -7,7 +7,7 @@ from tests.factories import get_room, make_room, make_user
 
 OWNER, MEMBER = 1001, 2002
 ROOM = 456124
-UNAVAILABLE = "This room is not available: it was deleted or you no longer have access to it."
+UNAVAILABLE = "This room isn't available: it was deleted or you no longer have access to it."
 
 
 async def _setup(session):

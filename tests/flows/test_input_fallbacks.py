@@ -11,9 +11,9 @@ OWNER = 1001
 MEMBER = 2002
 ROOM = 345678
 
-TEXT_EXPECTED = "Please send a text message."
-ROOM_UNAVAILABLE = "This room is not available"
-ROOM_NOT_EXIST = "The room you entered does not exist, or the game is over."
+TEXT_EXPECTED = "Please send a text message 🙂"
+ROOM_UNAVAILABLE = "This room isn't available"
+ROOM_NOT_EXIST = "There's no such room, or its game is already over."
 
 
 async def _setup(session, **room_fields):

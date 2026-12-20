@@ -12,7 +12,7 @@ from tests.factories import make_room, make_user
 
 USER = 1001
 ROOM = 345679
-UNEXPECTED = "😔 Something went wrong. The current action was cancelled, please try again from the menu."
+UNEXPECTED = "😔 Oops, something went wrong. Please start again from the menu."
 
 
 def _boom(*args, **kwargs):

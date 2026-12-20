@@ -2,247 +2,239 @@
   "eng": {
     "messages": {
       "errors": {
-        "unexpected": "😔 Something went wrong. The current action was cancelled, please try again from the menu."
+        "unexpected": "😔 Oops, something went wrong. Please start again from the menu."
       },
       "validation": {
-        "text_expected": "Please send a text message.",
-        "text_too_long": "The text is too long: no more than {max_length} characters are allowed. Please make it shorter.",
-        "room_unavailable": "This room is not available: it was deleted or you no longer have access to it."
+        "text_expected": "Please send a text message 🙂",
+        "text_too_long": "That's a bit long 🙂 Please keep it under {max_length} characters and try again.",
+        "room_unavailable": "This room isn't available: it was deleted or you no longer have access to it."
       },
       "main_menu": {
-        "menu": "<b>Menu</b>",
-        "allowed_actions": "Available actions:",
-        "language_selection": "\uD83C\uDDEC\uD83C\uDDE7 First, choose the bot's language.\n\n",
-        "select_language_answer": "You have set the language to <b>{language}</b>. To start using the bot, press 'Continue'",
-        "start_message": "🎅 Ho-ho-ho! Welcome to Secret Santa!\n\nCreate a cozy room for your friends 🎁\n or join an existing one and join the fun! ✨",
-        "menu_reminder": "❗ <b>Don't forget to update your contact information in the profile</b>.\n\n🎁 <b>Without address and phone number, Santa won't be able to send you a gift.</b>\n\n",
-        "about_message": "<b>Secret Santa</b> is a festive game held before New Year or Christmas among friends, colleagues, or family 🎄\n\n🎁 You can:\n— create your own room and invite friends\n— or join an existing one\n\nAfter the game starts, each participant is randomly assigned a recipient.\nYou become a Secret Santa for one of the players and prepare a gift for them anonymously ✨\n\n📦 The gift is sent to the address provided in the profile.\nAfter receiving the gifts, players can reveal their secret identities and share impressions.\n\n🤝 The bot is completely free.\n\n⚠️ Restrictions:\nOne user can own no more than {room_user_rooms_count} rooms.\n\n✉️ If you have questions or errors — contact @{support_account}"
+        "menu": "🎄 <b>Main menu</b>",
+        "allowed_actions": "Tap below to reply 👇",
+        "language_selection": "🇬🇧 Choose your language.\n\n",
+        "select_language_answer": "Done! The bot now speaks <b>{language}</b>.\nTap “Continue” and let's get started 🎄",
+        "start_message": "🎅 Ho-ho-ho! Welcome to Secret Santa!\n\nCreate a room for your friends, colleagues or family — or join one that's already set up. The draw decides who gives a gift to whom, and the rest is a secret 🤫🎁",
+        "menu_reminder": "📦 <b>Fill in your profile:</b> without your address and phone number, your Secret Santa can't send you a gift.\n\n",
+        "about_message": "<b>Secret Santa</b> is a holiday gift exchange for friends, colleagues and family 🎄\n\n<b>How it works</b>\n1. Create a room and invite your friends — or join someone else's with a room number or link.\n2. Tell us what gift you'd love and fill in your profile.\n3. At the scheduled time the bot holds the draw: everyone becomes the Secret Santa of one other player.\n4. The gift goes to the address in your recipient's profile. Who sent it stays a secret until you decide to reveal it 🤫\n\n💬 After the draw you can chat anonymously with your Santa and your recipient right here in the bot.\n\n🤍 The bot is free. You can own up to {room_user_rooms_count} rooms at a time.\n\n📩 Questions and ideas — @{support_account}"
       },
       "profile_menu": {
         "main_menu": {
-          "menu_message": "The data you provide is necessary for your Secret Santa to send you a gift.\n\n<b>Your profile</b>:\n{user_information}\n\nTo ensure security, we encrypt the address and phone number in the database.\n\nIf you want to change or delete your personal data, press <b>Edit Profile</b>\n\n",
-          "profile_edit_message": "Choose what you want to change:"
+          "menu_message": "👤 <b>Your profile</b>\n\n{user_information}\n🔒 Your address and phone number are stored encrypted. Only your Secret Santa will see them — and only after the draw.",
+          "profile_edit_message": "What would you like to change?"
         },
         "change_address": {
-          "change_address_first_msg": "For Secret Santa to send you a gift \uD83C\uDF81, provide the full delivery address.\n\nBe sure to include:\n<b>— Country</b>\n<b>— Region</b>\n<b>— City</b>\n<b>— Street</b>\n<b>— House</b>\n<b>— Apartment</b>\n<b>— Floor</b>*\n<b>— Intercom number, if different from apartment</b>\n<b>— Postal code</b>\n\n<b>Example: Russia, Moscow region, Fryazino, Pupkina st., 99, apt. 999, floor 25, postal code 123987.</b>\n",
-          "change_address_second_msg": "Address changed.",
-          "error": "Address data cannot exceed 150 characters. Try again."
+          "change_address_first_msg": "🏠 Where should Santa send your gift? Send your full address in one message:\n\n— country, region, city\n— street, building, apartment\n— floor and door code, if needed\n— postal code\n\n<i>For example: United Kingdom, London, 221B Baker Street, Flat 2, NW1 6XE</i>",
+          "change_address_second_msg": "✅ Address saved.",
+          "error": "The address must be 150 characters or less. Please shorten it."
         },
         "change_name": {
-          "change_name_first_msg": "Hohoho, it's time to provide your details for Santa \uD83C\uDF85\nKeep in mind it will be used to send a gift by Santa.\n\n<b>First, write your first name</b>\n\n",
-          "change_name_second_msg": "Now, provide your last name\n\n",
-          "change_name_third_msg": "First name and last name changed."
+          "change_name_first_msg": "✍️ What's your name? Santa will put it on the parcel.\n\n<b>Your first name:</b>",
+          "change_name_second_msg": "<b>And your last name:</b>",
+          "change_name_third_msg": "✅ Name saved."
         },
         "change_number": {
-          "change_number_first_msg": "Provide your phone number so that postal services can notify you about the gift.\n\n<b>Enter your number using the format: +7|8(___)___-__-__ </b> \n<b>For example:</b> +7 700 111 11 11",
-          "change_number_second_msg": "Number changed.",
-          "error": "<b>❌Invalid phone format❌\n</b>You entered: {text}, try again.\nTry again using format: <b>+7 or 8 (XXX) XXX-XX-XX</b> \n<b>Example:</b> +7 700 111 11 11"
+          "change_number_first_msg": "📞 Leave your phone number so the courier can let you know when your gift arrives.\n\n<b>For example:</b> +44 7700 900123",
+          "change_number_second_msg": "✅ Phone number saved.",
+          "error": "❌ That doesn't look like a phone number: {text}\n\nPlease try again, for example: <b>+44 7700 900123</b>"
         },
         "delete_information": {
-          "delete_information_first_msg": "⚠️ Tap confirm if you really want to delete all your personal data.\n\n",
-          "delete_information_second_msg": "All your data has been deleted.\n\n",
-          "cancel_message": "You cancelled the deletion of your data and returned to the profile settings."
+          "delete_information_first_msg": "⚠️ Delete all your data? This can't be undone.",
+          "delete_information_second_msg": "Done: all your data has been deleted.",
+          "cancel_message": "Cancelled — your data is safe 👌"
         }
       },
       "rooms_menu": {
         "main": {
-          "text_control_room": "<b>Room management: {room_name} ({room_number})</b>\n\n<b>Budget</b>: {room_budget}\n\n",
-          "text_control_room_url": "Invitation: {room_url}\n\n",
-          "text_control_room_not_scheduler": "<b>The draw time has not yet been set.</b>",
-          "text_control_room_scheduler": "<b>\uD83D\uDD53 The game in the current room is scheduled for {next_time_run}</b>\n\n",
-          "room_closed_uns": "<b>The game in room {room_number} has ended!</b>\n\nUnfortunately, the number of players was insufficient for a full draw.\n",
-          "room_closed_uns_for_own": "\nTo reactivate the room, click <b>Activate Room</b>, invite more people, and set a new draw time.",
-          "room_closed_suc": "<b>The game in your room has ended!</b>\n\nYou became Secret Santa for:\n{user_information}\nYou can send a message to your Secret Santa, or send a message to your recipient.\n",
-          "room_closed_not_participant": "<b>The game in room {room_number} has ended.</b>\n\nYou did not take part in the draw: the bot could not reach you when it was held.\n"
+          "text_control_room": "🏠 <b>{room_name}</b> · room {room_number}\n💰 Budget: {room_budget}\n\n",
+          "text_control_room_url": "🔗 Invitation link: {room_url}\n\n",
+          "text_control_room_not_scheduler": "📅 The draw isn't scheduled yet.",
+          "text_control_room_scheduler": "📅 Draw: <b>{next_time_run}</b>",
+          "room_closed_uns": "😔 <b>The game in room {room_number} didn't happen</b>\n\nFewer than three players were in the room at the time of the draw.\n",
+          "room_closed_uns_for_own": "\nTo try again, tap “Reopen room”, invite more friends and pick a new draw date.",
+          "room_closed_suc": "🎄 <b>The draw is done!</b>\n\nYou're the Secret Santa for:\n{user_information}\nYou can message your recipient or your own Santa anonymously — use the buttons below 👇",
+          "room_closed_not_participant": "<b>The game in room {room_number} is over.</b>\n\nYou weren't part of the draw: the bot couldn't reach you at the time."
         },
         "activate": {
-          "activate_msg": "The room has been reactivated."
+          "activate_msg": "✅ The room is open again. Invite your friends and pick a draw date."
         },
         "change_budget": {
-          "long_budget": "Message too long ❌\n\nBudget cannot exceed 16 characters.\nPlease send a new value.",
-          "change_budget_first_msg": "Specify a new budget for the players in your room for the Secret Santa gift.\nWrite the amount in any format, for example, 2000 tenge, 200 rubles, or $20\n\nThe message length should not exceed 16 characters.",
-          "change_budget_second_msg": "The budget for room {room_number} has been updated.\n\n<b>New value</b>: {new_budget}"
+          "long_budget": "The budget must be 16 characters or less. Try something shorter, like “$50”.",
+          "change_budget_first_msg": "💰 What's the gift budget? Write it any way you like, for example: $30, $50 or 100 USD\n\n<i>16 characters max.</i>",
+          "change_budget_second_msg": "✅ New budget for room {room_number}: <b>{new_budget}</b>"
         },
         "change_owner": {
-          "user_is_not_exist": "This participant was not found.",
-          "error": "This participant cannot be appointed as the room owner.",
-          "change_owner_room_first_msg": "Do you want to transfer room ownership?\n\n⚠️ The new owner must be a participant of this room.\n⚠️ After the transfer, you will lose control of the room.\n\n<b>To continue, type the new owner's nickname.</b>",
-          "change_owner_room_second_msg": "Ho-ho-ho! \uD83C\uDF85\n\nI changed the owner, now it's <b>{new_owner}</b>"
+          "user_is_not_exist": "Couldn't find that player. Check the username and try again.",
+          "error": "This player can't become the owner: they must be in the room and within the room limit.",
+          "change_owner_room_first_msg": "👑 Hand the room over to another player?\n\n⚠️ The new owner must be a member of this room.\n⚠️ You won't be able to manage the room anymore.\n\n<b>Send the new owner's username</b>, for example @santa_helper",
+          "change_owner_room_second_msg": "👑 Done! <b>{new_owner}</b> now runs the room."
         },
         "settings_menu": {
-          "main_menu": "<b>Room settings:</b> <b>{room_name}</b> (<b>{room_number}</b>)"
+          "main_menu": "⚙️ <b>Settings of “{room_name}”</b> ({room_number})"
         },
         "create_new_room": {
-          "limit": "<b>A new room cannot be created, as you have reached the limit.</b>\n\nYou can own up to {maximal_count_rooms} rooms.",
-          "long_room_name": "You entered a name that is too long, please come up with another one.\nThe room name must not exceed 16 characters.\n",
-          "long_budget": "Message too long ❌\n\nBudget cannot exceed 16 characters.\nPlease send a new value.",
-          "create_new_room_first_msg": "Ho-ho-ho! \uD83C\uDF85\n\nLet's create a new room \uD83C\uDF81\nType the name of your room.\n\n⚠️ Room name should not exceed 16 characters.\n",
-          "create_new_room_second_msg": "Great! 🎄\nRoom name: <b>{room_name}</b>\n\nNow set the maximum gift budget 🎁\nType the amount in any format:\nfor example 2000 KZT, 200 RUB or 20$\n\n⚠️ Message must not exceed 16 characters.",
-          "create_new_room_third_msg": "Almost ready ✨\n\nWrite your gift wishes.\nMaybe you have a hobby or an idea of what you would like to receive 🎁",
-          "create_new_room_forth_msg": "Ho-ho-ho! \uD83C\uDF85\n\nThe room <b>\"{room_name}\"</b> has been created.\nHere is the room number <b>{room_number}</b>\nShare this code with your friends so they can join your game.\n\n",
-          "create_new_room_additional_msg": "In the meantime, you can go back and update your profile.",
-          "join_room_url": "Or share this link with friends to join the room:\n\n{url}"
+          "limit": "😔 <b>You can't create another room</b>\n\nYou can own up to {maximal_count_rooms} rooms at a time.",
+          "long_room_name": "That's a bit long 🙂 Room names are 16 characters max. Try something shorter.",
+          "long_budget": "The budget must be 16 characters or less. Try something shorter, like “$50”.",
+          "create_new_room_first_msg": "🎁 Let's create a new room!\n\nWhat shall we call it? For example: “Office”, “Family” or “Friends 2026”.\n\n<i>16 characters max.</i>",
+          "create_new_room_second_msg": "Great! 🎄 The room is called <b>{room_name}</b>.\n\n💰 Now the gift budget. Write it any way you like, for example: $30, $50 or 100 USD\n\n<i>16 characters max.</i>",
+          "create_new_room_third_msg": "Almost there ✨\n\nWhat gift would make you smile? Share your wishes, hobbies or just drop a hint — your Santa will take note 🎁",
+          "create_new_room_forth_msg": "🎅 Ho-ho-ho! Room <b>{room_name}</b> is ready!\n\nRoom number: <b>{room_number}</b>\nShare it with your friends so they can join the game.",
+          "create_new_room_additional_msg": "Meanwhile, fill in your profile so Santa knows where to send your gift 📦",
+          "join_room_url": "🔗 Or simply forward this link to your friends:\n\n{url}"
         },
         "delete_room": {
-          "delete_room_first_msg": "❌<b>The room will be deleted without the possibility of recovery</b>.\n\nTo confirm the deletion of room <b>{room_number}</b>, enter <b>confirm</b> in the chat.\n\n ",
-          "delete_room_second_msg": "The room has been successfully deleted\n\n You can create a new room in the main menu.",
-          "error_command_verif": "You entered the wrong command for confirmation.\n\nTo confirm the deletion of room <b>{room_number}</b>, enter <b>confirm</b> in the chat.\n\n",
-          "error": "Something went wrong, the room was not deleted."
+          "delete_room_first_msg": "❌ <b>Room {room_number} will be deleted for good.</b>\n\nTo confirm, type <code>confirm</code>.",
+          "delete_room_second_msg": "The room has been deleted. Fancy a new game? Create one from the main menu 🎄",
+          "error_command_verif": "That's not the word 🙂 To delete room {room_number}, type <code>confirm</code>.",
+          "error": "Something went wrong — the room wasn't deleted. Please try again."
         },
         "members": {
-          "menu_msg": "Room participants list: <b>{room_name} ({room_number})</b>:\n\n{member_string}"
+          "menu_msg": "👥 <b>Players in “{room_name}”</b> ({room_number}):\n\n{member_string}"
         },
         "subscribe": {
-          "already_joined": "You are already in this room.",
-          "number_error": "The room number can contain only digits, try again.",
-          "room_is_not_exist_or_closed": "The room you entered does not exist, or the game is over.\nEnter a valid room number.",
-          "room_is_not_exist_or_closed_invitation": "The room you entered does not exist, or the game is over.",
-          "subscribe_first_msg": "Ho-ho-ho! \uD83C\uDF85\n\nEnter the room number you want to join.\n",
-          "subscribe_second_msg": "🎅 Ho-ho-ho!\n\n🎁 What gift would make you smile?\n\nTell us about your wishes or hobbies —\nSecret Santa will definitely consider them ✨",
-          "subscribe_third_msg": "Ho-ho-ho! \uD83C\uDF85\n\nYou joined the room: <b>{room_number}</b>.\n\nNow you can play with your friends.\nStay tuned for announcements from the room owner.\n\nHave a great game! \uD83D\uDE0B",
-          "room_invitation": "\uD83C\uDF85 Ho-ho-ho!\n\nYou’ve been invited to the Secret Santa room: <b>{room_name} ({room_id})</b> \uD83C\uDF81\n\nClick Enter, share your gift wishes, and join the holiday fun! ✨",
-          "invited_from_room_menu": "Join the room to play Secret Santa \uD83C\uDF85 {room_url}"
+          "already_joined": "You're already in this room 🙂",
+          "number_error": "A room number has digits only. Please try again.",
+          "room_is_not_exist_or_closed": "There's no such room, or its game is already over. Check the number and try again.",
+          "room_is_not_exist_or_closed_invitation": "There's no such room, or its game is already over.",
+          "subscribe_first_msg": "🔑 Send the number of the room you'd like to join.",
+          "subscribe_second_msg": "🎁 What gift would make you smile?\n\nShare your wishes, hobbies or just drop a hint — your Secret Santa will take note ✨",
+          "subscribe_third_msg": "🎉 You're in room <b>{room_number}</b>!\n\nOn the big day the bot will hold the draw and tell you who you're giving a gift to. Meanwhile, fill in your profile so Santa knows where to send yours 📦",
+          "room_invitation": "🎅 Ho-ho-ho! You're invited to play Secret Santa!\n\nRoom: <b>{room_name}</b> ({room_id})\n\nTap “Join the room”, share your gift wishes — and you're in ✨",
+          "invited_from_room_menu": "🎅 Let's play Secret Santa! Join my room: {room_url}"
         },
         "unsubscribe": {
-          "unsubscribe_first_msg": "You left the room <b>{room_number}</b>.",
-          "unsubscribe_second_msg": "You can return to the room at any time by using room number <b>{room_number}</b>."
+          "unsubscribe_first_msg": "You've left room <b>{room_number}</b>.",
+          "unsubscribe_second_msg": "Changed your mind? Come back any time with room number <b>{room_number}</b> 🙂"
         },
         "update_room": {
-          "long_name": "You entered a name that is too long, please come up with another one.\nThe room name must not exceed 16 characters.\n",
-          "update_room_first_msg": "'Enter a new name for your room.\nThe name must not exceed 16 characters\n",
-          "update_room_second_msg": "The room name has been changed to <b>{new_room_name}</b>"
+          "long_name": "That's a bit long 🙂 Room names are 16 characters max. Try something shorter.",
+          "update_room_first_msg": "✏️ Send the new room name.\n\n<i>16 characters max.</i>",
+          "update_room_second_msg": "✅ The room is now called <b>{new_room_name}</b>."
         }
       },
       "game_menu": {
         "start_game": {
-          "time_zone_inf": "⚠️ Your time zone is not set. To set the correct time, you need to specify your time zone, otherwise the server time will be used.",
-          "count_players": "<b>At least 3 participants are required to start the game</b>\n\nInvite friends and try again 🎄",
-          "time_not_set": "<b>Time is not set</b>\n\n<b>At least 3 participants are required to start the game</b>\n\n<b>Your time zone</b>: {timezone}",
-          "time_set_to": "The mailing date is set for {datetime_set_to}",
-          "expired_datetime": "❌ You have entered a past date. Please try again and specify a correct date and time for the draw. \n\n<b>Server time:</b> {current_time_str}\n<b>Your specified time:</b> {datetime_obj_str}",
-          "msg_to_send": "<b>The mailing will be sent:</b> {time_to_send}",
-          "choose_date": "Ho-ho-ho! 🎅\n\nTo schedule the mailing time, choose the desired day in the calendar or send the date and time as <code>YYYY-MM-DD HH:MM</code>:",
-          "invalid_datetime": "Could not recognize the date. Choose a day in the calendar or send the date and time as <code>YYYY-MM-DD HH:MM</code>, for example <code>{example}</code>.",
-          "choose_time": "You have selected the draw date: {date}\nNow choose the time range for result distribution:",
-          "days_short": [
-            "Mon",
-            "Tue",
-            "Wed",
-            "Thu",
-            "Fri",
-            "Sat",
-            "Sun"
-          ],
-          "between": "Between {start} and {end}"
+          "time_zone_inf": "not set, the server time is used",
+          "count_players": "👥 <b>The draw needs at least 3 players</b>\n\nInvite your friends and come back 🎄",
+          "time_not_set": "📅 <b>The draw isn't scheduled yet</b>\n\nPick a day and time — at that moment the bot will randomly pair everyone up and tell each player who their recipient is.\n\n🌍 Your time zone: {timezone}",
+          "time_set_to": "✅ The draw is scheduled for <b>{datetime_set_to}</b>.",
+          "expired_datetime": "❌ That time has already passed. Please pick a date and time in the future.\n\n<b>Now:</b> {current_time_str}\n<b>Selected:</b> {datetime_obj_str}",
+          "msg_to_send": "📅 <b>The draw is scheduled for {time_to_send}</b>\n\nWant to move it? Tap “Change time”.",
+          "choose_date": "📅 When shall we hold the draw?\n\nPick a day in the calendar or send a date and time as <code>YYYY-MM-DD HH:MM</code>.",
+          "invalid_datetime": "Couldn't read that date 🤔 Pick a day in the calendar or send a date and time as <code>YYYY-MM-DD HH:MM</code>, for example <code>{example}</code>.",
+          "choose_time": "📅 Draw date: <b>{date}</b>\n\nNow pick a time window — the bot will choose the exact moment at random 🎲",
+          "days_short": ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"],
+          "between": "{start} – {end}"
         }
       },
       "wishes_menu": {
-        "your_wishes": "Your secret wishes \uD83D\uDE4A:\n\n{wishes}\n",
-        "new_wishes": "<b>Write a new wish:</b>\n",
-        "changed_wishes": "Your wishes in the room <b>{room_name}</b> have been changed to:\n\n{wish}\n\nSanta will definitely take your wishes into account! \uD83C\uDF85"
+        "your_wishes": "💌 <b>Your wishes</b>\n\n<blockquote>{wishes}</blockquote>\n\nOnly your Secret Santa will see them 🤫",
+        "new_wishes": "✏️ <b>Write your new wishes:</b>",
+        "changed_wishes": "✅ Your wishes in room <b>{room_name}</b> are updated:\n\n<blockquote>{wish}</blockquote>\n\nSanta will definitely take note 🎅"
       },
       "time_zone_menu": {
-        "letter_of_country": "To change the time zone, select the letter that your country starts with:",
-        "select_country": "Select a country:",
-        "select_timezone": "Select a timezone:",
-        "selected_timezone": "The time zone {timezone} is selected",
+        "letter_of_country": "🌍 Pick the first letter of your country:",
+        "select_country": "Pick your country:",
+        "select_timezone": "Pick your time zone:",
+        "selected_timezone": "✅ Time zone: <b>{timezone}</b>",
         "timezone": "Time zone",
         "country": "Country"
       },
       "communication_menu": {
         "message_to_recipient": {
-          "first_msg": "Write the message you want to send to your recipient. \uD83D\uDE4D\u200D♂",
-          "msg_was_sent": "Your message to the recipient has been sent.",
-          "msg_text": "<b>Message from Secret Santa:</b>\nRoom: {room_name} [{room_number}]\n------------\n\n{text_message}\n\n------------\n\n",
-          "msg_not_delivered": "The message was not delivered: the recipient has blocked the bot or deleted the chat."
+          "first_msg": "✉️ Write a message to your recipient. They won't know it's you 🤫",
+          "msg_was_sent": "✅ Message sent to your recipient.",
+          "msg_text": "🎅 <b>A message from your Secret Santa</b>\nRoom “{room_name}” ({room_number})\n\n<blockquote>{text_message}</blockquote>",
+          "msg_not_delivered": "Message not delivered: your recipient blocked the bot or deleted the chat."
         },
         "message_to_sender": {
-          "first_msg": "Write the message you want to send to your Secret Santa. \uD83C\uDF85",
-          "msg_was_sent": "Your message to Santa has been sent",
-          "msg_text": "<b>Message from your recipient:</b>\nRoom: {room_name} [{room_number}]\n------------\n\n{text_message}\n\n------------\n\n",
-          "msg_not_delivered": "The message was not delivered: your Santa has blocked the bot or deleted the chat."
+          "first_msg": "✉️ Write a message to your Secret Santa 🎅",
+          "msg_was_sent": "✅ Message sent to your Santa.",
+          "msg_text": "🎁 <b>A message from your recipient</b>\nRoom “{room_name}” ({room_number})\n\n<blockquote>{text_message}</blockquote>",
+          "msg_not_delivered": "Message not delivered: your Santa blocked the bot or deleted the chat."
         }
       }
     },
     "buttons": {
-      "enter_to_joined_room": "Enter the invited room",
-      "return_back_button": "Return back ◀️",
+      "enter_to_joined_room": "🎁 Join the room",
+      "return_back_button": "◀️ Back",
       "cancel_button": "Cancel",
       "continue_button": "Continue",
-      "menu": "Menu ◀️",
-      "reply": "Reply",
-      "confirm_button": "❗️Confirm deletion❗️",
+      "menu": "◀️ Menu",
+      "reply": "↩️ Reply",
+      "confirm_button": "Yes, delete",
       "profile_menu": {
-        "change_profile": "Edit profile \uD83D\uDC4B",
-        "profile_edit_name": "Edit name \uD83D\uDDE3",
-        "profile_edit_address": "Edit address \uD83C\uDFE0",
-        "profile_edit_number": "Edit phone number \uD83D\uDCDE",
-        "change_time_zone": "Change time zone \uD83D\uDD64",
-        "profile_edit_delete_all": "Delete all information ❌",
-        "change_language": "Change Language \uD83C\uDDF0\uD83C\uDDFF"
+        "change_profile": "✏️ Edit profile",
+        "profile_edit_name": "👤 Name",
+        "profile_edit_address": "🏠 Address",
+        "profile_edit_number": "📞 Phone",
+        "change_time_zone": "🌍 Time zone",
+        "profile_edit_delete_all": "🗑 Delete my data",
+        "change_language": "🌐 Language"
       },
       "room_menu": {
         "main_buttons": {
-          "menu": "Menu ◀️",
-          "return_to_room_menu": "Return to room menu",
-          "root_menu": "Return to main menu"
+          "menu": "◀️ Menu",
+          "return_to_room_menu": "◀️ Back to room",
+          "root_menu": "◀️ Main menu"
         },
         "user_room_buttons": {
-          "room_show_wish": "Your wishes \uD83C\uDF81",
-          "room_exit": "Exit room 🚪",
-          "start_game": "Start game \uD83C\uDFB2",
-          "started_game": "Game started ✅",
-          "room_member_list": "Participant list \uD83D\uDC65",
-          "configuration": "Settings ⚒",
-          "room_activate": "Activate room ✅",
-          "room_closed_con_san": "Contact Santa",
-          "room_closed_con_rec": "Contact recipient",
-          "invite_friend": "Invite a friend ➕"
+          "room_show_wish": "💌 My wishes",
+          "room_exit": "🚪 Leave room",
+          "start_game": "🎲 Schedule the draw",
+          "started_game": "✅ Draw scheduled",
+          "room_member_list": "👥 Players",
+          "configuration": "⚙️ Settings",
+          "room_activate": "🔄 Reopen room",
+          "room_closed_con_san": "🎅 Message my Santa",
+          "room_closed_con_rec": "🎁 Message my recipient",
+          "invite_friend": "➕ Invite a friend"
         },
         "config_menu": {
-          "room_change_name": "Change room name ⚒",
-          "room_change_budget": "Change budget \uD83D\uDCB6",
-          "room_change_owner": "Change owner \uD83D\uDC64",
-          "room_delete": "Delete room ❌"
+          "room_change_name": "✏️ Name",
+          "room_change_budget": "💰 Budget",
+          "room_change_owner": "👑 Hand over the room",
+          "room_delete": "🗑 Delete room"
         },
         "subscribe": {
-          "to_room": "Join room ➡️"
+          "to_room": "➡️ To the room"
         }
       },
       "game_menu": {
-        "room_change_game_dt": "Change time \uD83D\uDD58",
-        "change_time_zone": "Change time zone \uD83D\uDD58"
+        "room_change_game_dt": "📅 Change time",
+        "change_time_zone": "🌍 Time zone"
       },
       "wishes_menu": {
-        "change_wish": "Edit wish ✒️"
+        "change_wish": "✏️ Edit wishes"
       },
       "main_menu": {
-        "create_room": "Create a room \uD83D\uDD28",
-        "join_room": "Join a room \uD83C\uDFE0",
-        "about": "About the game ℹ️",
-        "user_profile": "My profile \uD83D\uDC64"
+        "create_room": "🎁 Create a room",
+        "join_room": "🔑 Join a room",
+        "about": "ℹ️ About the game",
+        "user_profile": "👤 My profile"
       }
     },
     "formatter": {
       "name_is_not_specified": "name not provided",
       "wish_is_not_specified": "no wishes yet",
       "address_is_not_specified": "address not provided",
-      "number_is_not_specified": "number not provided",
-      "timezone_is_not_specified": "timezone not provided",
-      "full_name": "<b>Full name</b>",
+      "number_is_not_specified": "phone not provided",
+      "timezone_is_not_specified": "not set",
+      "full_name": "<b>Name</b>",
       "address": "<b>Address</b>",
-      "number": "<b>Phone number</b>",
+      "number": "<b>Phone</b>",
       "timezone": "<b>Time zone</b>",
       "your_room": "Your room"
     },
     "message_formatter": {
-      "address_is_not_specified": "The player did not provide their address, contact the participant via chat to clarify the information",
-      "number_is_not_specified": "The player did not provide their contact number, contact the participant via chat to clarify the information",
-      "message_text": "------------\n<b>Hello, {sender_name}!</b> 🎅\n\n🎉 Congratulations!\nYou became <b>Secret Santa</b> ✨\n\n🎁 <b>Your recipient:</b>\n<b>Name:</b> {full_name}\n\n📦 <b>Address:</b>\n{address}\n\n📞 <b>Phone:</b>\n{number}\n\n💌 <b>Gift wishes:</b>\n{receiver_wish}\n\nGet your gift ready and spread the holiday spirit! 🎄\n------------"
+      "address_is_not_specified": "not provided — ask your recipient anonymously from the room menu",
+      "number_is_not_specified": "not provided — ask your recipient anonymously from the room menu",
+      "message_text": "🎄 <b>The draw is done!</b>\n\nRoom <b>{room_name}</b> · budget {budget}\n\nYou're the Secret Santa for… <tg-spoiler><b>{full_name}</b></tg-spoiler> 👈 tap to reveal\n\n📦 <b>Address:</b> {address}\n📞 <b>Phone:</b> {number}\n\n💌 <b>Dreams of:</b>\n<blockquote>{receiver_wish}</blockquote>\n\nKeep it a secret 🤫 You can message your recipient anonymously from the room menu."
     },
     "result_mailing": {
-      "separator": "-----------",
-      "message_text": "You received this message because the mailing for your room [<b>{room_name}</b>] was set for this date.\n\n Unfortunately, there are not enough active players in your room.\n\nThere should be 3 or more active players.\n\n<b>Invite more players and set a new draw date</b>"
+      "separator": "———",
+      "message_text": "😔 <b>The draw in “{room_name}” didn't happen</b>\n\nAt the scheduled time, fewer than three players in the room could be reached by the bot.\n\nInvite more friends, reopen the room and pick a new date 🎄"
     }
   }
 }

@@ -8,8 +8,8 @@ from tests.factories import make_room, make_user, member_ids, wish_of
 
 OWNER, GUEST = 1001, 2002
 ROOM = 456123
-NUMBER_ERROR = "The room number can contain only digits, try again."
-ROOM_GONE = "The room you entered does not exist, or the game is over."
+NUMBER_ERROR = "A room number has digits only. Please try again."
+ROOM_GONE = "There's no such room, or its game is already over."
 
 
 async def _setup(session, **room_fields):

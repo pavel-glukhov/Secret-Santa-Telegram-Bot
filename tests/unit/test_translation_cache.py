@@ -25,7 +25,7 @@ async def loaded():
 async def test_translation_comes_from_memory(loaded):
     lang = await loader.language_return_dataclass(_redis_that_fails(), "eng")
     assert lang is await loader.language_return_dataclass(_redis_that_fails(), "eng")
-    assert "Room" in lang.messages.rooms_menu.main.text_control_room
+    assert "Budget" in lang.messages.rooms_menu.main.text_control_room
 
 
 async def test_unknown_language_falls_back_to_default_from_memory(loaded):

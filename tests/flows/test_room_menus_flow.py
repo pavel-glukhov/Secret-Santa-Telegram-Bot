@@ -22,7 +22,7 @@ async def _room_after_draw(session):
 async def test_member_left_out_of_the_draw_sees_why(tg, session):
     await _room_after_draw(session)
     await tg.click(LATE, f"room_menu_{ROOM}")
-    assert "did not take part in the draw" in tg.last_text(LATE)
+    assert "weren't part of the draw" in tg.last_text(LATE)
     assert tg.callback_data(LATE) == ["root_menu"]
 
 

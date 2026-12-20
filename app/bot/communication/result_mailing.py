@@ -58,6 +58,7 @@ async def send_result_of_game(room_number: int, semaphore=None) -> None:
             return
 
         pairs = draw_pairs(players)
+        room_name, budget = room.name, room.budget
         await GameResultRepo(session).save_draw(
             room, [(santa.user.user_id, recipient.user.user_id) for santa, recipient in pairs])
         logger.info(f'The draw for the room [{room_number}] took place: {len(pairs)} players.')
@@ -65,7 +66,7 @@ async def send_result_of_game(room_number: int, semaphore=None) -> None:
     await broadcaster([
         {
             'user_id': santa.user.user_id,
-            'text': _result_text(santa, recipient),
+            'text': _result_text(santa, recipient, room_name, budget),
             'reply_markup': generate_inline_keyboard({santa.lang.buttons.menu: 'start_menu'}),
         }
         for santa, recipient in pairs
@@ -91,12 +92,13 @@ async def _active_players(room: Room, session) -> list[Player]:
     return players
 
 
-def _result_text(santa: Player, recipient: Player) -> str:
+def _result_text(santa: Player, recipient: Player, room_name: str, budget: str) -> str:
     lang = santa.lang
     user = recipient.user
     return format_html(
         lang.message_formatter.message_text,
-        sender_name=santa.user.first_name or santa.user.username or '',
+        room_name=room_name,
+        budget=budget,
         full_name=get_full_name(user) or lang.formatter.name_is_not_specified,
         address=user.get_address() or lang.message_formatter.address_is_not_specified,
         number=user.get_number() or lang.message_formatter.number_is_not_specified,
