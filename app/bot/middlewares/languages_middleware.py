@@ -36,9 +36,16 @@ class LanguageMiddleware(BaseMiddleware):
         async with self.session_factory() as session:
             if chat_id is not None:
                 data['available_languages'] = available_languages
-                user_language = await UserRepo(session).get_user_language(chat_id)
+                from_user = data.get('event_from_user')
+                users = UserRepo(session)
+                user = await users.get_user_or_none(chat_id)
+                if user is not None and from_user is not None and from_user.username \
+                        and user.username != from_user.username:
+                    # a changed Telegram username, needed to find the user by it (owner transfer);
+                    # an update without a username does not clear the stored one
+                    await users.sync_username(user.user_id, from_user.username)
+                user_language = user.language if user else None
                 if not user_language:
-                    from_user = data.get('event_from_user')
                     user_language = resolve_language(
                         from_user.language_code if from_user else None
                     )

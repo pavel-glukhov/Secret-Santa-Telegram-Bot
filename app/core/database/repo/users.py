@@ -1,6 +1,6 @@
 from typing import Sequence, Tuple, Union
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database.models import Room, User
@@ -37,15 +37,29 @@ class UserRepo:
         :return: User instance or None
         """
         if isinstance(user, int):
-            result = await self.session.execute(
-                select(User).filter_by(user_id=user)
-            )
-        else:
-            result = await self.session.execute(
-                select(User).filter_by(username=user)
-            )
-        user = result.scalar_one_or_none()
-        return user
+            return await self.session.get(User, user)
+        # Telegram usernames are case-insensitive
+        result = await self.session.execute(
+            select(User).filter(func.lower(User.username) == user.lower())
+        )
+        return result.scalar_one_or_none()
+
+    async def sync_username(self, user_id: int, username: str) -> None:
+        """
+        Store the current Telegram username of the user. Usernames can be
+        changed and then taken by someone else: the stale copy of another
+        user is cleared first (users.username is unique).
+        """
+        user = await self.session.get(User, user_id)
+        if user is None or user.username == username:
+            return
+        await self.session.execute(
+            update(User)
+            .filter(func.lower(User.username) == username.lower(), User.user_id != user_id)
+            .values(username=None)
+        )
+        user.username = username
+        await self.session.commit()
 
     async def update_user(self, user_id: int, **kwargs) -> None:
         """
@@ -69,12 +83,10 @@ class UserRepo:
         """
         Check if user is owner of room
         """
-        user_rooms = await self.list_rooms_where_owner(user)
         result = await self.session.execute(
-            select(Room).filter_by(number=room_number)
+            select(Room.id).filter_by(number=room_number, owner_id=user.user_id)
         )
-        room = result.scalar_one_or_none()
-        return room in user_rooms
+        return result.first() is not None
 
     async def disable_user(self, user_id: int) -> None:
         """
@@ -102,9 +114,6 @@ class UserRepo:
         Get user's language
         """
         result = await self.session.execute(
-            select(User).filter(User.user_id == user_id)
+            select(User.language).filter(User.user_id == user_id)
         )
-        user = result.scalar_one_or_none()
-        if user is not None:
-            return user.language
-        return None
+        return result.scalar_one_or_none()

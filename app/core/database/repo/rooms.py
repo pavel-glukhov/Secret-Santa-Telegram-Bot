@@ -1,7 +1,7 @@
 import random
-from typing import Any, List, Optional, Sequence
+from typing import List, Optional, Sequence
 
-from sqlalchemy import Row, RowMapping, delete, func, insert, select
+from sqlalchemy import delete, func, insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql import exists
 
@@ -159,10 +159,8 @@ class RoomRepo:
         :param room_number: Number of game room
         :return: Bool
         """
-        result = await self.session.execute(
-            select(Room).filter_by(number=room_number)
-        )
-        return bool(result.scalar_one_or_none())
+        result = await self.session.execute(select(exists().where(Room.number == room_number)))
+        return result.scalar()
 
     async def is_member(self, user_id: int, room_number: int) -> bool:
         """
@@ -172,16 +170,13 @@ class RoomRepo:
         :return: Bool
         """
         result = await self.session.execute(
-            select(Room).filter_by(number=room_number)
+            select(exists().where(
+                rooms_users.c.room_id == Room.id,
+                rooms_users.c.user_id == user_id,
+                Room.number == room_number,
+            ))
         )
-        room = result.scalar_one_or_none()
-        if not room:
-            return False
-
-        result = await self.session.execute(
-            select(rooms_users).filter_by(room_id=room.id, user_id=user_id)
-        )
-        return bool(result.scalar_one_or_none())
+        return result.scalar()
 
     async def get(self, room_number: int) -> Optional[Room]:
         """
@@ -205,7 +200,8 @@ class RoomRepo:
             select(Room, User)
             .join(rooms_users, rooms_users.c.room_id == Room.id)
             .join(User, User.user_id == rooms_users.c.user_id)
-            .filter(Room.number == room_number, User.username == username)
+            # Telegram usernames are case-insensitive
+            .filter(Room.number == room_number, func.lower(User.username) == username.lower())
         )
         row = result.first()
         if not row:
@@ -216,9 +212,9 @@ class RoomRepo:
         await self.session.commit()
         return user
 
-    async def get_all_users_of_room(self, user_id: int) -> Sequence[Row[Any] | RowMapping | Any]:
+    async def get_all_users_of_room(self, user_id: int) -> Sequence[Room]:
         """
-        Get all rooms where the user is a member
+        Get all rooms where the user is a member (the name is historical)
         :param user_id: Telegram user ID of the user
         :return: List of Room instances
         """
