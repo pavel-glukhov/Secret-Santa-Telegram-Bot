@@ -95,10 +95,10 @@ async def root_menu(data: types.Message | types.CallbackQuery,
 async def create_user_or_enable(message: types.Message,
                                 session: AsyncSession):
     user, created = await UserRepo(session).get_or_create(
-        user_id=message.chat.id,
-        username=message.chat.username,
-        first_name=message.chat.first_name,
-        last_name=message.chat.last_name,
+	user_id=message.chat.id,
+	username=message.chat.username,
+	first_name=message.chat.first_name,
+	last_name=message.chat.last_name,
 	language='ru'
     )
     if created:
