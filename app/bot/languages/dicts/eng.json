@@ -101,6 +101,11 @@
           "reveal_done": "🎭 Done! The players of room <b>{room_name}</b> now know their Santas.",
           "reveal_notice": "🎭 <b>The Santas are revealed!</b>\n\nIn room <b>{room_name}</b> your Secret Santa is <tg-spoiler><b>{name}</b></tg-spoiler> 🎅\n\nTime to say thank you!"
         },
+        "play_again": {
+          "confirm": "🔄 <b>Play again?</b>\n\nThe bot will create a new room “{room_name}” with the same budget ({budget}) and gift exchange, and invite everyone from this game. Your wishes carry over — you can change them later.",
+          "done": "🎉 The new room <b>{room_name}</b> is ready, number {room_number}.\n\nInvitations sent: {count}. Those who accept will show up in the member list.",
+          "invitation": "🔄 <b>Let's play again!</b>\n\n{owner_name} invites you to the new room <b>{room_name}</b> · budget {budget}. Join if you're in 🎄"
+        },
         "settings_menu": {
           "main_menu": "⚙️ <b>Settings of “{room_name}”</b> ({room_number})\n\nHere you can rename the room, change the budget, the gift exchange or the gift day, hand it over to another player or delete it."
         },
@@ -254,6 +259,8 @@
           "gift_received": "📦 I've received the gift",
           "reveal": "🎭 Reveal the Santas",
           "reveal_yes": "✅ Yes, reveal",
+          "play_again": "🔄 Play again",
+          "play_again_yes": "✅ Yes, create the room",
           "invite_friend": "➕ Invite a friend"
         },
         "config_menu": {

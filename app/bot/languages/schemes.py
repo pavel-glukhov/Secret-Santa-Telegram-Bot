@@ -84,6 +84,12 @@ class ChangeDelivery(BaseModel):
     locked: str
 
 
+class PlayAgain(BaseModel):
+    confirm: str
+    done: str
+    invitation: str
+
+
 class GiftStatus(BaseModel):
     sent_mark_mail: str
     sent_mark_in_person: str
@@ -180,6 +186,7 @@ class RoomsMenu(BaseModel):
     change_delivery: ChangeDelivery
     exchange_date: ExchangeDate
     gift_status: GiftStatus
+    play_again: PlayAgain
     settings_menu: SettingsMenu
     create_new_room: CreateNewRoom
     delete_room: DeleteRoom
@@ -288,6 +295,8 @@ class RoomMenuUserButtons(BaseModel):
     gift_received: str
     reveal: str
     reveal_yes: str
+    play_again: str
+    play_again_yes: str
     invite_friend: str
 
 

@@ -152,5 +152,6 @@ async def closed_room_view(room: Room,
             text += '\n' + status.revealed_mark
         else:
             keyboard[buttons.reveal] = f'room_reveal_{room.number}'
+        keyboard[buttons.play_again] = f'room_play-again_{room.number}'
     keyboard[lang.buttons.return_back_button] = 'root_menu'
     return text, generate_inline_keyboard(keyboard)

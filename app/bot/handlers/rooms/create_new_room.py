@@ -27,8 +27,8 @@ async def create_room(callback: types.CallbackQuery,
                       session: AsyncSession,
                       lang: TranslationMainSchema,
                       event_from_user: types.User):
-    if await _limit_reached(session, event_from_user.id):
-        return await callback.message.edit_text(text=_limit_text(lang), reply_markup=back_keyboard(lang))
+    if await limit_reached(session, event_from_user.id):
+        return await callback.message.edit_text(text=limit_text(lang), reply_markup=back_keyboard(lang))
 
     prompt = await callback.message.edit_text(
         text=lang.messages.rooms_menu.create_new_room.create_new_room_first_msg,
@@ -103,9 +103,9 @@ async def process_wishes(message: types.Message,
         return await prompt_text_too_long(state, message, lang, WISH_MAX_LENGTH)
 
     owner_id = message.from_user.id
-    if await _limit_reached(session, owner_id):
+    if await limit_reached(session, owner_id):
         # the user may have received rooms (owner transfer) since the flow started
-        await edit_prompt(state, message, _limit_text(lang), back_keyboard(lang))
+        await edit_prompt(state, message, limit_text(lang), back_keyboard(lang))
         return await state.clear()
 
     state_data = await state.get_data()
@@ -140,10 +140,10 @@ def delivery_keyboard(lang: TranslationMainSchema, prefix: str) -> types.InlineK
     })
 
 
-async def _limit_reached(session: AsyncSession, user_id: int) -> bool:
+async def limit_reached(session: AsyncSession, user_id: int) -> bool:
     return await RoomRepo(session).get_count_user_rooms(user_id) >= load_config().room.user_rooms_count
 
 
-def _limit_text(lang: TranslationMainSchema) -> str:
+def limit_text(lang: TranslationMainSchema) -> str:
     return format_html(lang.messages.rooms_menu.create_new_room.limit,
                        maximal_count_rooms=load_config().room.user_rooms_count)

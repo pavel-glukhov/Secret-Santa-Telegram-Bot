@@ -80,14 +80,15 @@ async def safe_send_message(user_id: int,
         retry_count += 1
 
 
-async def broadcaster(list_users: list) -> None:
+async def broadcaster(list_users: list) -> int:
     """
     Broadcast messages to a list of users.
     :param list_users: List of users to send messages to.
+    :return: the number of messages delivered.
     """
     if not list_users or not isinstance(list_users, list):
         logger.error("Invalid or empty user list")
-        return
+        return 0
     stats = {
         'total': len(list_users),
         'successful': 0,
@@ -119,3 +120,4 @@ async def broadcaster(list_users: list) -> None:
                 logger.error(f"Error during of sending data:: {error_str}")
     finally:
         logger.info(f"Sanding statistics: {stats}")
+    return stats['successful']
