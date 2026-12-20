@@ -7,6 +7,7 @@ from aiogram.exceptions import (TelegramAPIError, TelegramNetworkError,
                                 TelegramUnauthorizedError)
 from aiogram.fsm.storage.base import BaseStorage
 from aiogram.fsm.storage.redis import RedisStorage
+from pydantic import ValidationError
 from redis.exceptions import RedisError
 
 from app.bot.languages.loader import load_language_files_to_redis
@@ -53,7 +54,7 @@ async def init_application(config: AppConfig) -> None:
         raise StartupError(failures)
 
     if not await load_languages_to_redis(config):
-        raise StartupError(["Redis: the language files could not be loaded"])
+        raise StartupError(["Languages: the language files could not be loaded (Redis is unavailable or a file is invalid, see the log above)"])
 
     register_routers(dp)
     register_middlewares(dp)
@@ -150,4 +151,7 @@ async def load_languages_to_redis(config) -> bool:
     except RedisError as e:
         logger.critical("Redis is unavailable, the language files were not loaded")
         logger.debug("Redis error details", exc_info=e)
+        return False
+    except ValidationError as e:
+        logger.critical(f"A language file does not match TranslationMainSchema: {e}")
         return False

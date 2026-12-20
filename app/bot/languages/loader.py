@@ -1,3 +1,10 @@
+"""
+Translations. The JSON files are validated and loaded at startup: into
+Redis (shared by all processes) and into the memory of this process, from
+which every update reads them without a Redis round trip and without
+parsing the dictionary again. Redis is read only when the memory copy is
+empty (a process that did not load the files).
+"""
 import json
 import logging
 import os
@@ -19,6 +26,10 @@ TELEGRAM_LANGUAGE_CODES = {
     'en': 'eng',
 }
 
+_translations: dict[str, TranslationMainSchema] = {}
+_languages: list[str] = []
+_selection_text: str | None = None
+
 
 def resolve_language(telegram_language_code: str | None) -> str:
     """Map a Telegram language_code to one of the bot's dictionaries."""
@@ -29,30 +40,38 @@ def resolve_language(telegram_language_code: str | None) -> str:
 
 
 async def load_language_files_to_redis(directory: str, redis_client) -> None:
+    """
+    Validate the dictionaries of directory and load them into Redis and
+    into memory. A file that is not valid JSON is skipped; a dictionary
+    that does not match TranslationMainSchema raises ValidationError.
+    """
+    global _selection_text
+    dictionaries: dict[str, dict] = {}
+    for filename in sorted(os.listdir(directory)):
+        if not filename.endswith('.json'):
+            continue
+        try:
+            with open(os.path.join(directory, filename), 'r', encoding='utf-8') as f:
+                content: dict = json.load(f)
+        except json.decoder.JSONDecodeError as ex:
+            logger.error(f'{filename}: {ex.msg}')
+            continue
+        name, dictionary = next(iter(content.items()))
+        dictionaries[name] = dictionary
+
+    translations = {name: TranslationMainSchema(**dictionary) for name, dictionary in dictionaries.items()}
+    selection_text = ''.join(t.messages.main_menu.language_selection for t in translations.values())
+
     redis_client.delete('list_languages')
-    language_selection_message = ''
+    for name, dictionary in dictionaries.items():
+        redis_client.set(f'lang_{name}', json.dumps(dictionary, ensure_ascii=False))
+        redis_client.rpush('list_languages', name)
+    redis_client.set('language_selection_message', selection_text)
 
-    for filename in os.listdir(directory):
-        if filename.endswith('.json'):
-            file_path = os.path.join(directory, filename)
-            try:
-                with open(file_path, 'r', encoding='utf-8') as f:
-                    lang: dict = json.load(f)
-                    lang_name = list(lang.keys())[0]
-                    language_selection_message = language_selection_message + lang.get(
-                        lang_name).get('messages').get('main_menu').get('language_selection')
-
-                    redis_client.set(
-                        'language_selection_message',
-                        language_selection_message)
-                    redis_client.set(
-                        f'lang_{lang_name}', json.dumps(
-                            lang.get(lang_name), ensure_ascii=False))
-                    redis_client.rpush('list_languages', list(lang.keys())[0])
-            except json.decoder.JSONDecodeError as ex:
-                logger.error(f'{filename}: {ex.msg}')
-                continue
-    return None
+    _translations.clear()
+    _translations.update(translations)
+    _languages[:] = list(translations)
+    _selection_text = selection_text
 
 
 async def language_return_dataclass(
@@ -62,21 +81,36 @@ async def language_return_dataclass(
     Falls back to DEFAULT_LANGUAGE when the user has no language yet
     or the requested dictionary is not available.
     """
-    translation_str = redis_client.get(f'lang_{user_language}') if user_language else None
+    if user_language and user_language in _translations:
+        return _translations[user_language]
+    if user_language and _translations:
+        logger.warning(f'Language "{user_language}" is not available, falling back to "{DEFAULT_LANGUAGE}"')
+    if DEFAULT_LANGUAGE in _translations:
+        return _translations[DEFAULT_LANGUAGE]
+    return _from_redis(redis_client, user_language)
 
-    if translation_str is None:
-        if user_language:
-            logger.warning(
-                f'Language "{user_language}" is not available, '
-                f'falling back to "{DEFAULT_LANGUAGE}"'
-            )
-        translation_str = redis_client.get(f'lang_{DEFAULT_LANGUAGE}')
 
-    if translation_str is None:
-        raise RuntimeError('Language dictionaries are not loaded into Redis')
+def get_available_languages(redis_client: Redis) -> list[str]:
+    return list(_languages) or redis_client.lrange('list_languages', 0, -1)
 
-    try:
-        return TranslationMainSchema(**json.loads(translation_str))
-    except ValidationError as e:
-        logger.error(e)
-        raise
+
+def get_language_selection_text(redis_client: Redis) -> str | None:
+    """One text in all languages, built when the dictionaries are loaded."""
+    return _selection_text if _selection_text is not None else redis_client.get('language_selection_message')
+
+
+def _from_redis(redis_client: Redis, user_language: str | None) -> TranslationMainSchema:
+    for language in dict.fromkeys(filter(None, (user_language, DEFAULT_LANGUAGE))):
+        translation_str = redis_client.get(f'lang_{language}')
+        if translation_str is None:
+            continue
+        if language != user_language and user_language:
+            logger.warning(f'Language "{user_language}" is not available, falling back to "{DEFAULT_LANGUAGE}"')
+        try:
+            translation = TranslationMainSchema(**json.loads(translation_str))
+        except ValidationError as e:
+            logger.error(e)
+            raise
+        _translations[language] = translation
+        return translation
+    raise RuntimeError('Language dictionaries are not loaded into Redis')

@@ -1,61 +1,60 @@
-from typing import Callable, Generator
+from typing import Callable
 
 from aiogram import BaseMiddleware
 from aiogram.types import Update
-from sqlalchemy.orm import scoped_session
+from redis import Redis
 
-from app.bot.languages.loader import (language_return_dataclass,
+from app.bot.languages.loader import (get_available_languages,
+                                      language_return_dataclass,
                                       resolve_language)
 from app.core.database.repo.users import UserRepo
 
 
 class LanguageMiddleware(BaseMiddleware):
     """
-    Middleware for handling user language.
+    Puts the user's translation (data['lang']) and the available languages
+    into the handler data; keeps the stored Telegram username up to date.
 
-    Arguments:
-    redis_client -- Redis client for interacting with the Redis database.
-    session_factory -- SQLAlchemy session factory for database interactions.
-
-    Methods:
-    __call__(handler, event, data) -- main method called on each event.
-    _get_chat_id(event) -- helper method to get chat_id from the event.
+    Runs after DatabaseMiddleware and uses its session (data['session']);
+    session_factory is used only when there is none.
     """
 
-    def __init__(self, redis_client, session_factory: Callable[[
-    ], Generator[scoped_session, None, None]]):
+    def __init__(self, redis_client: Callable[[], Redis], session_factory):
         super().__init__()
         self.redis_client = redis_client
         self.session_factory = session_factory
 
     async def __call__(self, handler, event: Update, data: dict):
-
-        available_languages = self.redis_client().lrange("list_languages", 0, -1)
         chat_id = self._get_chat_id(event)
-
-        async with self.session_factory() as session:
-            if chat_id is not None:
-                data['available_languages'] = available_languages
-                from_user = data.get('event_from_user')
-                users = UserRepo(session)
-                user = await users.get_user_or_none(chat_id)
-                if user is not None and from_user is not None and from_user.username \
-                        and user.username != from_user.username:
-                    # a changed Telegram username, needed to find the user by it (owner transfer);
-                    # an update without a username does not clear the stored one
-                    await users.sync_username(user.user_id, from_user.username)
-                user_language = user.language if user else None
-                if not user_language:
-                    user_language = resolve_language(
-                        from_user.language_code if from_user else None
-                    )
-                data['lang'] = await language_return_dataclass(self.redis_client(), user_language)
-
+        if chat_id is None:
             return await handler(event, data)
 
-    def _get_chat_id(self, event: Update):
+        if 'session' in data:
+            await self._set_language(chat_id, data, data['session'])
+        else:
+            async with self.session_factory() as session:
+                await self._set_language(chat_id, data, session)
+        return await handler(event, data)
+
+    async def _set_language(self, chat_id: int, data: dict, session) -> None:
+        data['available_languages'] = get_available_languages(self.redis_client())
+        from_user = data.get('event_from_user')
+        users = UserRepo(session)
+        user = await users.get_user_or_none(chat_id)
+        if user is not None and from_user is not None and from_user.username \
+                and user.username != from_user.username:
+            # a changed Telegram username, needed to find the user by it (owner transfer);
+            # an update without a username does not clear the stored one
+            await users.sync_username(user.user_id, from_user.username)
+
+        user_language = (user.language if user else None) or resolve_language(
+            from_user.language_code if from_user else None)
+        data['lang'] = await language_return_dataclass(self.redis_client(), user_language)
+
+    @staticmethod
+    def _get_chat_id(event: Update) -> int | None:
         if event.message and event.message.chat:
             return event.message.chat.id
-        elif event.callback_query and event.callback_query.from_user:
+        if event.callback_query and event.callback_query.from_user:
             return event.callback_query.from_user.id
         return None

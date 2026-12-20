@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot.formatting import format_html
 from app.bot.keyboards.common import generate_inline_keyboard
-from app.bot.languages.loader import language_return_dataclass
+from app.bot.languages.loader import get_language_selection_text, language_return_dataclass
 from app.core.database.repo.users import UserRepo
 from app.core.redis import get_redis_client
 
@@ -55,8 +55,7 @@ async def send_language_selection(event: types.Message | types.CallbackQuery,
     """
     source_menu = determine_source_menu(event, room_number)
     keyboard = generate_inline_keyboard(build_language_dict(available_languages, source_menu))
-    # one text in all languages, built when the dictionaries are loaded
-    text = get_redis_client().get("language_selection_message")
+    text = get_language_selection_text(get_redis_client())
 
     if isinstance(event, types.CallbackQuery):
         await event.message.edit_text(text=text, reply_markup=keyboard)
