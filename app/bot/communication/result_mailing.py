@@ -6,12 +6,12 @@ recipient's details.
 import logging
 import random
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from app.bot.communication.telegram_messaging import broadcaster, safe_send_message
 from app.bot.communication.users_checker import checking_user_is_active
 from app.bot.formatting import format_html
-from app.bot.handlers.formatters import get_full_name
+from app.bot.handlers.formatters import EXCHANGE_DATE_FORMAT, get_full_name
 from app.bot.keyboards.common import generate_inline_keyboard
 from app.bot.languages.loader import language_return_dataclass
 from app.bot.languages.schemes import TranslationMainSchema
@@ -59,6 +59,7 @@ async def send_result_of_game(room_number: int, semaphore=None) -> None:
 
         pairs = draw_pairs(players)
         room_name, budget, gifts_are_sent = room.name, room.budget, room.gifts_are_sent
+        exchange_date = room.exchange_date
         await GameResultRepo(session).save_draw(
             room, [(santa.user.user_id, recipient.user.user_id) for santa, recipient in pairs])
         logger.info(f'The draw for the room [{room_number}] took place: {len(pairs)} players.')
@@ -66,7 +67,7 @@ async def send_result_of_game(room_number: int, semaphore=None) -> None:
     await broadcaster([
         {
             'user_id': santa.user.user_id,
-            'text': _result_text(santa, recipient, room_name, budget, gifts_are_sent),
+            'text': _result_text(santa, recipient, room_name, budget, gifts_are_sent, exchange_date),
             'reply_markup': generate_inline_keyboard({santa.lang.buttons.menu: 'start_menu'}),
         }
         for santa, recipient in pairs
@@ -93,11 +94,11 @@ async def _active_players(room: Room, session) -> list[Player]:
 
 
 def _result_text(santa: Player, recipient: Player, room_name: str, budget: str,
-                 gifts_are_sent: bool) -> str:
+                 gifts_are_sent: bool, exchange_date: date | None = None) -> str:
     lang = santa.lang
     user = recipient.user
     template = lang.message_formatter.message_text if gifts_are_sent else lang.message_formatter.message_text_in_person
-    return format_html(
+    text = format_html(
         template,
         room_name=room_name,
         budget=budget,
@@ -106,6 +107,10 @@ def _result_text(santa: Player, recipient: Player, room_name: str, budget: str,
         number=user.get_number() or lang.message_formatter.number_is_not_specified,
         receiver_wish=recipient.wish or lang.formatter.wish_is_not_specified,
     )
+    if exchange_date:
+        text += '\n\n' + format_html(lang.messages.rooms_menu.exchange_date.line,
+                                     date=exchange_date.strftime(EXCHANGE_DATE_FORMAT))
+    return text
 
 
 async def _insufficient_number_players(room: Room, session) -> None:

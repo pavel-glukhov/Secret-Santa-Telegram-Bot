@@ -1,4 +1,4 @@
-from sqlalchemy import (BigInteger, Boolean, Column, DateTime, ForeignKey,
+from sqlalchemy import (BigInteger, Boolean, Column, Date, DateTime, ForeignKey,
                         Integer, LargeBinary, String, Table)
 from sqlalchemy.orm import DeclarativeBase, relationship
 from sqlalchemy.sql import func
@@ -79,6 +79,8 @@ class Room(Base):
     closed_at = Column(DateTime(timezone=True), nullable=True)
     owner_id = Column(BigInteger, ForeignKey('users.user_id', ondelete='SET NULL'), nullable=True)
     delivery_mode = Column(String(16), nullable=False, default=DELIVERY_MAIL, server_default=DELIVERY_MAIL)
+    # the day the gifts are given, a calendar day without a timezone
+    exchange_date = Column(Date, nullable=True)
 
     owner = relationship("User", back_populates="room_owner")
     members = relationship("User", secondary=rooms_users, back_populates="members", lazy="selectin")

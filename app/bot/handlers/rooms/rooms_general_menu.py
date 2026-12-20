@@ -5,7 +5,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot.filters.rooms import RoomAccess, room_action
 from app.bot.formatting import format_html
-from app.bot.handlers.formatters import delivery_mode_line, profile_information_formatter, recipient_name_line
+from app.bot.handlers.formatters import (delivery_mode_line, exchange_date_line, profile_information_formatter,
+                                        recipient_name_line)
 from app.bot.keyboards.common import back_keyboard, generate_inline_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
 from app.bot.utils import to_user_timezone
@@ -70,6 +71,8 @@ async def _open_room_view(room: Room,
                             next_time_run=draw_date.strftime("%Y-%b-%d"))
     else:
         text += texts.text_control_room_not_scheduler
+    if exchange := exchange_date_line(room, lang):
+        text += f'\n{exchange}'
 
     keyboard = {}
     if is_owner:
@@ -118,6 +121,8 @@ async def closed_room_view(room: Room,
     recipient_information = (profile_information_formatter(recipient, lang) if room.gifts_are_sent
                              else recipient_name_line(recipient, lang))
     text = format_html(texts.room_closed_suc, user_information=recipient_information)
+    if exchange := exchange_date_line(room, lang):
+        text += f'\n\n{exchange}'
     return text, generate_inline_keyboard({
         buttons.room_closed_con_san: f'room_closed-con-san_{room.number}',
         buttons.room_closed_con_rec: f'room_closed-con-rec_{room.number}',

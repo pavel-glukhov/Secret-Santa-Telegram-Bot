@@ -84,6 +84,18 @@ class ChangeDelivery(BaseModel):
     locked: str
 
 
+class ExchangeDate(BaseModel):
+    line: str
+    menu: str
+    not_set: str
+    changed: str
+    removed: str
+    locked: str
+    reset_by_draw: str
+    reminder_mail: str
+    reminder_in_person: str
+
+
 class SettingsMenu(BaseModel):
     main_menu: str
 
@@ -151,6 +163,7 @@ class RoomsMenu(BaseModel):
     change_budget: ChangeBudget
     change_owner: ChangeOwner
     change_delivery: ChangeDelivery
+    exchange_date: ExchangeDate
     settings_menu: SettingsMenu
     create_new_room: CreateNewRoom
     delete_room: DeleteRoom
@@ -262,6 +275,8 @@ class ConfigMenu(BaseModel):
     room_change_budget: str
     room_change_owner: str
     room_change_delivery: str
+    room_exchange_date: str
+    room_exchange_date_remove: str
     room_delete: str
 
 

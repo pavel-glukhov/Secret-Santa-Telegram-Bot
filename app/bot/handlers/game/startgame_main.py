@@ -12,10 +12,12 @@ from dateutil.relativedelta import relativedelta
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot.communication.draw_reminder import schedule_draw_reminder
+from app.bot.communication.exchange_reminder import remove_exchange_reminder
 from app.bot.communication.telegram_messaging import broadcaster
 from app.bot.formatting import format_html
 from app.bot.filters.rooms import RoomAccess, room_action
 from app.bot.communication.result_mailing import send_result_of_game
+from app.bot.handlers.formatters import EXCHANGE_DATE_FORMAT, exchange_date_line
 from app.bot.handlers.rooms.rooms_general_menu import closed_room_view, show_room_menu
 from app.bot.keyboards.common import generate_inline_keyboard
 from app.bot.languages.loader import language_return_dataclass
@@ -115,7 +117,7 @@ async def start_datetime(callback: types.CallbackQuery,
     today = (await _user_now(session, callback.from_user.id)).date()
     await callback.message.edit_text(
         text=lang.messages.game_menu.start_game.choose_date,
-        reply_markup=_generate_calendar(today.year, today.month, today, lang)
+        reply_markup=generate_calendar(today.year, today.month, today, lang)
     )
 
 
@@ -134,7 +136,7 @@ async def calendar_change_month(callback: CallbackQuery,
         return
     await callback.message.edit_text(
         text=lang.messages.game_menu.start_game.choose_date,
-        reply_markup=_generate_calendar(month_start.year, month_start.month, today, lang)
+        reply_markup=generate_calendar(month_start.year, month_start.month, today, lang)
     )
 
 
@@ -274,6 +276,12 @@ async def _apply_draw_time(session: AsyncSession,
     message_text = format_html(lang.messages.game_menu.start_game.time_set_to,
         datetime_set_to=draw_at_local.strftime(DRAW_TIME_FORMAT)
     )
+    if room.exchange_date and room.exchange_date < draw_at_local.date():
+        # the gifts cannot be given before the draw
+        message_text += '\n\n' + format_html(lang.messages.rooms_menu.exchange_date.reset_by_draw,
+                                             date=room.exchange_date.strftime(EXCHANGE_DATE_FORMAT))
+        await RoomRepo(session).update(room_number, exchange_date=None)
+        remove_exchange_reminder(room_number)
     notices = await _draw_notices(session, room, user_id, job.next_run_time, previous_draw_at)
     return message_text, keyboard_inline, notices
 
@@ -303,9 +311,12 @@ async def _draw_notices(session: AsyncSession,
             template = texts.draw_scheduled_notice
         else:
             template = texts.draw_scheduled_notice_in_person
+        text = format_html(template, room_name=room.name, date=day.strftime(NOTICE_DATE_FORMAT))
+        if exchange := exchange_date_line(room, member_lang):
+            text += f'\n\n{exchange}'
         notices.append({
             'user_id': member.user_id,
-            'text': format_html(template, room_name=room.name, date=day.strftime(NOTICE_DATE_FORMAT)),
+            'text': text,
             'reply_markup': generate_inline_keyboard(
                 {member_lang.buttons.room_menu.subscribe.to_room: f'room_menu_{room.number}'}),
         })
@@ -353,11 +364,12 @@ def _random_draw_time(day: date, start: time, end: time, now: datetime) -> datet
     return picked if picked >= earliest else picked + timedelta(days=1)
 
 
-def _generate_calendar(year: int,
-                       month: int,
-                       today: date,
-                       lang: TranslationMainSchema) -> InlineKeyboardMarkup:
-    """Month calendar; days before today cannot be chosen."""
+def generate_calendar(year: int,
+                      month: int,
+                      today: date,
+                      lang: TranslationMainSchema,
+                      footer: list[InlineKeyboardButton] | None = None) -> InlineKeyboardMarkup:
+    """Month calendar; days before today cannot be chosen. footer: the buttons under it, Cancel by default."""
     builder = InlineKeyboardBuilder()
     month_start = date(year, month, 1)
     prev_month = month_start - relativedelta(months=1)
@@ -393,7 +405,8 @@ def _generate_calendar(year: int,
         row += [InlineKeyboardButton(text=" ", callback_data="ignore") for _ in range(7 - len(row))]
         builder.row(*row)
 
-    builder.row(InlineKeyboardButton(text=lang.buttons.cancel_button, callback_data="cancel"))
+    for button in footer or [InlineKeyboardButton(text=lang.buttons.cancel_button, callback_data="cancel")]:
+        builder.row(button)
     return builder.as_markup()
 
 

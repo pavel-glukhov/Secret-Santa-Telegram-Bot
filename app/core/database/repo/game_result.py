@@ -57,6 +57,16 @@ class GameResultRepo:
             return None
         return result.recipient
 
+    async def get_room_pairs(self, room_number: int) -> list[GameResult]:
+        """The draw results of the room with their senders and recipients loaded."""
+        result = await self.session.execute(
+            select(GameResult)
+            .join(Room)
+            .filter(Room.number == room_number)
+            .options(selectinload(GameResult.sender), selectinload(GameResult.recipient))
+        )
+        return list(result.scalars().all())
+
     async def save_draw(self, room: Room, pairs: list[tuple[int, int]]) -> None:
         """
         Store the (sender_id, recipient_id) pairs of a draw and close the
