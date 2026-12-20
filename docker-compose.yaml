@@ -25,6 +25,8 @@ services:
       - .env
     command:
       - redis-server
+      - --appendonly yes
+      - --appendfsync everysec
       - --loglevel ${REDIS_LOGLEVEL:-warning}
       - --maxmemory ${REDIS_MAXMEM:-300mb}
       - --maxmemory-policy ${REDIS_POLICY:-noeviction}

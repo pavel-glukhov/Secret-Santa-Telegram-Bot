@@ -16,13 +16,15 @@ services:
     image: redis:8.4.0
     command:
       - 'redis-server'
+      - '--appendonly yes'
+      - '--appendfsync everysec'
       - '--loglevel ${REDIS_LOGLEVEL:-warning}'
       - '--save 900 1'
       - '--save 300 10'
       - '--save 60 10000'
       - '--maxmemory ${REDIS_MAXMEM:-300mb}'
       - '--maxmemory-policy ${REDIS_POLICY:-noeviction}'
-      - '--requirepass ${$$REDIS_PASSWORD}'
+      - '--requirepass ${REDIS_PASSWORD}'
     volumes:
       - redis_data:/data
     env_file:

@@ -1,14 +1,58 @@
-Small scripts for backing up PostgreSQL and Redis databases, intended to be added to cron. 
-The scripts perform the backup, upload copies to Google Drive, clean up backups older than 7 days, and send a Telegram notification in case of any errors.
+# Backups
 
+Scripts for cron that back up PostgreSQL and Redis, copy the backups to
+Google Drive and send a Telegram message to `TELEGRAM_CHAT_ID` when a step
+fails. Local copies older than `BACKUP_KEEP_DAYS` (7 by default) are removed.
+
+What is where:
+
+| Storage    | Contents                                                       |
+|------------|----------------------------------------------------------------|
+| PostgreSQL | users, rooms, wishes, draw results, messages                   |
+| Redis      | scheduled draws (APScheduler jobs), FSM states, translations   |
+
+Redis runs with AOF (`--appendonly yes`): after a crash at most about one
+second of changes is lost. The daily snapshot protects against the loss of
+the server or of the volume.
+
+`setup.sh` creates the folders and installs the cron jobs:
 
 ```bash
-chmod +x scripts/*.sh
-crontab -e
+0 0 * * * /bin/bash /opt/secret-santa-bot/scripts/db_backup.sh >> /var/backups/secret-santa-bot/postgres_history.log 2>&1
+30 0 * * * /bin/bash /opt/secret-santa-bot/scripts/redis_backup.sh >> /var/backups/secret-santa-bot/redis_history.log 2>&1
+30 1 * * * /bin/bash /opt/secret-santa-bot/scripts/rclone_sync.sh >> /var/backups/secret-santa-bot/sync_history.log 2>&1
 ```
 
+The scripts address the services by their compose names (`db`, `redis`)
+through `docker compose`, so they work whatever the project name is. When the
+bot runs with another compose file, set it in `.env`, e.g.
+`COMPOSE_FILE=docker-compose_long_polling.yaml`.
+
+## Restore
+
+Stop the bot first, so that it does not write while the data is restored:
+
 ```bash
-0 0 * * * /bin/bash /opt/secret-santa-bot/scripts/db_backup.sh >> /var/backups/secret-santa-bot/db.log 2>&1
-30 0 * * * /bin/bash /opt/secret-santa-bot/scripts/redis_backup.sh >> /var/backups/secret-santa-bot/redis.log 2>&1
-30 1 * * * /bin/bash /opt/secret-santa-bot/scripts/rclone_sync.sh >> /var/backups/secret-santa-bot/rclone.log 2>&1
+docker compose stop backend
 ```
+
+PostgreSQL (the dump drops and recreates the tables):
+
+```bash
+gunzip -c /var/backups/secret-santa-bot/postgres/db_backup_YYYYMMDD_HHMMSS.sql.gz \
+  | docker compose exec -T db psql -U "$DATABASE_USER" -d "$DATABASE_NAME" -v ON_ERROR_STOP=1
+```
+
+Redis (the snapshot replaces all keys; AOF is rebuilt from it):
+
+```bash
+docker compose stop redis
+gunzip -c /var/backups/secret-santa-bot/redis/redis_YYYYMMDD_HHMMSS.rdb.gz > dump.rdb
+docker compose cp dump.rdb redis:/data/dump.rdb
+docker compose run --rm --no-deps redis sh -c 'rm -rf /data/appendonlydir'
+docker compose start redis
+docker compose exec redis redis-cli -a "$REDIS_PASSWORD" --no-auth-warning BGREWRITEAOF
+```
+
+Then start the bot: `docker compose start backend`. Draws scheduled after the
+snapshot was taken are lost and have to be set again by the room owners.

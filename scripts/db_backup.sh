@@ -1,35 +1,19 @@
 #!/bin/bash
+# PostgreSQL dump: $BACKUP_ROOT/postgres/db_backup_<time>.sql.gz
+source "$(dirname -- "${BASH_SOURCE[0]}")/backup_common.sh"
 
-SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" &> /dev/null && pwd)
-PROJECT_DIR=$(dirname "$SCRIPT_DIR")
-ENV_FILE="$PROJECT_DIR/.env"
+DIR="$BACKUP_ROOT/postgres"
+mkdir -p "$DIR" || fail "cannot create $DIR"
+FILE="$DIR/db_backup_$(date +%Y%m%d_%H%M%S).sql.gz"
+PARTIAL="$FILE.partial"
 
-export $(grep -v '^#' "$ENV_FILE" | xargs)
-
-cd "$SCRIPT_DIR" || exit 1
-
-mkdir -p "${BACKUP_ROOT}/postgres"
-
-TIMESTAMP=$(date +%Y%m%d_%H%M%S)
-BACKUP_FILE="${BACKUP_ROOT}/postgres/db_backup_$TIMESTAMP.sql"
-BACKUP_FILE_GZ="${BACKUP_FILE}.gz"
-
-docker exec db pg_dump -U "$DATABASE_USER" -d "$DATABASE_NAME" > "$BACKUP_FILE"
-if [ $? -ne 0 ]; then
-    curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage" \
-         -d "chat_id=${TELEGRAM_CHAT_ID}" \
-         -d "text=❌ PostgreSQL dump error"
-    exit 1
+# a failed dump must not look like a backup: write to .partial, check, rename
+if ! compose exec -T db pg_dump --clean --if-exists -U "$DATABASE_USER" -d "$DATABASE_NAME" | gzip > "$PARTIAL"; then
+    rm -f "$PARTIAL"
+    fail "PostgreSQL dump failed"
 fi
+gzip -t "$PARTIAL" || { rm -f "$PARTIAL"; fail "PostgreSQL dump is corrupted"; }
+mv "$PARTIAL" "$FILE"
 
-gzip "$BACKUP_FILE"
-if [ $? -ne 0 ]; then
-    curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage" \
-         -d "chat_id=${TELEGRAM_CHAT_ID}" \
-         -d "text=❌ PostgreSQL compression error"
-    exit 1
-fi
-
-find "${BACKUP_ROOT}/postgres" -name "*.sql.gz" -type f -mtime +7 -delete
-
-echo "✅ PostgreSQL backup saved to $BACKUP_FILE_GZ"
+remove_old "$DIR" "*.sql.gz"
+echo "✅ PostgreSQL backup saved to $FILE"

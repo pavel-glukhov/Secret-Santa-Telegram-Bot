@@ -1,0 +1,4 @@
+# shell scripts run in Linux containers and on the server: never CRLF,
+# also in a working copy on Windows (docker build copies it as is)
+*.sh text eol=lf
+Dockerfile text eol=lf

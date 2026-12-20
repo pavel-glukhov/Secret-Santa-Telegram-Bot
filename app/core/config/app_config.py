@@ -7,6 +7,8 @@ import yaml
 from dotenv import load_dotenv
 from sqlalchemy.engine import URL
 
+from app.core.alerts import install_alert_handler
+
 ROOT_PATH = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(__file__))))
 dotenv_path = os.path.join(ROOT_PATH, '.env')
 load_dotenv(dotenv_path)
@@ -40,6 +42,8 @@ class BotConfig:
     token: str
     telegram_login: str
     language_folder: str
+    # administrator chat for alerts (CRITICAL log records, failed backups)
+    admin_chat_id: str | None = None
 
 
 @dataclass
@@ -101,7 +105,8 @@ def load_config() -> AppConfig:
             telegram_login=os.getenv('TELEGRAM_LOGIN'),
             language_folder=os.path.join(
                 ROOT_PATH, 'app', 'bot', 'languages', 'dicts'
-            )
+            ),
+            admin_chat_id=os.getenv('TELEGRAM_CHAT_ID') or None,
         ),
         web=WebSettings(
             domain_name=os.getenv('DOMAIN_NAME'),
@@ -153,3 +158,4 @@ def setup_logging(config: AppConfig) -> None:
         logging_cfg = yaml.load(stream, Loader=yaml.FullLoader)
 
     logging.config.dictConfig(logging_cfg)
+    install_alert_handler(config.bot.token, config.bot.admin_chat_id)
