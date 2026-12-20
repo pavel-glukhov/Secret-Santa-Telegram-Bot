@@ -67,6 +67,38 @@ class GameResultRepo:
         )
         return list(result.scalars().all())
 
+    async def get_given(self, room_number: int, santa_id: int) -> GameResult | None:
+        """The result in which the user is the Santa, with the recipient loaded."""
+        result = await self.session.execute(
+            select(GameResult).join(Room)
+            .filter(Room.number == room_number, GameResult.sender_id == santa_id)
+            .options(selectinload(GameResult.recipient))
+        )
+        return result.scalars().first()
+
+    async def get_received(self, room_number: int, recipient_id: int) -> GameResult | None:
+        """The result in which the user is the recipient, with the Santa loaded."""
+        result = await self.session.execute(
+            select(GameResult).join(Room)
+            .filter(Room.number == room_number, GameResult.recipient_id == recipient_id)
+            .options(selectinload(GameResult.sender))
+        )
+        return result.scalars().first()
+
+    async def gift_progress(self, room_number: int) -> tuple[int, int, int]:
+        """(results, gifts marked as sent, gifts marked as received) of the room."""
+        result = await self.session.execute(
+            select(func.count(GameResult.id), func.count(GameResult.sent_at), func.count(GameResult.received_at))
+            .join(Room).filter(Room.number == room_number)
+        )
+        total, sent, received = result.one()
+        return total, sent, received
+
+    async def mark(self, result: GameResult, field: str) -> None:
+        """Set sent_at or received_at of the result to now."""
+        setattr(result, field, datetime.now(timezone.utc))
+        await self.session.commit()
+
     async def save_draw(self, room: Room, pairs: list[tuple[int, int]]) -> None:
         """
         Store the (sender_id, recipient_id) pairs of a draw and close the

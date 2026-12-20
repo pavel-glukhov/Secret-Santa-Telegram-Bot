@@ -16,7 +16,7 @@
         "select_language_answer": "Done! The bot now speaks <b>{language}</b>. Tap “Continue” and let's get started 🎄",
         "start_message": "🎅 Ho-ho-ho! Welcome to Secret Santa!\n\nCreate a room for your friends, colleagues or family — or join one that's already set up. The draw decides who gives a gift to whom, and the rest is a secret 🤫🎁",
         "menu_reminder": "📦 <b>Fill in your profile:</b> without your address and phone number, your Secret Santa can't send you a gift.\n\n",
-        "about_message": "<b>Secret Santa</b> is a holiday gift exchange for friends, colleagues and family 🎄\n\n<b>How it works</b>\n1. Create a room and invite your friends — or join someone else's with a room number or link.\n2. Tell us what gift you'd love and fill in your profile.\n3. At the scheduled time the bot holds the draw: everyone becomes the Secret Santa of one other player.\n4. Gifts are sent by post to the address in the recipient's profile, or handed over in person — the room owner decides. Who gave what stays a secret until you decide to reveal it 🤫\n\n💬 After the draw you can chat anonymously with your Santa and your recipient right here in the bot.\n\n🤍 The bot is free. You can own up to {room_user_rooms_count} rooms at a time.\n\n📩 Questions and ideas — @{support_account}"
+        "about_message": "<b>Secret Santa</b> is a holiday gift exchange for friends, colleagues and family 🎄\n\n<b>How it works</b>\n1. Create a room and invite your friends — or join someone else's with a room number or link.\n2. Tell us what gift you'd love and fill in your profile.\n3. At the scheduled time the bot holds the draw: everyone becomes the Secret Santa of one other player.\n4. Gifts are sent by post to the address in the recipient's profile, or handed over in person — the room owner decides. Who gave what stays a secret until the room owner reveals the Santas 🤫\n5. Mark in the room menu when you've sent or received your gift — the owner will see how things are going.\n\n💬 After the draw you can chat anonymously with your Santa and your recipient right here in the bot.\n\n🤍 The bot is free. You can own up to {room_user_rooms_count} rooms at a time.\n\n📩 Questions and ideas — @{support_account}"
       },
       "profile_menu": {
         "main_menu": {
@@ -86,6 +86,20 @@
           "reset_by_draw": "⚠️ The gift day ({date}) was before the draw, so it has been cleared — pick a new one in the room settings.",
           "reminder_mail": "📦 <b>Gift day is coming!</b>\n\nIn room <b>{room_name}</b> gifts are exchanged on <b>{date}</b>. If your gift for <tg-spoiler><b>{full_name}</b></tg-spoiler> hasn't been sent yet — now's the time 🎁",
           "reminder_in_person": "🎁 <b>Gift day is coming!</b>\n\nIn room <b>{room_name}</b> gifts are exchanged on <b>{date}</b>. Don't forget to bring your gift for <tg-spoiler><b>{full_name}</b></tg-spoiler> 🤫"
+        },
+        "gift_status": {
+          "sent_mark_mail": "✅ Marked: gift sent",
+          "sent_mark_in_person": "✅ Marked: gift handed over",
+          "received_mark": "✅ Marked: gift received",
+          "sent_notice": "📦 <b>Your Secret Santa has sent your gift!</b>\n\nRoom <b>{room_name}</b>. When it arrives, mark it in the room menu — your Santa will be glad to know 🎁",
+          "received_notice": "🎉 <b>Your gift has arrived!</b>\n\nYour recipient in room <b>{room_name}</b> marked the gift as received. Thank you, Santa! 🎅",
+          "progress_mail": "📊 <b>Gifts:</b> {sent} of {total} sent · {received} of {total} received",
+          "progress_in_person": "📊 <b>Gifts:</b> {sent} of {total} handed over · {received} of {total} received",
+          "your_santa": "🎅 Your Secret Santa is <b>{name}</b>",
+          "revealed_mark": "🎭 The Santas have been revealed.",
+          "reveal_confirm": "🎭 <b>Reveal the Santas?</b>\n\nEvery player in room <b>{room_name}</b> will learn who their Secret Santa was. This can't be undone.",
+          "reveal_done": "🎭 Done! The players of room <b>{room_name}</b> now know their Santas.",
+          "reveal_notice": "🎭 <b>The Santas are revealed!</b>\n\nIn room <b>{room_name}</b> your Secret Santa is <tg-spoiler><b>{name}</b></tg-spoiler> 🎅\n\nTime to say thank you!"
         },
         "settings_menu": {
           "main_menu": "⚙️ <b>Settings of “{room_name}”</b> ({room_number})\n\nHere you can rename the room, change the budget, the gift exchange or the gift day, hand it over to another player or delete it."
@@ -235,6 +249,11 @@
           "room_activate": "🔄 Reopen room",
           "room_closed_con_san": "🎅 Message my Santa",
           "room_closed_con_rec": "🎁 Message my recipient",
+          "gift_sent_mail": "🎁 I've sent the gift",
+          "gift_sent_in_person": "🎁 I've handed over the gift",
+          "gift_received": "📦 I've received the gift",
+          "reveal": "🎭 Reveal the Santas",
+          "reveal_yes": "✅ Yes, reveal",
           "invite_friend": "➕ Invite a friend"
         },
         "config_menu": {

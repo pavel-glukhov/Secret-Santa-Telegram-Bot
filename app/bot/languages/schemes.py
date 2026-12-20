@@ -84,6 +84,21 @@ class ChangeDelivery(BaseModel):
     locked: str
 
 
+class GiftStatus(BaseModel):
+    sent_mark_mail: str
+    sent_mark_in_person: str
+    received_mark: str
+    sent_notice: str
+    received_notice: str
+    progress_mail: str
+    progress_in_person: str
+    your_santa: str
+    revealed_mark: str
+    reveal_confirm: str
+    reveal_done: str
+    reveal_notice: str
+
+
 class ExchangeDate(BaseModel):
     line: str
     menu: str
@@ -164,6 +179,7 @@ class RoomsMenu(BaseModel):
     change_owner: ChangeOwner
     change_delivery: ChangeDelivery
     exchange_date: ExchangeDate
+    gift_status: GiftStatus
     settings_menu: SettingsMenu
     create_new_room: CreateNewRoom
     delete_room: DeleteRoom
@@ -267,6 +283,11 @@ class RoomMenuUserButtons(BaseModel):
     room_activate: str
     room_closed_con_san: str
     room_closed_con_rec: str
+    gift_sent_mail: str
+    gift_sent_in_person: str
+    gift_received: str
+    reveal: str
+    reveal_yes: str
     invite_friend: str
 
 

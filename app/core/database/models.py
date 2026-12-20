@@ -81,6 +81,8 @@ class Room(Base):
     delivery_mode = Column(String(16), nullable=False, default=DELIVERY_MAIL, server_default=DELIVERY_MAIL)
     # the day the gifts are given, a calendar day without a timezone
     exchange_date = Column(Date, nullable=True)
+    # set when the owner revealed the Santas to their recipients
+    revealed_at = Column(DateTime(timezone=True), nullable=True)
 
     owner = relationship("User", back_populates="room_owner")
     members = relationship("User", secondary=rooms_users, back_populates="members", lazy="selectin")
@@ -117,6 +119,9 @@ class GameResult(Base):
     recipient_id = Column(BigInteger, ForeignKey('users.user_id', ondelete='SET NULL'))
     sender_id = Column(BigInteger, ForeignKey('users.user_id', ondelete='SET NULL'))
     assigned_at = Column(DateTime(timezone=True), server_default=func.now())
+    # marked by the Santa (gift sent or handed over) and by the recipient
+    sent_at = Column(DateTime(timezone=True), nullable=True)
+    received_at = Column(DateTime(timezone=True), nullable=True)
 
     room = relationship("Room", back_populates="results_of_rooms")
     recipient = relationship("User", foreign_keys=[recipient_id], back_populates="recipients")

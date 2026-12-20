@@ -5,9 +5,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot.filters.rooms import RoomAccess, room_action
 from app.bot.formatting import format_html
-from app.bot.handlers.formatters import (delivery_mode_line, exchange_date_line, profile_information_formatter,
-                                        recipient_name_line)
-from app.bot.keyboards.common import back_keyboard, generate_inline_keyboard
+from app.bot.handlers.formatters import (delivery_mode_line, exchange_date_line, get_full_name,
+                                        profile_information_formatter, recipient_name_line)
+from app.bot.keyboards.common import generate_inline_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
 from app.bot.utils import to_user_timezone
 from app.core.config.app_config import load_config
@@ -112,19 +112,45 @@ async def closed_room_view(room: Room,
         keyboard[lang.buttons.return_back_button] = 'root_menu'
         return text, generate_inline_keyboard(keyboard)
 
-    recipient = await results.get_recipient(room_id=room.number, user_id=user_id)
-    if recipient is None:
+    status = lang.messages.rooms_menu.gift_status
+    given = await results.get_given(room.number, user_id)
+    received = await results.get_received(room.number, user_id)
+    keyboard = {}
+    if given is None or given.recipient is None:
         # A member the bot could not reach at the draw time took no part in it.
         text = format_html(texts.room_closed_not_participant, room_number=room.number)
-        return text, back_keyboard(lang)
+    else:
+        recipient = given.recipient
+        recipient_information = (profile_information_formatter(recipient, lang) if room.gifts_are_sent
+                                 else recipient_name_line(recipient, lang))
+        text = format_html(texts.room_closed_suc, user_information=recipient_information)
+        marks = []
+        if given.sent_at:
+            marks.append(status.sent_mark_mail if room.gifts_are_sent else status.sent_mark_in_person)
+        if received and received.received_at:
+            marks.append(status.received_mark)
+        if room.revealed_at and received and received.sender:
+            marks.append(format_html(status.your_santa,
+                                     name=get_full_name(received.sender) or lang.formatter.name_is_not_specified))
+        if marks:
+            text += '\n\n' + '\n'.join(marks)
+        keyboard[buttons.room_closed_con_san] = f'room_closed-con-san_{room.number}'
+        keyboard[buttons.room_closed_con_rec] = f'room_closed-con-rec_{room.number}'
+        if not given.sent_at:
+            keyboard[buttons.gift_sent_mail if room.gifts_are_sent
+                     else buttons.gift_sent_in_person] = f'room_gift-sent_{room.number}'
+        if received and not received.received_at:
+            keyboard[buttons.gift_received] = f'room_gift-received_{room.number}'
 
-    recipient_information = (profile_information_formatter(recipient, lang) if room.gifts_are_sent
-                             else recipient_name_line(recipient, lang))
-    text = format_html(texts.room_closed_suc, user_information=recipient_information)
     if exchange := exchange_date_line(room, lang):
         text += f'\n\n{exchange}'
-    return text, generate_inline_keyboard({
-        buttons.room_closed_con_san: f'room_closed-con-san_{room.number}',
-        buttons.room_closed_con_rec: f'room_closed-con-rec_{room.number}',
-        lang.buttons.return_back_button: 'root_menu',
-    })
+    if room.owner_id == user_id:
+        total, sent, got = await results.gift_progress(room.number)
+        text += '\n\n' + format_html(status.progress_mail if room.gifts_are_sent else status.progress_in_person,
+                                     total=total, sent=sent, received=got)
+        if room.revealed_at:
+            text += '\n' + status.revealed_mark
+        else:
+            keyboard[buttons.reveal] = f'room_reveal_{room.number}'
+    keyboard[lang.buttons.return_back_button] = 'root_menu'
+    return text, generate_inline_keyboard(keyboard)
