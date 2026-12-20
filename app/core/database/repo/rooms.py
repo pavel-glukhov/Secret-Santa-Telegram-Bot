@@ -290,12 +290,11 @@ class RoomRepo:
 
     async def get_count_user_rooms(self, user_id: int) -> int:
         """
-        Get the count of rooms owned by a user
-        :param user_id: Telegram user ID of the user
-        :return: Count of rooms owned by the user
+        The open rooms a user owns: the room limit counts them, a finished
+        game (a closed room) does not take a place.
         """
         result = await self.session.execute(
-            select(func.count()).select_from(Room).filter_by(owner_id=user_id)
+            select(func.count()).select_from(Room).filter_by(owner_id=user_id, is_closed=False)
         )
         return result.scalar()
 

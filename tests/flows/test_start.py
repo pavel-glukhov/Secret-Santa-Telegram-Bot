@@ -117,6 +117,15 @@ async def test_create_room_button_hidden_when_limit_reached(tg, session):
     assert "menu_create_new_room" not in tg.callback_data(USER)
 
 
+async def test_finished_games_do_not_count_toward_the_limit(tg, session):
+    await make_user(session, USER)
+    for n in range(3):
+        await make_room(session, owner_id=USER, number=100000 + n, is_closed=True)
+    await make_room(session, owner_id=USER, number=100003)
+    await tg.click(USER, "root_menu")
+    assert "menu_create_new_room" in tg.callback_data(USER)
+
+
 async def test_start_with_room_deep_link_shows_invitation(tg, session):
     await make_user(session, 2002)
     await make_room(session, owner_id=2002, number=654321, name="Family")

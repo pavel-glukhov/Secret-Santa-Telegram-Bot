@@ -123,6 +123,14 @@ async def test_limit_reached_does_not_enter_fsm(tg, session):
     assert tg.callback_data(OWNER) == ["root_menu"]
 
 
+async def test_room_can_be_created_when_the_other_games_are_finished(tg, session):
+    await make_user(session, OWNER, language="eng")
+    for n in range(3):
+        await make_room(session, owner_id=OWNER, number=200000 + n, is_closed=True)
+    await tg.click(OWNER, "menu_create_new_room")
+    assert await tg.state(OWNER) == CreateRoom.waiting_for_room_name
+
+
 async def test_cancel_during_creation(tg, session):
     await _start_creation(tg, session)
     await tg.send(OWNER, "Room")

@@ -187,3 +187,14 @@ async def test_activate_room(tg, session):
     await _setup(session, is_closed=True)
     await tg.click(OWNER, f"room_activate_{ROOM}")
     assert (await get_room(session, ROOM)).is_closed is False
+
+
+async def test_activation_respects_the_room_limit(tg, session):
+    """A closed room takes no place in the limit: reopening it must not go past the limit."""
+    await _setup(session, is_closed=True)
+    for n in range(3):
+        await make_room(session, owner_id=OWNER, number=300000 + n)
+    await tg.click(OWNER, f"room_activate_{ROOM}")
+    assert (await get_room(session, ROOM)).is_closed is True
+    assert "3" in tg.last_text(OWNER)
+    assert tg.callback_data(OWNER) == [f"room_menu_{ROOM}"]

@@ -4,6 +4,7 @@ from aiogram import Router, types
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot.filters.rooms import RoomAccess, room_action
+from app.bot.handlers.rooms.create_new_room import limit_reached, limit_text
 from app.bot.handlers.rooms.rooms_general_menu import show_room_menu
 from app.bot.keyboards.common import generate_inline_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
@@ -28,10 +29,12 @@ async def activate_room(callback: types.CallbackQuery,
         await show_room_menu(callback, session, lang, room_number)
         return
 
+    back = generate_inline_keyboard(
+        {lang.buttons.room_menu.main_buttons.return_to_room_menu: f'room_menu_{room_number}'})
+    # a closed room takes no place in the limit, an open one does
+    if await limit_reached(session, callback.from_user.id):
+        await callback.message.edit_text(text=limit_text(lang), reply_markup=back)
+        return
+
     await rooms.update(room_number, closed_at=None, is_closed=False)
-    await callback.message.edit_text(
-        text=lang.messages.rooms_menu.activate.activate_msg,
-        reply_markup=generate_inline_keyboard(
-            {lang.buttons.room_menu.main_buttons.return_to_room_menu: f'room_menu_{room_number}'}
-        ),
-    )
+    await callback.message.edit_text(text=lang.messages.rooms_menu.activate.activate_msg, reply_markup=back)

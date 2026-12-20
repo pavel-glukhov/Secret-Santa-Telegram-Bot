@@ -159,3 +159,10 @@ async def test_counts_and_get_all(session):
     assert len(await repo.get_all_rooms()) == 3
     assert await repo.get_count_user_rooms(1) == 2
     assert await repo.get_count_user_rooms(3) == 0
+
+
+async def test_closed_rooms_are_not_counted_for_the_limit(session):
+    await make_user(session, 1)
+    await make_room(session, owner_id=1, number=111111)
+    await make_room(session, owner_id=1, number=222222, is_closed=True)
+    assert await RoomRepo(session).get_count_user_rooms(1) == 1
