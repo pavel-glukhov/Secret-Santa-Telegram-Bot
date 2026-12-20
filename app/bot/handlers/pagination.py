@@ -1,11 +1,19 @@
 import math
 from typing import Any
 
-from aiogram.types import InlineKeyboardButton
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from aiogram.utils.keyboard import InlineKeyboardBuilder
+
+INERT_CALLBACK = 'ignore'  # buttons that only show something (page counter, filler)
 
 
 class Pagination:
+    """
+    One button per object, page_size objects a page, and a navigation row
+    ``◀️ (page/total) ➡️`` when there is more than one page. Navigation
+    buttons send ``<prefix>:<current page>``.
+    """
+
     def __init__(
             self, objects: Any,
             page_size: int,
@@ -15,7 +23,7 @@ class Pagination:
             keyboard_name_or_method: str | None = None,
             callback_name_or_method: str | None = None
     ):
-        self.objects = objects
+        self.objects = list(objects)
         self.page_size = page_size
         self.callback_next_prefix = callback_next_prefix
         self.callback_back_prefix = callback_back_prefix
@@ -23,77 +31,35 @@ class Pagination:
         self.object_attribute_for_keyboard_name = keyboard_name_or_method
         self.object_attribute_for_callback = callback_name_or_method
 
-    def inline_pagination(self, page: int):
-        data = self._data_splitter(page, self.objects)
-        collection = data.get('collection')
-        total_pages = data.get('total_pages')
-        end_index = data.get('end_index')
+    @property
+    def total_pages(self) -> int:
+        return max(1, math.ceil(len(self.objects) / self.page_size))
+
+    def inline_pagination(self, page: int) -> InlineKeyboardMarkup:
+        # page comes from callback data: show the nearest existing page
+        page = min(max(page, 1), self.total_pages)
+        start = (page - 1) * self.page_size
+
         builder = InlineKeyboardBuilder()
-        for item in collection:
-            if self.object_attribute_for_keyboard_name:
-                keyboard_text = getattr(item,
-                                        self.object_attribute_for_keyboard_name)
-            else:
-                keyboard_text = item
+        for item in self.objects[start:start + self.page_size]:
+            builder.row(InlineKeyboardButton(
+                text=self._value(item, self.object_attribute_for_keyboard_name),
+                callback_data=f'{self.callback_prefix}:{self._value(item, self.object_attribute_for_callback)}',
+            ))
+        if self.total_pages > 1:
+            builder.row(*self._navigation_row(page))
+        return builder.as_markup()
 
-            if self.object_attribute_for_callback:
-                callback_query = getattr(item,
-                                         self.object_attribute_for_callback)
-            else:
-                callback_query = item
+    def _navigation_row(self, page: int) -> list[InlineKeyboardButton]:
+        def inert(text: str) -> InlineKeyboardButton:
+            return InlineKeyboardButton(text=text, callback_data=INERT_CALLBACK)
 
-            button = InlineKeyboardButton(
-                text=keyboard_text,
-                callback_data=(
-                    f'{self.callback_prefix}:{callback_query}'
-                )
-            )
-            builder.row(button)
+        prev_button = (InlineKeyboardButton(text='◀️', callback_data=f'{self.callback_back_prefix}:{page}')
+                       if page > 1 else inert('  '))
+        next_button = (InlineKeyboardButton(text='➡️', callback_data=f'{self.callback_next_prefix}:{page}')
+                       if page < self.total_pages else inert('  '))
+        return [prev_button, inert(f'({page}/{self.total_pages})'), next_button]
 
-        pagination_keyboard = self._pagination_keyboard_generator(
-            builder,
-            page,
-            total_pages,
-            end_index)
-
-        return pagination_keyboard
-
-    def _data_splitter(self, page: int, objects: list[Any]) -> dict:
-        start_index = (page - 1) * self.page_size
-        end_index = start_index + self.page_size
-        total_pages = math.ceil(len(objects) / self.page_size)
-        return {
-            'collection': objects[start_index:end_index],
-            'total_pages': total_pages,
-            'start_index': start_index,
-            'end_index': end_index
-        }
-
-    def _pagination_keyboard_generator(self,
-                                       keyboard_builder,
-                                       page,
-                                       total_pages,
-                                       end_index):
-        count_button = InlineKeyboardButton(
-            text=f'({page}/{total_pages})', callback_data='non_click_count_pages'
-        )
-        empty_button = InlineKeyboardButton(
-            text='  ', callback_data='non_click_button_disabled'
-        )
-        prev_button = InlineKeyboardButton(
-            text='◀️', callback_data=f'{self.callback_back_prefix}:{page}'
-        )
-        next_button = InlineKeyboardButton(
-            text='➡️', callback_data=f'{self.callback_next_prefix}:{page}'
-        )
-        if len(self.objects) > self.page_size:
-            if page == 1 and page < end_index < len(self.objects):
-                keyboard_builder.row(empty_button, count_button, next_button)
-
-            if 1 < page < end_index < len(self.objects):
-                keyboard_builder.row(prev_button, count_button, next_button)
-
-            if page > 1 and page == total_pages:
-                keyboard_builder.row(prev_button, count_button, empty_button)
-
-        return keyboard_builder.as_markup()
+    @staticmethod
+    def _value(item: Any, attribute: str | None) -> str:
+        return str(getattr(item, attribute) if attribute else item)
