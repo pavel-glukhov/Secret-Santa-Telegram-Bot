@@ -4,5 +4,7 @@
 
 {$DOMAIN_NAME} {
 	encode gzip
+	# the healthcheck is for Docker, not for the internet
+	respond /health 404
 	reverse_proxy backend:8000
 }

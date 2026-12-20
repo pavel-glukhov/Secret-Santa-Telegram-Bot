@@ -87,6 +87,8 @@ async def main() -> int:
         logger.exception("Unexpected polling error")
         return 1
     finally:
+        # after a failure past the startup checks the lock is still held
+        stop_scheduler()
         logger.info("Exiting application")
 
 

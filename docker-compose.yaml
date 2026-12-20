@@ -62,6 +62,14 @@ services:
     command: uvicorn app.runtimes.webhook:create_app --factory --host 0.0.0.0 --port 8000
     expose:
       - "8000"
+    # "unhealthy" in docker ps when PostgreSQL or Redis stops answering;
+    # start_period covers the wait for the lock of a killed instance
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      start_period: 90s
+      retries: 3
     depends_on:
       migrate:
         condition: service_completed_successfully

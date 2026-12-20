@@ -5,7 +5,7 @@ Local continuous integration: run every check of the project.
     .venv/bin/python scripts/check.py              (Linux, macOS)
 
 Options:
-    --fast            skip the test suite
+    --fast            skip the test suite and the vulnerability audit (needs the network)
     --install-hook    run these checks before every `git push`
                       (writes .git/hooks/pre-push)
 
@@ -56,7 +56,11 @@ CHECKS = [
       "print('heads:', heads); raise SystemExit(len(heads) != 1)"], None),
     ("Test suite (pytest)",
      [PYTHON, "-m", "pytest", "-q", "-p", "no:cacheprovider"], None),
+    # every installed package, the dependencies of the dependencies included
+    ("Dependencies: no known vulnerabilities (pip-audit)",
+     [PYTHON, "-m", "pip_audit", "--progress-spinner", "off"], {"PIPAPI_PYTHON_LOCATION": PYTHON}),
 ]
+SLOW = ("pytest", "pip_audit")
 
 HOOK = """#!/bin/sh
 # installed by scripts/check.py --install-hook
@@ -104,7 +108,7 @@ def install_hook() -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run all project checks locally.")
-    parser.add_argument("--fast", action="store_true", help="skip the test suite")
+    parser.add_argument("--fast", action="store_true", help="skip the test suite and the vulnerability audit")
     parser.add_argument("--install-hook", action="store_true",
                         help="run the checks before every git push")
     args = parser.parse_args()
@@ -112,7 +116,7 @@ def main() -> int:
     if args.install_hook:
         return install_hook()
 
-    checks = [c for c in CHECKS if not (args.fast and "pytest" in c[1])]
+    checks = [c for c in CHECKS if not (args.fast and any(slow in c[1] for slow in SLOW))]
     failed = [name for name, command, env in checks if not run(name, command, env)]
 
     print("=" * 60)

@@ -46,6 +46,7 @@ from sqlalchemy import String, event  # noqa: E402
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine  # noqa: E402
 
 import app.core.redis as app_redis  # noqa: E402
+from app.bot.communication import telegram_messaging  # noqa: E402
 from app.bot.languages.loader import load_language_files_to_redis  # noqa: E402
 from app.bot.loader import bot, dp  # noqa: E402
 from app.bot.register_middlewares import register_middlewares  # noqa: E402
@@ -55,6 +56,12 @@ from app.core.database import sessions  # noqa: E402
 from app.core.database.models import Base  # noqa: E402
 from app.core.scheduler import scheduler  # noqa: E402
 from tests.fake_telegram import FakeTelegramSession, TgClient  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def unpaced_sending(monkeypatch):
+    """Tests do not wait for the send limiter; its own tests set an interval."""
+    monkeypatch.setattr(telegram_messaging, "limiter", telegram_messaging.RateLimiter(interval=0))
 
 
 @pytest.fixture(scope="session", autouse=True)

@@ -31,6 +31,7 @@ Languages: Russian, English, Kazakh, Ukrainian.
   - [HTTPS and Caddy](#https-and-caddy)
   - [Docker compose files](#docker-compose-files)
 - [Startup checks](#startup-checks)
+- [Health and one instance](#health-and-one-instance)
 - [Data, backups and alerts](#data-backups-and-alerts)
 - [Administration](#administration)
 - [Development](#development)
@@ -189,7 +190,7 @@ The bot runs in one of two independent modes.
 
 - Telegram long polling, **no public HTTPS endpoint needed**
 - The simplest setup: development, small bots, servers without a domain
-- Only one polling instance may run at a time
+- Only one instance may run at a time (see [Health and one instance](#health-and-one-instance))
 
 Locally (reads `.env` from the project folder):
 
@@ -269,6 +270,29 @@ Application startup aborted, unavailable services:
 
 ---
 
+## Health and one instance
+
+**One instance.** Only one bot process may work with a Redis database: two schedulers would send every
+draw twice. The running bot keeps a lock in Redis (`santa:instance`); a second instance waits up to a
+minute for it (the lock of a killed process expires) and stops with a startup error naming the
+instance that holds it. Webhook mode: run uvicorn with one worker (the default).
+
+**Healthcheck.** Every 20 seconds the bot checks PostgreSQL, Redis and its lock:
+
+- polling: touches `/tmp/santa-heartbeat`; the compose healthcheck fails when the file is older than
+  60 seconds (a service does not answer, or the process hangs);
+- webhook: `GET /health` answers `200` or `503`; the compose healthcheck asks it inside the container,
+  Caddy does not expose it.
+
+`docker compose ps` shows the backend as `healthy` or `unhealthy`. Docker itself does not restart an
+unhealthy container: use the status in your monitoring.
+
+**Sending rate.** Draw results, notifications, reminders and broadcasts go through one limiter:
+together they stay at about 20 messages a second (Telegram allows about 30), and a "Too Many Requests"
+answer pauses every send.
+
+---
+
 ## Data, backups and alerts
 
 | Storage | Contents |
@@ -304,19 +328,20 @@ Bot commands for administrators (for everyone else they do not exist):
 - `/stats` — users (active, new in 7 days), rooms (open, with a draw), scheduled draws,
   players in draws, gift marks.
 - `/broadcast` — a message to every active user: the bot shows a preview and sends it only after
-  a confirmation. Sending runs in the background (~20 messages a second), users who blocked the bot
+  a confirmation. Sending runs in the background within the common sending rate, users who blocked the bot
   are marked inactive, the administrator gets a report at the end.
 
 ---
 
 ## Development
 
-All checks (compilation, migrations, the test suite) run locally with one command, no external CI is needed:
+All checks (compilation, migrations, the test suite, known vulnerabilities in the dependencies) run
+locally with one command, no external CI is needed:
 
 ```bash
 pip install -r requirements-dev.txt
 python scripts/check.py                  # everything
-python scripts/check.py --fast           # without the test suite
+python scripts/check.py --fast           # without the test suite and the vulnerability audit
 python scripts/check.py --install-hook   # run the checks before every git push
 ```
 

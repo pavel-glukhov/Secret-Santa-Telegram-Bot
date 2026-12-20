@@ -17,6 +17,7 @@ from app.bot.register_routers import register_routers
 from app.core.config.app_config import AppConfig, setup_logging
 from app.core.config.app_config_validation import validate_room_length_value
 from app.core.database.health import check_database
+from app.core.health import instance_lock, monitor
 from app.core.redis import create_async_redis, get_redis_client
 from app.core.scheduler import allow_late_runs, scheduler
 
@@ -56,10 +57,16 @@ async def init_application(config: AppConfig) -> None:
     if not await load_languages_to_redis(config):
         raise StartupError(["Languages: the language files could not be loaded (Redis is unavailable or a file is invalid, see the log above)"])
 
+    holder = await instance_lock.acquire()
+    if holder:
+        raise StartupError([f"Another bot instance ({holder}) works with this Redis database: "
+                            f"run one instance only, two would send every draw twice"])
+
     register_routers(dp)
     register_middlewares(dp)
     scheduler.start()
     allow_late_runs()
+    monitor.start()
     logger.info("All services are available, the bot is initialized")
 
 
@@ -135,9 +142,14 @@ async def close_storage(dispatcher: Dispatcher = dp) -> None:
 
 
 def stop_scheduler() -> None:
-    """Stop the scheduler if it was started (it is not when startup failed)."""
+    """
+    Stop the scheduler and the health monitor, free the instance lock.
+    Safe to call when they were not started (startup failed) or twice.
+    """
     if scheduler.running:
         scheduler.shutdown(wait=False)
+    monitor.stop()
+    instance_lock.release()
 
 
 async def load_languages_to_redis(config) -> bool:

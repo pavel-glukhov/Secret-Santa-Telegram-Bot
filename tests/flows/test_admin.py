@@ -4,7 +4,6 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from app.bot.communication import broadcast
 from app.bot.handlers import admin
 from app.core.config.app_config import load_config
 from app.core.database.models import GameResult
@@ -22,7 +21,6 @@ def job():
 @pytest.fixture(autouse=True)
 def admin_chat(monkeypatch):
     monkeypatch.setattr(load_config().bot, "admin_chat_id", str(ADMIN))
-    monkeypatch.setattr(broadcast, "SEND_INTERVAL", 0)
 
 
 async def _users(session):

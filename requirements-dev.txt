@@ -2,5 +2,6 @@
 aiosqlite==0.22.1
 fakeredis==2.41.0
 httpx2==2.18.1
+pip-audit==2.10.1
 pytest==9.2.0
 pytest-asyncio==1.5.0

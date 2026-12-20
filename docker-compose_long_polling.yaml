@@ -59,6 +59,15 @@ services:
     environment:
       - TZ=${SERVER_TIMEZONE}
     command: python -m app.runtimes.polling
+    # "unhealthy" in docker ps when the bot stops touching its heartbeat file
+    # (PostgreSQL or Redis do not answer, or the process hangs); start_period
+    # covers the wait for the lock of a killed instance
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os, sys, time; sys.exit(time.time() - os.path.getmtime('/tmp/santa-heartbeat') > 60)"]
+      interval: 30s
+      timeout: 10s
+      start_period: 90s
+      retries: 3
     depends_on:
       migrate:
         condition: service_completed_successfully

@@ -1,5 +1,14 @@
+"""
+Messages the bot sends on its own: draw results, notifications, reminders,
+broadcasts (not the answers to a user's own action).
+
+Telegram allows about 30 messages a second to different users. Every send
+goes through one limiter for the whole process, so draws, reminders and a
+broadcast running at the same time stay below it together.
+"""
 import asyncio
 import logging
+from dataclasses import dataclass, field
 
 from aiogram.exceptions import (TelegramAPIError, TelegramBadRequest,
                                 TelegramForbiddenError, TelegramNotFound,
@@ -11,117 +20,139 @@ from app.bot.loader import bot
 
 logger = logging.getLogger(__name__)
 
-# broadcaster starts at most 20 sends a second (Telegram allows about 30 to different users)
-SEND_INTERVAL = 0.05
+MAX_TEXT_LENGTH = 4096
+DELIVERED, BLOCKED, FAILED = 'delivered', 'blocked', 'failed'
+SEND_KWARGS = {'reply_markup', 'parse_mode', 'disable_web_page_preview', 'entities'}
 
 
-async def safe_send_message(user_id: int,
-                            text: str,
-                            disable_notification: bool = False,
-                            max_retries: int = 3,
-                            **kwargs) -> bool:
-    if len(text) > 4096:
-        logger.error(f"Text too long: {len(text)} characters. Telegram limit is 4096")
-        return False
+class RateLimiter:
+    """Sends start at least `interval` seconds apart; a flood limit holds everyone."""
 
-    retry_count = 0
-    while retry_count <= max_retries:
+    def __init__(self, interval: float):
+        self.interval = interval
+        self._next = 0.0
+        self._hold_until = 0.0
+
+    async def wait(self) -> None:
+        loop = asyncio.get_running_loop()
+        slot = self._take_slot(loop.time())
+        while True:
+            now = loop.time()
+            if slot > now:
+                await asyncio.sleep(slot - now)
+            elif now < self._hold_until:
+                # a flood limit came while waiting: queue again after it, still spaced
+                slot = self._take_slot(now)
+            else:
+                return
+
+    def _take_slot(self, now: float) -> float:
+        # no await between reading and moving the slot: atomic for asyncio
+        slot = max(now, self._next, self._hold_until)
+        self._next = slot + self.interval
+        return slot
+
+    def hold(self, seconds: float) -> None:
+        """After "Too Many Requests" nobody sends for `seconds`."""
+        self._hold_until = max(self._hold_until, asyncio.get_running_loop().time() + seconds)
+
+
+# 20 a second leaves room for the answers to the users' own actions
+limiter = RateLimiter(interval=0.05)
+
+
+async def send_message(user_id: int,
+                       text: str,
+                       disable_notification: bool = False,
+                       max_retries: int = 3,
+                       **kwargs) -> str:
+    """Send one message; returns DELIVERED, BLOCKED (the user blocked the bot) or FAILED."""
+    if len(text) > MAX_TEXT_LENGTH:
+        logger.error(f"Text too long: {len(text)} characters. Telegram limit is {MAX_TEXT_LENGTH}")
+        return FAILED
+    send_kwargs = {k: v for k, v in kwargs.items() if k in SEND_KWARGS}
+
+    for attempt in range(max_retries + 1):
+        await limiter.wait()
         try:
-            valid_kwargs = {'reply_markup', 'parse_mode', 'disable_web_page_preview', 'entities'}
-            filtered_kwargs = {k: v for k, v in kwargs.items() if k in valid_kwargs}
-            await bot.send_message(user_id, text, disable_notification=disable_notification, **filtered_kwargs)
+            await bot.send_message(user_id, text, disable_notification=disable_notification, **send_kwargs)
             logger.debug(f"Message to [ID:{user_id}] has been sent successfully.")
-            return True
+            return DELIVERED
 
         except TelegramForbiddenError:
-            logger.error(f"Target [ID:{user_id}]: blocked by user")
-            return False
+            logger.info(f"Target [ID:{user_id}]: blocked by user")
+            return BLOCKED
 
         except TelegramRetryAfter as e:
-            if retry_count >= max_retries:
-                logger.error(f"Target [ID:{user_id}]: Retry limit reached")
-                return False
+            logger.warning(f"Target [ID:{user_id}]: too many requests, everyone waits {e.retry_after} s")
+            limiter.hold(e.retry_after)
 
-            logger.warning(f"Target [ID:{user_id}]: Too many requests. Waiting {e.retry_after} seconds")
-            await asyncio.sleep(e.retry_after)
-            await asyncio.sleep(0.05)
+        except (TelegramServerError, ClientError) as e:
+            logger.warning(f"Target [ID:{user_id}]: {type(e).__name__}, retrying")
+            await asyncio.sleep(min(2 ** attempt, 60))
 
-        except TelegramBadRequest:
-            logger.error(f"Target [ID:{user_id}]: Invalid request")
-            return False
-
-        except TelegramNotFound:
-            logger.error(f"Target [ID:{user_id}]: User or chat not found")
-            return False
+        except (TelegramBadRequest, TelegramNotFound) as e:
+            logger.error(f"Target [ID:{user_id}]: {e.message}")
+            return FAILED
 
         except TelegramUnauthorizedError:
             logger.error(f"Target [ID:{user_id}]: Invalid token or bot deleted")
-            return False
+            return FAILED
 
-        except TelegramServerError:
-            if retry_count >= max_retries:
-                logger.error(f"Target [ID:{user_id}]: Telegram server error. Retry limit reached")
-                return False
-
-            logger.warning(f"Target [ID:{user_id}]: Telegram server error. Retrying with exponential backoff")
-            await asyncio.sleep(min(2 ** retry_count, 60))
-        except ClientError:
-            if retry_count >= max_retries:
-                logger.error(f"Target [ID:{user_id}]: Network error. Retry limit reached")
-                return False
-
-            logger.warning(f"Target [ID:{user_id}]: Network error. Retrying with exponential backoff")
-            await asyncio.sleep(min(1.5 ** retry_count, 30))
         except TelegramAPIError:
             logger.exception(f"Target [ID:{user_id}]: Unknown API error")
-            return False
+            return FAILED
 
-        except Exception as e:
-            logger.exception(f"Target [ID:{user_id}]: Unexpected error: {str(e)}")
-            return False
+        except Exception:
+            logger.exception(f"Target [ID:{user_id}]: Unexpected error")
+            return FAILED
 
-        retry_count += 1
+    logger.error(f"Target [ID:{user_id}]: retry limit reached")
+    return FAILED
 
 
-async def broadcaster(list_users: list) -> int:
+async def safe_send_message(user_id: int, text: str, disable_notification: bool = False,
+                            max_retries: int = 3, **kwargs) -> bool:
+    """send_message for callers that only need to know whether it was delivered."""
+    return await send_message(user_id, text, disable_notification, max_retries, **kwargs) == DELIVERED
+
+
+@dataclass
+class SendStats:
+    delivered: int = 0
+    blocked: int = 0
+    failed: int = 0
+    blocked_ids: list[int] = field(default_factory=list)
+
+    def add(self, user_id: int, outcome: str) -> None:
+        setattr(self, outcome, getattr(self, outcome) + 1)
+        if outcome == BLOCKED:
+            self.blocked_ids.append(user_id)
+
+
+async def send_many(messages: list[dict]) -> SendStats:
     """
-    Broadcast messages to a list of users.
-    :param list_users: List of users to send messages to.
-    :return: the number of messages delivered.
+    Messages {'user_id', 'text', 'reply_markup'?} sent concurrently, paced by
+    the limiter: a slow request does not hold back the next one.
     """
-    if not list_users or not isinstance(list_users, list):
-        logger.error("Invalid or empty user list")
+    stats = SendStats()
+    valid = []
+    for message in messages:
+        if isinstance(message, dict) and 'user_id' in message and 'text' in message:
+            valid.append(message)
+        else:
+            logger.error(f"Incorrect message data: {message}")
+    outcomes = await asyncio.gather(*(
+        send_message(m['user_id'], m['text'], reply_markup=m.get('reply_markup')) for m in valid))
+    for message, outcome in zip(valid, outcomes):
+        stats.add(message['user_id'], outcome)
+    logger.info(f"Sending statistics: delivered {stats.delivered}, blocked {stats.blocked}, failed {stats.failed}")
+    return stats
+
+
+async def broadcaster(messages: list) -> int:
+    """send_many; returns the number of messages delivered."""
+    if not messages or not isinstance(messages, list):
+        logger.error("Invalid or empty message list")
         return 0
-    stats = {
-        'total': len(list_users),
-        'successful': 0,
-        'failed': 0,
-        'errors': {}
-    }
-    tasks = []
-    try:
-        for user in list_users:
-            if (not isinstance(user, dict)
-                    or 'user_id' not in user
-                    or 'text' not in user):
-                logger.error(f"Incorrect user data: {user}")
-                continue
-            # started now, not at gather: otherwise every send would start at once
-            tasks.append(asyncio.create_task(safe_send_message(user_id=user['user_id'],
-                                                               text=user['text'],
-                                                               reply_markup=user.get('reply_markup'))))
-            await asyncio.sleep(SEND_INTERVAL)
-        results = await asyncio.gather(*tasks, return_exceptions=True)
-        for result in results:
-            if result is True:
-                stats['successful'] += 1
-            elif result is False:
-                stats['failed'] += 1
-            else:
-                stats['failed'] += 1
-                error_str = str(result)
-                stats['errors'][str(result)] = stats['errors'].get(str(result), 0) + 1
-                logger.error(f"Error during of sending data:: {error_str}")
-    finally:
-        logger.info(f"Sanding statistics: {stats}")
-    return stats['successful']
+    return (await send_many(messages)).delivered
