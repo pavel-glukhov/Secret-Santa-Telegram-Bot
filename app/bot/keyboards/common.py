@@ -92,3 +92,13 @@ def generate_inline_keyboard(buttons: dict) -> types.InlineKeyboardMarkup:
 
         builder.row(button)
     return builder.as_markup()
+
+
+def cancel_keyboard(lang: TranslationMainSchema) -> types.InlineKeyboardMarkup:
+    """The keyboard of a prompt waiting for input: only "Cancel"."""
+    return generate_inline_keyboard({lang.buttons.cancel_button: 'cancel'})
+
+
+def back_keyboard(lang: TranslationMainSchema, callback_data: str = 'root_menu') -> types.InlineKeyboardMarkup:
+    """A single "Back" button leading to callback_data."""
+    return generate_inline_keyboard({lang.buttons.return_back_button: callback_data})
