@@ -1,4 +1,7 @@
 """/start, main menu, deep links, /about, cancel."""
+from pathlib import Path
+
+from app import __version__
 from tests.factories import get_user, make_room, make_user
 
 USER = 1001
@@ -141,6 +144,18 @@ async def test_about_command(tg, session):
     await make_user(session, USER, language="eng")
     await tg.send(USER, "/about")
     assert "support_account" in tg.last_text(USER)
+
+
+async def test_about_ends_with_the_version(tg, session):
+    await make_user(session, USER, language="ru")
+    await tg.send(USER, "/about")
+    assert tg.last_text(USER).endswith(f"🏷 Версия {__version__}")
+
+
+def test_readme_shows_the_same_version():
+    root = Path(__file__).resolve().parents[2]
+    assert f"**Current version: {__version__}**" in (root / "README.md").read_text(encoding="utf-8")
+    assert f"**Текущая версия: {__version__}**" in (root / "README.ru.md").read_text(encoding="utf-8")
 
 
 async def test_about_button(tg, session):

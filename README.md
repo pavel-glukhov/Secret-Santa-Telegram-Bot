@@ -8,7 +8,7 @@ and exchange gifts — by post or in person. Santas and recipients can chat anon
 
 Languages: Russian, English, Kazakh, Ukrainian.
 
-**Current version: 0.6.0**
+**Current version: 0.6.1**
 
 ## Contents
 
@@ -325,6 +325,11 @@ The tests need neither PostgreSQL, Redis nor Telegram: they are emulated in-proc
 ---
 
 ## Changelog
+
+**v 0.6.1**
+* The About text describes the reminders, the gift day and "Play again";
+  address and phone are asked for only when gifts are sent by post.
+* The bot version is shown at the bottom of About.
 
 **v 0.6.0**
 * Delivery mode of a room: gifts are sent by post or handed over in person;

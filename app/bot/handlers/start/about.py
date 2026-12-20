@@ -3,6 +3,7 @@ import logging
 from aiogram import F, Router, types
 from aiogram.filters import Command
 
+from app import __version__
 from app.bot.formatting import format_html
 from app.bot.keyboards.common import generate_inline_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
@@ -23,7 +24,8 @@ async def about_game(data: types.Message | types.CallbackQuery,
     )
     message_text = format_html(lang.messages.main_menu.about_message,
         room_user_rooms_count=load_config().room.user_rooms_count,
-        support_account=load_config().support_account
+        support_account=load_config().support_account,
+        version=__version__,
     )
 
     if isinstance(data, types.CallbackQuery):
