@@ -72,3 +72,16 @@ async def test_polling_that_ends_by_itself_shuts_the_application_down(started, m
     monkeypatch.setattr(polling.dp, "start_polling", AsyncMock(return_value=None))
     await asyncio.wait_for(polling.PollingApp().start(), timeout=1)
     started.scheduler.assert_called_once()
+
+
+async def test_main_stops_the_scheduler_once(started, monkeypatch):
+    """A second shutdown of a stopping AsyncIOScheduler raises SchedulerNotRunningError."""
+    monkeypatch.setattr(polling.dp, "start_polling", AsyncMock(return_value=None))
+    assert await asyncio.wait_for(polling.main(), timeout=1) == 0
+    started.scheduler.assert_called_once()
+
+
+async def test_main_frees_the_lock_after_a_failure_past_the_startup(started, monkeypatch):
+    monkeypatch.setattr(polling.bot, "delete_webhook", AsyncMock(side_effect=RuntimeError("boom")))
+    assert await asyncio.wait_for(polling.main(), timeout=1) == 1
+    started.scheduler.assert_called_once()

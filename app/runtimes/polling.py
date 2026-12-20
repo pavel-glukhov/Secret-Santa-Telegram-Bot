@@ -87,13 +87,14 @@ async def main() -> int:
         return 1
     except TelegramAPIError:
         logger.exception("Telegram API error")
+        # after the startup checks: the scheduler runs and the lock is held
+        stop_scheduler()
         return 1
     except Exception:
         logger.exception("Unexpected polling error")
+        stop_scheduler()
         return 1
     finally:
-        # after a failure past the startup checks the lock is still held
-        stop_scheduler()
         logger.info("Exiting application")
 
 
