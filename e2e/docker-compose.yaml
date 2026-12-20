@@ -1,0 +1,86 @@
+# The bot as in production (polling, migrations, its own PostgreSQL and Redis),
+# talking to the Telegram emulator instead of Telegram. The data and the
+# instance lock of the real bot are not touched.
+# Started by scripts/e2e.py; the settings come from .env.e2e (made by e2e/setup.py).
+name: santa-e2e
+
+services:
+  telegram:
+    build: ..
+    command: python -m e2e.telegram_server
+    # the emulator is not part of the image: mounted from the working copy
+    volumes:
+      - ../e2e:/code/e2e:ro
+      - ../tests:/code/tests:ro
+    ports:
+      - "127.0.0.1:18081:8081"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8081/e2e/health', timeout=3)"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  db:
+    image: postgres:18.7
+    env_file:
+      - ../.env.e2e
+    environment:
+      POSTGRES_DB: ${DATABASE_NAME}
+      POSTGRES_USER: ${DATABASE_USER}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DATABASE_USER} -d ${DATABASE_NAME}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:8.12.2
+    # as in production: AOF, the draws and FSM states survive a restart of Redis
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec",
+              "--maxmemory-policy", "noeviction", "--requirepass", "${REDIS_PASSWORD}"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "--no-auth-warning", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  migrate:
+    build: ..
+    command: alembic upgrade head
+    env_file:
+      - ../.env.e2e
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  backend:
+    build: ..
+    restart: unless-stopped
+    env_file:
+      - ../.env.e2e
+    environment:
+      - TZ=${SERVER_TIMEZONE}
+    command: python -m app.runtimes.polling
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os, sys, time; sys.exit(time.time() - os.path.getmtime('/tmp/santa-heartbeat') > 60)"]
+      interval: 10s
+      timeout: 10s
+      start_period: 90s
+      retries: 3
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      telegram:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  redis_data:

@@ -353,6 +353,14 @@ python scripts/check.py --install-hook   # run the checks before every git push
 
 The tests need neither PostgreSQL, Redis nor Telegram: they are emulated in-process.
 
+End-to-end tests run the bot in its container with real PostgreSQL and Redis against an emulator of
+the Telegram Bot API: a whole game from the first /start to "Play again", flood limits, a blocked
+player, a restart, a Redis outage. See [e2e/README.md](e2e/README.md):
+
+```bash
+python scripts/e2e.py setup && python scripts/e2e.py run
+```
+
 ---
 
 ## Changelog

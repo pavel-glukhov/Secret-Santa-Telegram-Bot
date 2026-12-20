@@ -41,6 +41,10 @@ class BotConfig:
     language_folder: str
     # administrator chat for alerts (CRITICAL log records, failed backups)
     admin_chat_id: str | None = None
+    # Telegram's test environment: separate accounts and bots
+    test_server: bool = False
+    # another Bot API server, e.g. a local Bot API server or the emulator of the e2e tests
+    api_server: str | None = None
 
 
 @dataclass
@@ -104,6 +108,8 @@ def load_config() -> AppConfig:
                 ROOT_PATH, 'app', 'bot', 'languages', 'dicts'
             ),
             admin_chat_id=os.getenv('TELEGRAM_CHAT_ID') or None,
+            test_server=os.getenv('TELEGRAM_TEST_SERVER', '').lower() in ('1', 'true', 'yes'),
+            api_server=(os.getenv('TELEGRAM_API_SERVER') or '').rstrip('/') or None,
         ),
         web=WebSettings(
             domain_name=os.getenv('DOMAIN_NAME'),
@@ -155,4 +161,5 @@ def setup_logging(config: AppConfig) -> None:
         logging_cfg = yaml.load(stream, Loader=yaml.FullLoader)
 
     logging.config.dictConfig(logging_cfg)
-    install_alert_handler(config.bot.token, config.bot.admin_chat_id)
+    install_alert_handler(config.bot.token, config.bot.admin_chat_id, test_server=config.bot.test_server,
+                          api_server=config.bot.api_server)

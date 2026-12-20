@@ -356,6 +356,14 @@ python scripts/check.py --install-hook   # запускать проверки �
 
 Тестам не нужны ни PostgreSQL, ни Redis, ни Telegram: они эмулируются внутри процесса.
 
+Сквозные (e2e) тесты запускают бота в его контейнере с настоящими PostgreSQL и Redis против эмулятора
+Telegram Bot API: целая игра от первого /start до «Сыграть ещё раз», лимиты Telegram, заблокировавший
+бота игрок, перезапуск, отказ Redis. Подробнее — [e2e/README.md](e2e/README.md):
+
+```bash
+python scripts/e2e.py setup && python scripts/e2e.py run
+```
+
 ---
 
 ## Changelog

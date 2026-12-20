@@ -88,3 +88,39 @@ def test_admin_chat_is_read_from_telegram_chat_id(monkeypatch):
         monkeypatch.delenv("TELEGRAM_CHAT_ID")
         load_config.cache_clear()
     assert replace(load_config().bot).admin_chat_id is None
+
+
+def test_alerts_of_a_test_environment_bot_use_the_test_api(sent, tmp_path):
+    log = logging.getLogger("test.alerts.test_server")
+    log.propagate = False
+    handler = TelegramAlertHandler("TOKEN", "42", throttle_dir=str(tmp_path), test_server=True)
+    log.addHandler(handler)
+    try:
+        log.critical("Startup aborted")
+    finally:
+        log.removeHandler(handler)
+    assert sent[0][0] == "https://api.telegram.org/botTOKEN/test/sendMessage"
+
+
+@pytest.mark.parametrize("value, expected", [("true", True), ("1", True), ("false", False), ("", False)])
+def test_test_server_is_read_from_telegram_test_server(monkeypatch, value, expected):
+    monkeypatch.setenv("TELEGRAM_TEST_SERVER", value)
+    load_config.cache_clear()
+    try:
+        assert load_config().bot.test_server is expected
+    finally:
+        monkeypatch.delenv("TELEGRAM_TEST_SERVER")
+        load_config.cache_clear()
+
+
+def test_alerts_use_another_bot_api_server(sent, tmp_path):
+    handler = TelegramAlertHandler("TOKEN", "42", throttle_dir=str(tmp_path), api_server="http://telegram:8081")
+    handler.emit(logging.LogRecord("x", logging.CRITICAL, __file__, 1, "Startup aborted", None, None))
+    assert sent[0][0] == "http://telegram:8081/botTOKEN/sendMessage"
+
+
+def test_bot_uses_another_bot_api_server(monkeypatch):
+    from app.bot import loader
+    monkeypatch.setattr(loader.config, "bot", replace(loader.config.bot, api_server="http://telegram:8081"))
+    session = loader.telegram_session()
+    assert session.api.api_url("TOKEN", "getMe") == "http://telegram:8081/botTOKEN/getMe"
