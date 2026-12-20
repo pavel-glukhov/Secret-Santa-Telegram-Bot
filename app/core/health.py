@@ -84,6 +84,7 @@ class InstanceLock:
         """
         loop = asyncio.get_running_loop()
         deadline = loop.time() + wait
+        waiting = False
         while True:
             holder = await asyncio.to_thread(self._take)
             if holder == self.owner:
@@ -91,7 +92,9 @@ class InstanceLock:
                 return None
             if loop.time() >= deadline:
                 return holder
-            logger.warning(f"The instance lock is held by {holder}, waiting for it to be freed")
+            if not waiting:
+                logger.warning(f"The instance lock is held by {holder}, waiting up to {wait:.0f} s for it")
+                waiting = True
             await asyncio.sleep(poll)
 
     async def refresh(self) -> bool:

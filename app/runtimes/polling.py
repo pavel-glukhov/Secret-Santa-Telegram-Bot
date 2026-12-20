@@ -35,7 +35,12 @@ class PollingApp:
         await bot.delete_webhook(drop_pending_updates=True)
         logger.info("Bot started in POLLING mode")
 
-        self._polling_task = asyncio.create_task(dp.start_polling(bot), name="aiogram-polling")
+        # aiogram's own signal handlers would stop only the polling, and the
+        # process would be killed without shutdown(): the instance lock stays held
+        self._polling_task = asyncio.create_task(dp.start_polling(bot, handle_signals=False),
+                                                 name="aiogram-polling")
+        # polling that ends by itself (an error) stops the application too
+        self._polling_task.add_done_callback(lambda _: self._stop_event.set())
 
         await self._stop_event.wait()
         logger.info("Shutdown signal received")
