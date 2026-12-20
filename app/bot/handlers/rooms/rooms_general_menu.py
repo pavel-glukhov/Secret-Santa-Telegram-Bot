@@ -1,15 +1,16 @@
 import logging
 
-from aiogram import F, Router, types
+from aiogram import Router, types
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.bot.filters.rooms import RoomAccess, room_action
 from app.bot.formatting import format_html
-from app.bot.filters.rooms import RoomAccess
 from app.bot.handlers.formatters import profile_information_formatter
-from app.bot.keyboards.common import generate_inline_keyboard
+from app.bot.keyboards.common import back_keyboard, generate_inline_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
 from app.bot.utils import to_user_timezone
 from app.core.config.app_config import load_config
+from app.core.database.models import Room
 from app.core.database.repo.game_result import GameResultRepo
 from app.core.database.repo.rooms import RoomRepo
 from app.core.database.repo.users import UserRepo
@@ -19,168 +20,104 @@ logger = logging.getLogger(__name__)
 router = Router()
 
 
-@router.callback_query(F.data.startswith('room_menu'), RoomAccess('member'))
+@router.callback_query(room_action('menu'), RoomAccess('member'))
 async def my_room(callback: types.CallbackQuery,
                   session: AsyncSession,
                   lang: TranslationMainSchema,
                   room_number: int):
-    user_id = callback.message.chat.id
+    await show_room_menu(callback, session, lang, room_number)
 
-    room_repo = RoomRepo(session)
-    room = await room_repo.get(room_number)
-    is_room_owner = await room_repo.is_owner(user_id=user_id, room_number=room_number)
+
+async def show_room_menu(callback: types.CallbackQuery,
+                         session: AsyncSession,
+                         lang: TranslationMainSchema,
+                         room_number: int) -> None:
+    """Room menu for the user who pressed the button: open or finished room."""
+    user_id = callback.from_user.id
+    room = await RoomRepo(session).get(room_number)
 
     if room.is_closed:
-        await _room_is_closed(callback, room.number, user_id, session, lang)
-        return
-
-    scheduler_task = TaskScheduler().get_task(room_number)
-    keyboard_dict = _generate_keyboard_dict(
-        room_number, is_room_owner, scheduler_task, lang)
-
-    user = await UserRepo(session).get_user_or_none(user_id)
-    message_text = _generate_message_text(room, scheduler_task, lang, user_id,
-                                          user.timezone if user else None)
-
-    await callback.message.edit_text(
-        text=message_text,
-        reply_markup=generate_inline_keyboard(keyboard_dict)
-    )
-
-
-def _generate_keyboard_dict(room_number: int,
-                            is_room_owner: bool,
-                            scheduler_task,
-                            lang: TranslationMainSchema) -> dict:
-    app_config = load_config()
-
-    show_wishes_button = lang.buttons.room_menu.user_room_buttons.room_show_wish
-    leave_room_button = lang.buttons.room_menu.user_room_buttons.room_exit
-    return_back_button = lang.buttons.return_back_button
-
-    is_not_owner_keyboard = {
-        show_wishes_button: f'room_show-wish_{room_number}',
-        leave_room_button: f'room_exit_{room_number}',
-        return_back_button: 'root_menu',
-    }
-
-    if is_room_owner:
-        is_not_owner_keyboard.pop(
-            lang.buttons.room_menu.user_room_buttons.room_exit)
-
-        start_game_button_name = (lang.buttons.room_menu.user_room_buttons.started_game
-                                  if scheduler_task
-                                  else lang.buttons.room_menu.user_room_buttons.start_game)
-        member_list_button = lang.buttons.room_menu.user_room_buttons.room_member_list
-        room_settings_button = lang.buttons.room_menu.user_room_buttons.configuration
-        invite_friend = lang.buttons.room_menu.user_room_buttons.invite_friend
-
-        room_url = f'https://t.me/{app_config.bot.telegram_login}?start=room_{room_number}'
-        invite_msg = lang.messages.rooms_menu.subscribe.invited_from_room_menu.format(room_url=room_url)
-
-        owner_keyboard = {
-            start_game_button_name: f'room_start-game_{room_number}',
-            member_list_button: f'room_member-list_{room_number}',
-            invite_friend: {
-                "is_invite": True,
-                "query": invite_msg
-            },
-            room_settings_button: f'room_config_{room_number}'
-        }
-        owner_keyboard.update(is_not_owner_keyboard)
-        return owner_keyboard
-    return is_not_owner_keyboard
-
-
-def _generate_message_text(room, scheduler_task, lang, user_id, timezone_name: str | None) -> str:
-    app_config = load_config()
-    text_control_room = format_html(lang.messages.rooms_menu.main.text_control_room,
-        room_name=room.name,
-        room_number=room.number,
-        room_budget=room.budget,
-    )
-    if user_id == room.owner_id:
-        room_url = format_html(lang.messages.rooms_menu.main.text_control_room_url,
-        room_url=f"https://t.me/{app_config.bot.telegram_login}?start=room_{room.number}"
-        )
-        text_control_room += room_url
-
-    if scheduler_task:
-        next_time_run = to_user_timezone(scheduler_task.next_run_time, timezone_name).strftime("%Y-%b-%d")
-        text_control_room += format_html(lang.messages.rooms_menu.main.text_control_room_scheduler,
-            next_time_run=next_time_run
-        )
+        text, keyboard = await _closed_room_view(room, user_id, session, lang)
     else:
-        text_control_room += lang.messages.rooms_menu.main.text_control_room_not_scheduler
+        text, keyboard = await _open_room_view(room, user_id, session, lang)
+    await callback.message.edit_text(text=text, reply_markup=keyboard)
 
-    return text_control_room
+
+def invitation_url(room_number: int) -> str:
+    return f'https://t.me/{load_config().bot.telegram_login}?start=room_{room_number}'
 
 
-async def _room_is_closed(callback: types.CallbackQuery,
-                          room_number: int,
+async def _open_room_view(room: Room,
                           user_id: int,
                           session: AsyncSession,
-                          lang: TranslationMainSchema) -> None:
-    game_result_repo = GameResultRepo(session)
-    room_repo = RoomRepo(session)
+                          lang: TranslationMainSchema) -> tuple[str, types.InlineKeyboardMarkup]:
+    buttons = lang.buttons.room_menu.user_room_buttons
+    texts = lang.messages.rooms_menu.main
+    is_owner = room.owner_id == user_id
+    draw_task = TaskScheduler().get_task(room.number)
 
-    game_results = await game_result_repo.get_room_id_count(room_id=room_number)
-    room_owner = await room_repo.is_owner(user_id=user_id, room_number=room_number)
-
-    if game_results <= 0:
-        message_text, keyboard_dict = _generate_inactive_room_response(
-            room_number, room_owner, lang)
+    text = format_html(texts.text_control_room,
+                       room_name=room.name,
+                       room_number=room.number,
+                       room_budget=room.budget)
+    if is_owner:
+        text += format_html(texts.text_control_room_url, room_url=invitation_url(room.number))
+    if draw_task:
+        user = await UserRepo(session).get_user_or_none(user_id)
+        draw_date = to_user_timezone(draw_task.next_run_time, user.timezone if user else None)
+        text += format_html(texts.text_control_room_scheduler,
+                            next_time_run=draw_date.strftime("%Y-%b-%d"))
     else:
-        recipient = await game_result_repo.get_recipient(room_id=room_number, user_id=user_id)
-        message_text, keyboard_dict = _generate_active_room_response(
-            room_number, recipient, lang)
+        text += texts.text_control_room_not_scheduler
 
-    await callback.message.edit_text(text=message_text, reply_markup=generate_inline_keyboard(keyboard_dict))
-
-
-def _generate_inactive_room_response(room_number: int,
-                                     room_owner: bool,
-                                     lang: TranslationMainSchema) -> tuple[str, dict]:
-    activate_room_button = lang.buttons.room_menu.user_room_buttons.room_activate
-    room_settings_button = lang.buttons.room_menu.user_room_buttons.configuration
-    return_back_button = lang.buttons.return_back_button
-
-    keyboard_dict = {
-        activate_room_button: f'room_activate_{room_number}',
-        room_settings_button: f'room_config_{room_number}',
-        return_back_button: 'root_menu',
-    }
-
-    if not room_owner:
-        del keyboard_dict[activate_room_button]
-        del keyboard_dict[room_settings_button]
-
-    message_text = format_html(lang.messages.rooms_menu.main.room_closed_uns,
-        room_number=room_number
-    )
-
-    if room_owner:
-        message_text += lang.messages.rooms_menu.main.room_closed_uns_for_own
-
-    return message_text, keyboard_dict
+    keyboard = {}
+    if is_owner:
+        invite_text = lang.messages.rooms_menu.subscribe.invited_from_room_menu.format(
+            room_url=invitation_url(room.number))
+        keyboard.update({
+            buttons.started_game if draw_task else buttons.start_game: f'room_start-game_{room.number}',
+            buttons.room_member_list: f'room_member-list_{room.number}',
+            buttons.invite_friend: {'is_invite': True, 'query': invite_text},
+            buttons.configuration: f'room_config_{room.number}',
+        })
+    keyboard[buttons.room_show_wish] = f'room_show-wish_{room.number}'
+    if not is_owner:
+        keyboard[buttons.room_exit] = f'room_exit_{room.number}'
+    keyboard[lang.buttons.return_back_button] = 'root_menu'
+    return text, generate_inline_keyboard(keyboard)
 
 
-def _generate_active_room_response(room_number: int,
-                                   recipient,
-                                   lang: TranslationMainSchema) -> tuple[str, dict]:
-    contact_to_santa_button = lang.buttons.room_menu.user_room_buttons.room_closed_con_san
-    contact_to_recipient = lang.buttons.room_menu.user_room_buttons.room_closed_con_rec
-    return_back_button = lang.buttons.return_back_button
+async def _closed_room_view(room: Room,
+                            user_id: int,
+                            session: AsyncSession,
+                            lang: TranslationMainSchema) -> tuple[str, types.InlineKeyboardMarkup]:
+    """A closed room either had a draw or was closed for lack of players."""
+    buttons = lang.buttons.room_menu.user_room_buttons
+    texts = lang.messages.rooms_menu.main
+    results = GameResultRepo(session)
 
-    keyboard_dict = {
-        contact_to_santa_button: f'room_closed-con-san_{room_number}',
-        contact_to_recipient: f'room_closed-con-rec_{room_number}',
-        return_back_button: 'root_menu'
-    }
+    if await results.get_room_id_count(room_id=room.number) <= 0:
+        text = format_html(texts.room_closed_uns, room_number=room.number)
+        keyboard = {}
+        if room.owner_id == user_id:
+            text += texts.room_closed_uns_for_own
+            keyboard = {
+                buttons.room_activate: f'room_activate_{room.number}',
+                buttons.configuration: f'room_config_{room.number}',
+            }
+        keyboard[lang.buttons.return_back_button] = 'root_menu'
+        return text, generate_inline_keyboard(keyboard)
 
-    user_information = profile_information_formatter(recipient, lang)
+    recipient = await results.get_recipient(room_id=room.number, user_id=user_id)
+    if recipient is None:
+        # A member the bot could not reach at the draw time took no part in it.
+        text = format_html(texts.room_closed_not_participant, room_number=room.number)
+        return text, back_keyboard(lang)
 
-    message_text = format_html(lang.messages.rooms_menu.main.room_closed_suc,
-        user_information=user_information
-    )
-    return message_text, keyboard_dict
+    text = format_html(texts.room_closed_suc,
+                       user_information=profile_information_formatter(recipient, lang))
+    return text, generate_inline_keyboard({
+        buttons.room_closed_con_san: f'room_closed-con-san_{room.number}',
+        buttons.room_closed_con_rec: f'room_closed-con-rec_{room.number}',
+        lang.buttons.return_back_button: 'root_menu',
+    })

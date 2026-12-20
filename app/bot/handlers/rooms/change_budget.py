@@ -5,7 +5,7 @@ from aiogram import F, Router, types
 from aiogram.fsm.context import FSMContext
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.bot.filters.rooms import RoomAccess
+from app.bot.filters.rooms import RoomAccess, room_action
 from app.bot.formatting import format_html
 from app.bot.keyboards.common import back_keyboard, cancel_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 router = Router()
 
 
-@router.callback_query(F.data.startswith('room_change-budget'), RoomAccess('owner'))
+@router.callback_query(room_action('change-budget'), RoomAccess('owner'))
 async def change_room_budget(callback: types.CallbackQuery,
                              state: FSMContext,
                              lang: TranslationMainSchema,

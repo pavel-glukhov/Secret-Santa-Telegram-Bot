@@ -56,6 +56,7 @@ class RoomsMenuMain(BaseModel):
     room_closed_uns: str
     room_closed_uns_for_own: str
     room_closed_suc: str
+    room_closed_not_participant: str
 
 
 class ActivateRoom(BaseModel):

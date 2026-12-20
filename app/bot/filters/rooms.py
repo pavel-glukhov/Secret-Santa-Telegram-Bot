@@ -12,8 +12,10 @@ FSM data by the callback that started the flow. Buttons shown inside a flow
 ``room_from_state=True``.
 """
 import logging
+import re
 from typing import Literal
 
+from aiogram import F
 from aiogram.filters import Filter
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
@@ -26,6 +28,15 @@ from app.core.database.repo.rooms import RoomRepo
 logger = logging.getLogger(__name__)
 
 Role = Literal['owner', 'member', 'participant']
+
+
+def room_action(action: str):
+    """Callback filter for ``room_<action>_<room number>`` and nothing else.
+
+    A prefix match would also take other actions sharing the prefix
+    (``room_closed-con-san`` / ``room_closed-con-san_no_ed``).
+    """
+    return F.data.regexp(rf'^room_{re.escape(action)}_[0-9]+$')
 
 
 def parse_room_number(callback_data: str | None) -> int | None:

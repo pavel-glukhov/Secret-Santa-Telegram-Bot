@@ -5,7 +5,7 @@ from aiogram import F, Router, types
 from aiogram.fsm.context import FSMContext
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.bot.filters.rooms import RoomAccess
+from app.bot.filters.rooms import RoomAccess, room_action
 from app.bot.formatting import format_html
 from app.bot.keyboards.common import back_keyboard, cancel_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
@@ -22,7 +22,7 @@ router = Router()
 CONFIRMATION_WORD = 'confirm'
 
 
-@router.callback_query(F.data.startswith('room_delete'), RoomAccess('owner'))
+@router.callback_query(room_action('delete'), RoomAccess('owner'))
 async def delete_room(callback: types.CallbackQuery,
                       state: FSMContext,
                       lang: TranslationMainSchema,

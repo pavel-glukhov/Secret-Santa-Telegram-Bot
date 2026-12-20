@@ -52,7 +52,8 @@
           "text_control_room_scheduler": "<b>\uD83D\uDD53 The game in the current room is scheduled for {next_time_run}</b>\n\n",
           "room_closed_uns": "<b>The game in room {room_number} has ended!</b>\n\nUnfortunately, the number of players was insufficient for a full draw.\n",
           "room_closed_uns_for_own": "\nTo reactivate the room, click <b>Activate Room</b>, invite more people, and set a new draw time.",
-          "room_closed_suc": "<b>The game in your room has ended!</b>\n\nYou became Secret Santa for:\n{user_information}\nYou can send a message to your Secret Santa, or send a message to your recipient.\n"
+          "room_closed_suc": "<b>The game in your room has ended!</b>\n\nYou became Secret Santa for:\n{user_information}\nYou can send a message to your Secret Santa, or send a message to your recipient.\n",
+          "room_closed_not_participant": "<b>The game in room {room_number} has ended.</b>\n\nYou did not take part in the draw: the bot could not reach you when it was held.\n"
         },
         "activate": {
           "activate_msg": "The room has been reactivated."
