@@ -98,7 +98,8 @@ async def create_user_or_enable(message: types.Message,
         user_id=message.chat.id,
         username=message.chat.username,
         first_name=message.chat.first_name,
-        last_name=message.chat.last_name
+        last_name=message.chat.last_name,
+	language='ru'
     )
     if created:
         logger.info(f'The new user [ID:{message.chat.id}] has been created')
