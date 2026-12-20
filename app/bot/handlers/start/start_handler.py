@@ -51,7 +51,7 @@ async def root_menu(callback: types.CallbackQuery,
                     session: AsyncSession,
                     lang: TranslationMainSchema,
                     event_from_user: types.User):
-    await state.clear()  # the main menu ends any unfinished flow
+    await state.clear()
     await show_main_menu(callback.message, event_from_user, session, lang, edit=True)
 
 

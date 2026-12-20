@@ -47,7 +47,6 @@ async def process_changing_owner(message: types.Message,
         text = texts.user_is_not_exist
     elif (user.user_id == previous_owner
           or await rooms.get_count_user_rooms(user.user_id) >= load_config().room.user_rooms_count
-          # the new owner must be a member of the room
           or not await rooms.change_owner(username, room_number)):
         text = texts.error
     else:

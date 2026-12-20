@@ -22,8 +22,6 @@ async def _setup(session, **room_fields):
     await make_room(session, owner_id=OWNER, number=ROOM, members=(MEMBER,), **room_fields)
 
 
-# --- non-text input -----------------------------------------------------------
-
 async def test_sticker_in_text_state_gets_hint_and_keeps_state(tg, session):
     await _setup(session)
     await tg.click(OWNER, f"room_delete_{ROOM}")
@@ -39,8 +37,6 @@ async def test_sticker_outside_any_state_gets_no_answer(tg, session):
     await tg.send_sticker(OWNER)
     assert tg.messages(OWNER) == []
 
-
-# --- too long text --------------------------------------------------------------
 
 async def test_too_long_first_name_tells_limit_and_waits_for_another(tg, session):
     await _setup(session)
@@ -66,8 +62,6 @@ async def test_too_long_last_name_is_rejected(tg, session):
     assert (user.first_name, user.last_name) == ("Old", "Name")
 
 
-# --- buttons of unavailable rooms -------------------------------------------------
-
 async def test_button_of_deleted_room_explains_and_leads_to_main_menu(tg, session):
     await _setup(session)
     await tg.click(MEMBER, "room_menu_999999")
@@ -81,8 +75,6 @@ async def test_owner_button_pressed_by_member_is_refused_with_message(tg, sessio
     assert ROOM_UNAVAILABLE in tg.last_text(MEMBER)
     assert await get_room(session, ROOM) is not None
 
-
-# --- invitation links ---------------------------------------------------------------
 
 async def test_invitation_to_missing_room_says_so(tg, session):
     await make_user(session, MEMBER, language="eng")

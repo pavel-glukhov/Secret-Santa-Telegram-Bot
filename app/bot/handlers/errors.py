@@ -89,7 +89,7 @@ async def _error_message(user: User):
         lang = await language_return_dataclass(
             get_redis_client(), language or resolve_language(user.language_code)
         )
-    except Exception as e:  # the error may come from the database or Redis itself
+    except Exception as e:
         logger.warning(f"Error message translation unavailable: {e}")
         return FALLBACK_TEXT, None
     keyboard = generate_inline_keyboard({lang.buttons.return_back_button: 'root_menu'})

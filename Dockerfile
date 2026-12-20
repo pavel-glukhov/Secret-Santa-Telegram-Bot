@@ -11,7 +11,6 @@ RUN pip install -r requirements.txt
 
 COPY . /code
 
-# the application does not need root
 RUN useradd --system --no-create-home santa && chown -R santa /code
 USER santa
 

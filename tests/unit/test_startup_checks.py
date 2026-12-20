@@ -57,8 +57,6 @@ def healthy(monkeypatch):
     return wiring
 
 
-# --- checks -------------------------------------------------------------------
-
 async def test_every_unavailable_service_is_reported_at_once(monkeypatch):
     monkeypatch.setattr(app_init, "check_database", AsyncMock(return_value=False))
     monkeypatch.setattr(app_init, "get_redis_client", _redis(_refused))
@@ -97,8 +95,6 @@ async def test_hanging_database_is_reported_after_timeout(healthy, monkeypatch):
     assert len(failures) == 1 and "PostgreSQL" in failures[0]
 
 
-# --- init_application -------------------------------------------------------------
-
 async def test_nothing_is_wired_when_a_service_is_down(healthy, monkeypatch):
     monkeypatch.setattr(app_init, "get_redis_client", _redis(_refused))
     with pytest.raises(app_init.StartupError) as error:
@@ -115,8 +111,6 @@ async def test_bot_is_wired_when_all_services_are_up(healthy):
     healthy.middlewares.assert_called_once()
     healthy.scheduler.start.assert_called_once()
 
-
-# --- runtimes -------------------------------------------------------------------------
 
 async def test_polling_exits_with_code_1_and_names_the_service(monkeypatch, caplog):
     monkeypatch.setattr(polling, "setup_logging", lambda cfg: None)
@@ -162,8 +156,6 @@ def test_production_webhook_app_has_no_debug_and_no_docs():
     assert app.docs_url is None and app.redoc_url is None and app.openapi_url is None
 
 
-# --- webhook endpoint --------------------------------------------------------------------
-
 @pytest.fixture
 def client(monkeypatch):
     feed = AsyncMock()
@@ -201,8 +193,6 @@ def test_malformed_update_is_rejected_with_400(client):
     assert client.post(path, json={"update_id": "x"}).status_code == 400
     assert client.feed.await_count == 0
 
-
-# --- configuration ---------------------------------------------------------------------------
 
 def test_register_webhook_command_uses_the_served_path(monkeypatch):
     import manage

@@ -39,7 +39,6 @@ async def process_changing_address(message: types.Message,
     if not address:
         return await edit_prompt(state, message, texts.change_address_first_msg, cancel_keyboard(lang))
     if len(address) > ADDRESS_MAX_LENGTH:
-        # the state is kept: a shorter address can be sent right away
         return await edit_prompt(state, message, texts.error, cancel_keyboard(lang))
 
     user_id = message.from_user.id

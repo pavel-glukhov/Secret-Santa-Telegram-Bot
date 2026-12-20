@@ -14,8 +14,6 @@ from app.core.config.app_config import load_config, webhook_settings
 from app.core.encryption import CryptData
 
 
-# --- pagination -------------------------------------------------------------
-
 def _page(items, page, size=5):
     markup = Pagination(items, size, "next", "prev", callback_prefix="sel").inline_pagination(page)
     rows = markup.inline_keyboard
@@ -42,8 +40,6 @@ def test_pagination_every_page_reachable(count):
     assert seen == ["sel:" + d for d in data]
 
 
-# --- language callback parsing ----------------------------------------------
-
 @pytest.mark.parametrize("data, expected", [
     ("slct_lang_eng", {"language": "eng", "source": "root_menu"}),
     ("slct_lang_ru_f_profile_edit", {"language": "ru", "source": "profile_edit"}),
@@ -61,8 +57,6 @@ def test_language_buttons_fit_callback_limit():
             assert len(data.encode()) <= 64
             assert get_source_to_next_callback(data)["language"] in langs
 
-
-# --- formatters ---------------------------------------------------------------
 
 @pytest.mark.parametrize("first, last, username, expected", [
     ("Ann", "Lee", "ann", "Ann Lee"),
@@ -84,8 +78,6 @@ def test_member_list_formatting():
         "1) @ann - Ann Lee\n2) @bob - Bob\n3) Cid Ray\n4) Dan\n")
 
 
-# --- random time in range (used for draw time ranges) ------------------------
-
 @pytest.mark.parametrize("start, end", [("00:00", "06:00"), ("21:00", "00:00"), ("09:00", "12:00")])
 def test_random_time_within_range(start, end):
     random.seed(1)
@@ -95,16 +87,12 @@ def test_random_time_within_range(start, end):
         assert lo <= to_min(_get_random_time(start, end)) < hi
 
 
-# --- crypto -------------------------------------------------------------------
-
 def test_crypt_roundtrip():
     crypt = CryptData(load_config().encryption.key)
     token = crypt.encrypt("Almaty")
     assert token != b"Almaty"
     assert crypt.decrypt(token) == b"Almaty"
 
-
-# --- config -------------------------------------------------------------------
 
 def test_postgres_url_uses_configured_port():
     db = load_config().db
@@ -128,8 +116,6 @@ def test_room_number_length_validation(length, ok):
         with pytest.raises(SystemExit):
             validate_room_length_value(cfg)
 
-
-# --- middleware: room number from callback data ------------------------------
 
 @pytest.mark.parametrize("data, expected", [
     ("room_menu_123456", 123456),

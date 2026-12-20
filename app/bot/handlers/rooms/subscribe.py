@@ -26,8 +26,6 @@ logger = logging.getLogger(__name__)
 router = Router()
 
 
-# --- invitation link ------------------------------------------------------------
-
 @router.callback_query(F.data.regexp(r"^inv_wlc_msg_\d+$"))
 async def invitation_after_language(callback: types.CallbackQuery,
                                     session: AsyncSession,
@@ -80,8 +78,6 @@ async def room_invitation(callback: types.CallbackQuery,
     await state.set_state(JoinRoom.waiting_for_wishes)
 
 
-# --- room number from the menu -------------------------------------------------
-
 @router.callback_query(F.data == 'menu_join_room')
 async def join_room(callback: types.CallbackQuery,
                     state: FSMContext,
@@ -120,8 +116,6 @@ async def process_room_number(message: types.Message,
     await state.set_state(JoinRoom.waiting_for_wishes)
     await edit_prompt(state, message, texts.subscribe_second_msg, cancel_keyboard(lang))
 
-
-# --- the wish ------------------------------------------------------------------
 
 @router.message(JoinRoom.waiting_for_wishes, F.text)
 async def process_room_wishes(message: types.Message,

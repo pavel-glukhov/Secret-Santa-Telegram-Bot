@@ -19,7 +19,7 @@ async def my_profile(callback: types.CallbackQuery,
                      state: FSMContext,
                      session: AsyncSession,
                      lang: TranslationMainSchema):
-    await state.clear()  # a menu ends any unfinished profile flow
+    await state.clear()
     user = await UserRepo(session).get_user_or_none(callback.from_user.id)
     await callback.message.edit_text(
         text=format_html(lang.messages.profile_menu.main_menu.menu_message,
@@ -35,7 +35,7 @@ async def my_profile(callback: types.CallbackQuery,
 async def edit_profile(callback: types.CallbackQuery,
                        state: FSMContext,
                        lang: TranslationMainSchema):
-    await state.clear()  # a menu ends any unfinished profile flow
+    await state.clear()
     buttons = lang.buttons.profile_menu
     await callback.message.edit_text(
         text=lang.messages.profile_menu.main_menu.profile_edit_message,

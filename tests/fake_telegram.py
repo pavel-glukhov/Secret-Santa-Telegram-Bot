@@ -110,7 +110,6 @@ class FakeTelegramSession(BaseSession):
         self.errors: list[str] = []
         self._ids = itertools.count(1)
 
-    # --- BaseSession API -------------------------------------------------
     async def close(self) -> None:
         return None
 
@@ -130,7 +129,6 @@ class FakeTelegramSession(BaseSession):
         response = self.check_response(bot, method, status, json.dumps(payload))
         return response.result
 
-    # --- emulation ------------------------------------------------------
     def new_bot_message(self, chat_id: int, text: str = "...") -> SentMessage:
         msg = SentMessage(chat_id=chat_id, message_id=next(self._ids), text=text)
         self.bot_messages[(chat_id, msg.message_id)] = msg
@@ -278,7 +276,6 @@ class TgClient:
             },
         }})
 
-    # --- inspection ------------------------------------------------------
     def _ctx(self, user_id: int) -> FSMContext:
         key = StorageKey(bot_id=self.bot.id, chat_id=user_id, user_id=user_id)
         return FSMContext(storage=self.dp.storage, key=key)

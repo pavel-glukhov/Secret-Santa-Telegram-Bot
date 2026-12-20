@@ -49,10 +49,9 @@ async def start_game(callback: types.CallbackQuery,
                      session: AsyncSession,
                      lang: TranslationMainSchema,
                      room_number: int):
-    await state.clear()  # the game menu ends an unfinished flow (timezone, date)
+    await state.clear()
     room = await RoomRepo(session).get(room_number)
     if room.is_closed:
-        # a finished room is not scheduled again: see _apply_draw_time
         await show_room_menu(callback, session, lang, room_number)
         return
 
@@ -175,7 +174,6 @@ async def calendar_time_selected(callback: CallbackQuery,
         session, state, lang,
         room_number=state_data['room_number'],
         user_id=callback.from_user.id,
-        # a range that is already over is refused by _apply_draw_time as a past time
         draw_at_local=draw_at or datetime.combine(selected_day, start_time),
     )
     await callback.message.edit_text(text=text, reply_markup=keyboard)

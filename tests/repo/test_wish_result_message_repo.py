@@ -13,8 +13,6 @@ async def _room(session, members=(2, 3)):
     return await make_room(session, owner_id=1, number=ROOM, members=members)
 
 
-# --- WishRepo (all methods take the public room *number*) ------------------
-
 async def test_wish_create_get_update(session):
     await _room(session)
     repo = WishRepo(session)
@@ -50,8 +48,6 @@ async def test_wish_delete_by_room_number(session):
     assert await repo.get(2, ROOM) is None
 
 
-# --- GameResultRepo (room_id argument is the room number) ------------------
-
 async def test_game_result_insert_and_lookups(session):
     await _room(session)
     repo = GameResultRepo(session)
@@ -76,8 +72,6 @@ async def test_game_result_lookups_are_scoped_to_room(session):
     assert (await repo.get_recipient(ROOM, 1)).user_id == 2
     assert (await repo.get_recipient(222222, 1)).user_id == 3
 
-
-# --- CommunicationRepo -------------------------------------------------------
 
 async def test_communication_insert(session):
     room = await _room(session)

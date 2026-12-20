@@ -21,8 +21,6 @@ async def _setup(session, **room_fields):
                     members=(MEMBER,), wishes={OWNER: "Socks", MEMBER: "Tea"}, **room_fields)
 
 
-# --- room menu --------------------------------------------------------------
-
 async def test_owner_room_menu(tg, session):
     await _setup(session)
     await tg.click(OWNER, f"room_menu_{ROOM}")
@@ -55,8 +53,6 @@ async def test_room_menu_shows_scheduled_draw(tg, session):
     assert f"room_start-game_{ROOM}" in tg.callback_data(OWNER)
 
 
-# --- members --------------------------------------------------------------
-
 async def test_member_list(tg, session):
     await _setup(session)
     await tg.click(OWNER, f"room_member-list_{ROOM}")
@@ -73,8 +69,6 @@ async def test_member_list_with_user_without_first_name(tg, session):
     assert "None" not in tg.last_text(OWNER)
 
 
-# --- change name ------------------------------------------------------------
-
 async def test_change_room_name(tg, session):
     await _setup(session)
     await tg.click(OWNER, f"room_config_{ROOM}")
@@ -89,8 +83,6 @@ async def test_change_room_name(tg, session):
     assert (await get_room(session, ROOM)).name == "New name"
 
 
-# --- change budget --------------------------------------------------------
-
 async def test_change_budget(tg, session):
     await _setup(session)
     await tg.click(OWNER, f"room_change-budget_{ROOM}")
@@ -101,8 +93,6 @@ async def test_change_budget(tg, session):
     assert await tg.state(OWNER) is None
     assert (await get_room(session, ROOM)).budget == "2000"
 
-
-# --- change owner ---------------------------------------------------------
 
 async def test_change_owner_to_member(tg, session):
     await _setup(session)
@@ -135,8 +125,6 @@ async def test_change_owner_unknown_user(tg, session):
     await tg.send(OWNER, "nobody")
     assert (await get_room(session, ROOM)).owner_id == OWNER
 
-
-# --- delete ---------------------------------------------------------------
 
 async def test_delete_room_requires_confirm_word(tg, session):
     await _setup(session)
@@ -173,8 +161,6 @@ async def test_sticker_outside_any_state_is_ignored(tg, session):
     await tg.send_sticker(OWNER)
 
 
-# --- leave ------------------------------------------------------------------
-
 async def test_member_leaves_room(tg, session):
     await _setup(session)
     await tg.click(MEMBER, f"room_exit_{ROOM}")
@@ -188,8 +174,6 @@ async def test_owner_cannot_leave_own_room(tg, session):
     await tg.click(OWNER, f"room_exit_{ROOM}")
     assert OWNER in await member_ids(session, ROOM)
 
-
-# --- closed room / activate -----------------------------------------------
 
 async def test_closed_room_without_results_offers_owner_activation(tg, session):
     await _setup(session, is_closed=True)

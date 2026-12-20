@@ -21,7 +21,6 @@ async def check_database() -> bool:
         return True
 
     except (SQLAlchemyError, OSError) as e:
-        # connection refused, unknown host, wrong credentials, missing database...
         logger.error(f"PostgreSQL is unavailable: {e}")
         logger.debug("Database error details", exc_info=e)
         return False

@@ -3,7 +3,7 @@ from logging.config import fileConfig
 
 from app.core.env import load_local_env
 
-load_local_env()  # alembic run outside Docker reads .env
+load_local_env()
 
 from sqlalchemy import pool
 from sqlalchemy.engine import Connection

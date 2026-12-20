@@ -46,7 +46,7 @@ class TelegramAlertHandler(logging.Handler):
             self._send(text[:TELEGRAM_TEXT_LIMIT])
             with open(mark, 'w'):
                 pass
-        except Exception as e:  # an alert must never break the application
+        except Exception as e:
             sys.stderr.write(f'The alert could not be sent to Telegram: {type(e).__name__}\n')
 
     def _send(self, text: str) -> None:

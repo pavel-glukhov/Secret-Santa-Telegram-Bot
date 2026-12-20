@@ -24,8 +24,6 @@ async def _room_with(session, users, language="eng", owner_tz=None, wishes=None,
                     **room_fields)
 
 
-# --- game menu --------------------------------------------------------------
-
 async def test_game_menu_requires_three_players(tg, session):
     await _room_with(session, [OWNER, U2])
     await tg.click(OWNER, f"room_start-game_{ROOM}")
@@ -38,8 +36,6 @@ async def test_game_menu_with_enough_players(tg, session):
     data = tg.callback_data(OWNER)
     assert f"room_change-game-dt_{ROOM}" in data and f"change_time_zone_{ROOM}" in data
 
-
-# --- scheduling FSM ---------------------------------------------------------
 
 async def test_schedule_prompt_tells_how_to_enter_date(tg, session):
     """The prompt says 'choose the desired day', so it must offer something to choose
@@ -113,8 +109,6 @@ async def test_scheduled_job_from_store_runs_the_draw(tg, session):
     await job.func(*job.args, **job.kwargs)
     assert len(await game_results(session, ROOM)) == 3
 
-
-# --- the draw -----------------------------------------------------------------
 
 def _assert_single_cycle_derangement(results, players):
     senders = Counter(r.sender_id for r in results)

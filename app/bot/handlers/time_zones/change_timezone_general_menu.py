@@ -75,8 +75,6 @@ def _page_callback(data: str) -> tuple[str, str, int]:
     return action.split('_')[0], key, int(page)
 
 
-# --- letters ----------------------------------------------------------------
-
 @router.callback_query(F.data.regexp(r'^change_time_zone(_[0-9]+)?$'))
 async def get_letter(callback: types.CallbackQuery,
                      state: FSMContext,
@@ -98,8 +96,6 @@ def _letter_keyboard() -> InlineKeyboardMarkup:
     builder.adjust(LETTERS_IN_ROW)
     return builder.as_markup()
 
-
-# --- countries --------------------------------------------------------------
 
 @router.callback_query(F.data.regexp(r'^selected_letter:[A-Z]$'), ANY_STEP)
 async def process_letter_callback(callback: types.CallbackQuery,
@@ -141,8 +137,6 @@ def get_country_keyboard(letter: str, page: int = 1) -> InlineKeyboardMarkup:
                       callback_name_or_method='alpha_2'
                       ).inline_pagination(page)
 
-
-# --- timezones --------------------------------------------------------------
 
 @router.callback_query(F.data.regexp(r'^selected_country:[A-Z]{2}$'), ANY_STEP)
 async def process_country_callback(callback: types.CallbackQuery,

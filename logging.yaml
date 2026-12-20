@@ -32,7 +32,6 @@ loggers:
     handlers: [console_handler]
     propagate: no
 
-  # "Start polling", "Run polling for bot @...", connection problems
   aiogram.dispatcher:
     level: INFO
     handlers: [console_handler]

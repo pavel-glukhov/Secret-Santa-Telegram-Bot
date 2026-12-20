@@ -31,8 +31,6 @@ async def test_profile_edit_menu(tg, session):
         "profile_language", "profile_edit_delete_all", "menu_user_profile"}
 
 
-# --- name -------------------------------------------------------------------
-
 async def test_change_name_two_steps(tg, session):
     await _user(session)
     await tg.click(USER, "profile_edit_name")
@@ -54,8 +52,6 @@ async def test_too_long_first_name_is_rejected(tg, session):
     assert (await get_user(session, USER)).first_name == "Old"
 
 
-# --- address ----------------------------------------------------------------
-
 async def test_change_address_is_stored_encrypted(tg, session):
     await _user(session)
     await tg.click(USER, "profile_edit_address")
@@ -74,8 +70,6 @@ async def test_too_long_address_keeps_state(tg, session):
     assert await tg.state(USER) == ChangeAddress.waiting_for_address_information.state
     assert (await get_user(session, USER)).encrypted_address is None
 
-
-# --- phone ------------------------------------------------------------------
 
 async def test_change_phone(tg, session):
     await _user(session)
@@ -100,8 +94,6 @@ async def test_invalid_phone_with_html_is_echoed_safely(tg, session):
     await tg.send(USER, "<script>")
     assert tg.api.errors == []
 
-
-# --- delete personal data ---------------------------------------------------
 
 async def test_delete_personal_data_confirm(tg, session):
     from app.core.config.app_config import load_config
@@ -132,8 +124,6 @@ async def test_profile_view_after_data_deleted(tg, session):
     assert "None" not in tg.last_text(USER)
 
 
-# --- language ---------------------------------------------------------------
-
 async def test_change_language_from_profile(tg, session):
     await _user(session, language="ru")
     await tg.click(USER, "profile_language")
@@ -150,8 +140,6 @@ async def test_language_change_is_applied_to_next_update(tg, session):
     await tg.click(USER, "menu_about_game")
     assert "Secret Santa" in tg.last_text(USER) or "secret santa" in tg.last_text(USER).lower()
 
-
-# --- timezone ---------------------------------------------------------------
 
 async def test_timezone_selection_flow(tg, session):
     await _user(session)
@@ -206,8 +194,6 @@ async def test_timezone_from_game_menu_returns_to_game_menu(tg, session):
     await tg.click(USER, "selected_timezone:Asia/Almaty")
     assert tg.callback_data(USER) == [f"room_start-game_{ROOM}"]
 
-
-# --- wishes -----------------------------------------------------------------
 
 async def test_show_and_change_wish(tg, session):
     await _user(session)

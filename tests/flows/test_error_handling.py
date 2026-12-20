@@ -29,8 +29,6 @@ def _update(user_id: int) -> Update:
         "from": {"id": user_id, "is_bot": False, "first_name": "A"}, "text": "x"}})
 
 
-# --- unexpected errors ----------------------------------------------------------
-
 @pytest.mark.bot_errors_expected
 async def test_error_in_message_handler_is_reported_and_state_reset(tg, session, monkeypatch, bot_errors):
     await make_user(session, USER, language="eng")
@@ -73,8 +71,6 @@ async def test_error_text_is_in_user_language(tg, session):
     assert tg.last_text(USER).startswith("😔 Что-то пошло не так.")
 
 
-# --- harmless Telegram answers -----------------------------------------------------
-
 async def test_message_not_modified_is_ignored(tg, session):
     await make_user(session, USER, language="eng")
     error = TelegramBadRequest(method=EditMessageText(text="x"),
@@ -91,8 +87,6 @@ async def test_user_who_blocked_the_bot_gets_nothing(tg, session):
     assert await errors.handle_error(ErrorEvent(update=_update(USER), exception=error), tg.bot) is True
     assert tg.messages(USER) == []
 
-
-# --- every button press is answered once ----------------------------------------------
 
 async def test_every_button_press_is_answered_exactly_once(tg, session):
     await make_user(session, USER, language="eng")
