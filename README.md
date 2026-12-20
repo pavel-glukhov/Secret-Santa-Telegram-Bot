@@ -29,6 +29,9 @@ Supports 4 languages:
   in the member list, removing a player before the draw.
 * After the draw players mark the gift as sent and received, the owner sees
   the progress and reveals the Santas (once, manually).
+* "Play again": after the draw the owner creates a new room with the same
+  budget and delivery mode, the former members get an invitation.
+* Admin commands `/stats` and `/broadcast`.
 * Draws missed while the bot was down run when it starts again.
 * All texts rewritten in the 4 languages.
 
@@ -204,7 +207,7 @@ Create `.env` based on `.env.example`.
 | **Security** | `ENCRYPT_SECRET_KEY` | Base64-encoded 32-byte secret key used for data encryption | ❌ *none* | Required. Generate via `python manage.py generate_key`                                                               |
 | **Telegram Bot** | `TELEGRAM_TOKEN` | Telegram bot token from @BotFather                         | ❌ *none* | Required                                                                                                             |
 |  | `TELEGRAM_LOGIN` | Bot username without `@`                                   | ❌ *none* | Example: `my_bot_name`                                                                                               |
-|  | `TELEGRAM_CHAT_ID` | Chat ID of administrator                                   | ❌ *none* | alerts on CRITICAL errors of the bot (e.g. it cannot start) and on failed backups; empty turns them off. The administrator must have started the bot. Example: `999999999` |
+|  | `TELEGRAM_CHAT_ID` | Chat ID of administrator                                   | ❌ *none* | alerts on CRITICAL errors of the bot (e.g. it cannot start) and on failed backups; empty turns them off. This user can also use the admin commands. The administrator must have started the bot. Example: `999999999` |
 |  | `SUPPORT_ACCOUNT` | Support contact (Telegram username)                        | ❌ *none* | Shown on About page                                                                                                  |
 | **Room Configuration** | `ROOM_NUMBER_LENGTH` | Length of generated room ID                                | `6` | Allowed: `5–8`                                                                                                       |
 |  | `USER_ROOMS_LIMIT` | Maximum rooms per user                                     | `3` |                                                                                                                      |
@@ -428,3 +431,13 @@ python manage.py set_superuser <telegram_user_id>
 ```bash
 python manage.py remove_superuser <telegram_user_id>
 ```
+
+### Admin Commands
+
+Available to the `TELEGRAM_CHAT_ID` user and to the superusers; for everyone else they do not exist.
+
+- `/stats` — users (active, new in 7 days), rooms (open, with a draw), scheduled draws,
+  players in draws, gift marks.
+- `/broadcast` — a message to every active user: the bot shows a preview and sends it only after
+  a confirmation. Sending runs in the background (~20 messages a second), users who blocked the bot
+  are marked inactive, the admin gets a report at the end.

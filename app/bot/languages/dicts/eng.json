@@ -216,6 +216,17 @@
           "msg_text": "🎁 <b>A message from your recipient</b>\nRoom “{room_name}” ({room_number})\n\n<blockquote>{text_message}</blockquote>",
           "msg_not_delivered": "Message not delivered: your Santa blocked the bot or deleted the chat."
         }
+      },
+      "admin": {
+        "stats": "📊 <b>Statistics</b>\n\n👤 Users: <b>{users}</b> · active {active} · new in 7 days {new_users}\n🏠 Rooms: <b>{rooms}</b> · open {open_rooms} · with a draw {drawn_rooms}\n⏱ Draws scheduled: <b>{scheduled}</b>\n🎁 Players in draws: <b>{players}</b> · gifts sent {sent} · received {received}",
+        "broadcast_ask": "📣 <b>Broadcast</b>\n\nSend the message for all active users. Telegram formatting (bold, italic, links) is kept.",
+        "broadcast_too_long": "The text is too long: {length} characters with markup, the limit is {max}. Send a shorter one.",
+        "broadcast_preview": "👀 This is how users will see the message:",
+        "broadcast_confirm": "Send this message to the active users ({count})?",
+        "broadcast_send_button": "✅ Send",
+        "broadcast_nobody": "There are no active users — nobody to send to.",
+        "broadcast_started": "🚀 The broadcast has started, recipients: {count}. I'll send a report when it's done.",
+        "broadcast_report": "✅ <b>Broadcast finished</b>\n\nDelivered: {delivered}\nBlocked the bot: {blocked}\nNot delivered for other reasons: {failed}"
       }
     },
     "buttons": {

@@ -10,6 +10,7 @@ from aiogram.fsm.context import FSMContext
 
 from app.bot.keyboards.common import back_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
+from app.bot.states.admin_states import Broadcast
 from app.bot.states.communication_states import (MessageToRecipient,
                                                  MessageToSanta)
 from app.bot.states.profiles_states import (ChangeAddress, ChangePhoneNumber,
@@ -47,6 +48,7 @@ TEXT_INPUT_STATES = (
     ChangeWish.waiting_for_wishes,
     MessageToSanta.waiting_message,
     MessageToRecipient.waiting_message,
+    Broadcast.waiting_text,
 )
 
 # States whose text handlers check RoomAccess: a text that reaches this

@@ -389,6 +389,18 @@ class Validation(BaseModel):
     room_unavailable: str
 
 
+class Admin(BaseModel):
+    stats: str
+    broadcast_ask: str
+    broadcast_too_long: str
+    broadcast_preview: str
+    broadcast_confirm: str
+    broadcast_send_button: str
+    broadcast_nobody: str
+    broadcast_started: str
+    broadcast_report: str
+
+
 class Messages(BaseModel):
     errors: Errors
     validation: Validation
@@ -399,6 +411,7 @@ class Messages(BaseModel):
     wishes_menu: WishesMenu
     time_zone_menu: TimeZoneMenu
     communication_menu: CommunicationMenu
+    admin: Admin
 
 
 class TranslationMainSchema(BaseModel):
