@@ -212,14 +212,14 @@ docker compose -f docker-compose_long_polling.yaml up -d
 Run:
 
 ```bash
-uvicorn app.runtimes.webhook:create_app
+uvicorn app.runtimes.webhook:create_app --factory
 ```
 
 Local testing through a tunnel (for example, `ngrok`): start the app, expose the port and register
 the webhook with the HTTPS URL of the tunnel.
 
 ```bash
-uvicorn app.runtimes.webhook:create_app --reload --env-file .env
+uvicorn app.runtimes.webhook:create_app --factory --reload --env-file .env
 ```
 
 The webhook is registered:

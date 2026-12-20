@@ -59,7 +59,7 @@ async def test_member_cannot_take_ownership(tg, session):
 
 async def test_member_cannot_schedule_draw(tg, session):
     await _setup(session)
-    when = (datetime.utcnow() + timedelta(days=2)).strftime("%Y-%m-%d %H:%M")
+    when = (datetime.now() + timedelta(days=2)).strftime("%Y-%m-%d %H:%M")
     await tg.click(MEMBER, f"room_change-game-dt_{ROOM}")
     await tg.send(MEMBER, when)
     assert TaskScheduler().get_task(ROOM) is None

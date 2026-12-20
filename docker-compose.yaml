@@ -59,7 +59,7 @@ services:
       - .env
     environment:
       - TZ=${SERVER_TIMEZONE}
-    command: uvicorn app.runtimes.webhook:create_app --host 0.0.0.0 --port 8000
+    command: uvicorn app.runtimes.webhook:create_app --factory --host 0.0.0.0 --port 8000
     expose:
       - "8000"
     depends_on:

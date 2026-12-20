@@ -156,6 +156,28 @@ def test_production_webhook_app_has_no_debug_and_no_docs():
     assert app.docs_url is None and app.redoc_url is None and app.openapi_url is None
 
 
+def test_webhook_app_starts_and_stops_the_application(monkeypatch):
+    startup, shutdown = AsyncMock(), AsyncMock()
+    monkeypatch.setattr(webhook, "on_startup", startup)
+    monkeypatch.setattr(webhook, "on_shutdown", shutdown)
+
+    with TestClient(webhook.create_app()):
+        assert startup.await_count == 1 and shutdown.await_count == 0
+    assert shutdown.await_count == 1
+
+
+def test_webhook_app_does_not_start_when_the_startup_fails(monkeypatch):
+    shutdown = AsyncMock()
+    monkeypatch.setattr(webhook, "on_startup",
+                        AsyncMock(side_effect=app_init.StartupError(["Redis: refused"])))
+    monkeypatch.setattr(webhook, "on_shutdown", shutdown)
+
+    with pytest.raises(app_init.StartupError):
+        with TestClient(webhook.create_app()):
+            pass
+    assert shutdown.await_count == 0
+
+
 @pytest.fixture
 def client(monkeypatch):
     feed = AsyncMock()

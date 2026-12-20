@@ -1,4 +1,5 @@
 import logging
+from contextlib import asynccontextmanager
 
 from aiogram.exceptions import TelegramAPIError
 from fastapi import FastAPI
@@ -56,14 +57,18 @@ async def on_shutdown():
     logger.info("Application shutdown completed")
 
 
-def register_event_handlers(app: FastAPI) -> None:
-    app.add_event_handler("startup", on_startup)
-    app.add_event_handler("shutdown", on_shutdown)
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Startup and shutdown of the application (Starlette 1.0 has no startup/shutdown handlers)."""
+    await on_startup()
+    try:
+        yield
+    finally:
+        await on_shutdown()
 
 
 def configure_fastapi() -> FastAPI:
-    app = FastAPI(debug=False, docs_url=None, redoc_url=None, openapi_url=None)
-    register_event_handlers(app)
+    app = FastAPI(debug=False, docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     register_fastapi_routers(app)
     return app
 

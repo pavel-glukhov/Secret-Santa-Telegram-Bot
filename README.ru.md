@@ -213,14 +213,14 @@ docker compose -f docker-compose_long_polling.yaml up -d
 Запуск:
 
 ```bash
-uvicorn app.runtimes.webhook:create_app
+uvicorn app.runtimes.webhook:create_app --factory
 ```
 
 Локальная проверка через туннель (например, `ngrok`): запустите приложение, пробросьте порт наружу и
 зарегистрируйте webhook на HTTPS-адрес туннеля.
 
 ```bash
-uvicorn app.runtimes.webhook:create_app --reload --env-file .env
+uvicorn app.runtimes.webhook:create_app --factory --reload --env-file .env
 ```
 
 Webhook регистрируется:
