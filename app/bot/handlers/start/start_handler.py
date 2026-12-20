@@ -47,9 +47,11 @@ async def start(message: types.Message,
 
 @router.callback_query(F.data == 'root_menu')
 async def root_menu(callback: types.CallbackQuery,
+                    state: FSMContext,
                     session: AsyncSession,
                     lang: TranslationMainSchema,
                     event_from_user: types.User):
+    await state.clear()  # the main menu ends any unfinished flow
     await show_main_menu(callback.message, event_from_user, session, lang, edit=True)
 
 

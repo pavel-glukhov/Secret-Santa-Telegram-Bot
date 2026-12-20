@@ -4,15 +4,15 @@ from aiogram import F, Router, types
 from aiogram.fsm.context import FSMContext
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.bot.validation import FIRST_NAME_MAX_LENGTH, LAST_NAME_MAX_LENGTH
-from app.bot.keyboards.common import generate_inline_keyboard
+from app.bot.keyboards.common import back_keyboard, cancel_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
+from app.bot.prompt import edit_prompt, start_flow
 from app.bot.states.profiles_states import ChangeUserName
-from app.bot.utils import reply_text_too_long, safe_delete_message
+from app.bot.utils import prompt_text_too_long, safe_delete_message
+from app.bot.validation import FIRST_NAME_MAX_LENGTH, LAST_NAME_MAX_LENGTH
 from app.core.database.repo.users import UserRepo
 
 logger = logging.getLogger(__name__)
-
 router = Router()
 
 
@@ -20,40 +20,26 @@ router = Router()
 async def change_username(callback: types.CallbackQuery,
                           state: FSMContext,
                           lang: TranslationMainSchema):
-    cancel_button = lang.buttons.cancel_button
-    keyboard_inline = generate_inline_keyboard(
-        {cancel_button: 'cancel'}
-    )
-    message_text = lang.messages.profile_menu.change_name.change_name_first_msg
-
-    initial_bot_message = await callback.message.edit_text(text=message_text, reply_markup=keyboard_inline)
-
-    await state.update_data(bot_message_id=initial_bot_message)
-    await state.set_state(ChangeUserName.waiting_for_first_name)
+    await start_flow(callback, state, ChangeUserName.waiting_for_first_name,
+                     text=lang.messages.profile_menu.change_name.change_name_first_msg,
+                     reply_markup=cancel_keyboard(lang))
 
 
 @router.message(ChangeUserName.waiting_for_first_name, F.text)
 async def process_changing_first_name(message: types.Message,
                                       state: FSMContext,
                                       lang: TranslationMainSchema):
-    first_name = message.text
+    first_name = message.text.strip()
     await safe_delete_message(message, log_prefix="process_changing_first_name")
+    texts = lang.messages.profile_menu.change_name
 
-    state_data = await state.get_data()
-    bot_message = state_data['bot_message_id']
+    if not first_name:
+        return await edit_prompt(state, message, texts.change_name_first_msg, cancel_keyboard(lang))
     if len(first_name) > FIRST_NAME_MAX_LENGTH:
-        return await reply_text_too_long(bot_message, lang, FIRST_NAME_MAX_LENGTH)
+        return await prompt_text_too_long(state, message, lang, FIRST_NAME_MAX_LENGTH)
 
     await state.update_data(first_name=first_name)
-
-    cancel_button = lang.buttons.cancel_button
-    keyboard_inline = generate_inline_keyboard(
-        {cancel_button: 'cancel'}
-    )
-
-    message_text = lang.messages.profile_menu.change_name.change_name_second_msg
-
-    await bot_message.edit_text(text=message_text, reply_markup=keyboard_inline)
+    await edit_prompt(state, message, texts.change_name_second_msg, cancel_keyboard(lang))
     await state.set_state(ChangeUserName.waiting_for_last_name)
 
 
@@ -62,27 +48,19 @@ async def process_changing_last_name(message: types.Message,
                                      state: FSMContext,
                                      session: AsyncSession,
                                      lang: TranslationMainSchema):
-    state_data = await state.get_data()
-    first_name = state_data.get('first_name')
-    last_name = message.text
-    user_id = message.chat.id
-    bot_message = state_data.get('bot_message_id')
-
+    last_name = message.text.strip()
     await safe_delete_message(message, log_prefix="process_changing_last_name")
+    texts = lang.messages.profile_menu.change_name
+
+    if not last_name:
+        return await edit_prompt(state, message, texts.change_name_second_msg, cancel_keyboard(lang))
     if len(last_name) > LAST_NAME_MAX_LENGTH:
-        return await reply_text_too_long(bot_message, lang, LAST_NAME_MAX_LENGTH)
+        return await prompt_text_too_long(state, message, lang, LAST_NAME_MAX_LENGTH)
 
-    return_back_button = lang.buttons.return_back_button
-    keyboard_inline = generate_inline_keyboard(
-        {
-            return_back_button: "profile_edit",
-        }
-    )
-    await UserRepo(session).update_user(user_id,
-                                        first_name=first_name,
-                                        last_name=last_name)
-    logger.info(f'The user [{user_id}] updated fist and last name.')
-    message_text = lang.messages.profile_menu.change_name.change_name_third_msg
+    user_id = message.from_user.id
+    first_name = (await state.get_data()).get('first_name')
+    await UserRepo(session).update_user(user_id, first_name=first_name, last_name=last_name)
+    logger.info(f'The user [{user_id}] updated first and last name.')
 
-    await bot_message.edit_text(text=message_text, reply_markup=keyboard_inline)
+    await edit_prompt(state, message, texts.change_name_third_msg, back_keyboard(lang, 'profile_edit'))
     await state.clear()

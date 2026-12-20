@@ -16,6 +16,21 @@ ROOM_BUDGET_MAX_LENGTH = _max_length(Room, 'budget')
 WISH_MAX_LENGTH = _max_length(WishRoom, 'wish')
 FIRST_NAME_MAX_LENGTH = _max_length(User, 'first_name')
 LAST_NAME_MAX_LENGTH = _max_length(User, 'last_name')
+ADDRESS_MAX_LENGTH = 150  # stored encrypted (LargeBinary): a limit of the bot
+
+# A phone number as people type it: an optional "+", digits, spaces, dashes
+# and brackets; 7 to 15 digits (E.164 allows at most 15).
+PHONE_RE = re.compile(r'\+?[0-9][0-9 ()\-]*')
+PHONE_DIGITS_MIN, PHONE_DIGITS_MAX = 7, 15
+
+
+def parse_phone_number(text: str | None) -> str | None:
+    """The phone number as typed (stripped), None if it is not a phone number."""
+    text = (text or '').strip()
+    digits = sum(ch in '0123456789' for ch in text)
+    if PHONE_RE.fullmatch(text) and PHONE_DIGITS_MIN <= digits <= PHONE_DIGITS_MAX:
+        return text
+    return None
 
 
 # Room numbers have ROOM_NUMBER_LENGTH (5-8) digits. Anything longer than 9

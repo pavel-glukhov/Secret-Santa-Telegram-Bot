@@ -41,7 +41,7 @@
         "delete_information": {
           "delete_information_first_msg": "⚠️ Tap confirm if you really want to delete all your personal data.\n\n",
           "delete_information_second_msg": "All your data has been deleted.\n\n",
-          "cancel_message": "You entered the wrong command. Try again.\n\nTo confirm, enter the word <b>\"confirm\"</b>"
+          "cancel_message": "You cancelled the deletion of your data and returned to the profile settings."
         }
       },
       "rooms_menu": {
