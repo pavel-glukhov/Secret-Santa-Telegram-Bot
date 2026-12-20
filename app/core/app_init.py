@@ -18,7 +18,7 @@ from app.core.config.app_config import AppConfig, setup_logging
 from app.core.config.app_config_validation import validate_room_length_value
 from app.core.database.health import check_database
 from app.core.redis import create_async_redis, get_redis_client
-from app.core.scheduler import scheduler
+from app.core.scheduler import allow_late_runs, scheduler
 
 logger = logging.getLogger(__name__)
 
@@ -59,6 +59,7 @@ async def init_application(config: AppConfig) -> None:
     register_routers(dp)
     register_middlewares(dp)
     scheduler.start()
+    allow_late_runs()
     logger.info("All services are available, the bot is initialized")
 
 
