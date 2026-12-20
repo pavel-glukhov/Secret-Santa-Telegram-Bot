@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.bot.validation import (ROOM_BUDGET_MAX_LENGTH, ROOM_NAME_MAX_LENGTH,
                                 WISH_MAX_LENGTH)
 from app.bot.formatting import format_html
-from app.bot.keyborads.common import generate_inline_keyboard
+from app.bot.keyboards.common import generate_inline_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
 from app.bot.states.rooms_states import CreateRoom
 from app.core.config.app_config import load_config

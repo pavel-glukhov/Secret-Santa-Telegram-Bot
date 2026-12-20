@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot.handlers.rooms.subscribe import join_to_room_inv_welcome_message
 from app.bot.handlers.start.language import send_language_selection
-from app.bot.keyborads.common import create_common_keyboards
+from app.bot.keyboards.common import create_common_keyboards
 from app.bot.languages.loader import resolve_language
 from app.bot.languages.schemes import TranslationMainSchema
 from app.core.database.models import User

@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot.validation import WISH_MAX_LENGTH
 from app.bot.formatting import format_html
-from app.bot.keyborads.common import (create_common_keyboards,
+from app.bot.keyboards.common import (create_common_keyboards,
                                       generate_inline_keyboard)
 from app.bot.languages.schemes import TranslationMainSchema
 from app.bot.states.rooms_states import JoinRoom

@@ -4,7 +4,7 @@ from aiogram import F, Router, types
 from aiogram.filters import Command
 
 from app.bot.formatting import format_html
-from app.bot.keyborads.common import generate_inline_keyboard
+from app.bot.keyboards.common import generate_inline_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
 from app.core.config.app_config import load_config
 

@@ -6,7 +6,7 @@ from aiogram import F, Router, types
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot.formatting import format_html
-from app.bot.keyborads.common import generate_inline_keyboard
+from app.bot.keyboards.common import generate_inline_keyboard
 from app.bot.languages.loader import language_return_dataclass
 from app.core.database.repo.users import UserRepo
 from app.core.redis import get_redis_client

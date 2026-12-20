@@ -6,7 +6,7 @@ from aiogram.fsm.context import FSMContext
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot.formatting import format_html
-from app.bot.keyborads.common import generate_inline_keyboard
+from app.bot.keyboards.common import generate_inline_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
 from app.bot.states.profiles_states import ChangePhoneNuber
 from app.bot.utils import safe_delete_message

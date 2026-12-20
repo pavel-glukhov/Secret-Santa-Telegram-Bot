@@ -2,7 +2,7 @@ import logging
 
 from aiogram import Router
 
-from app.bot.keyborads.common import generate_inline_keyboard
+from app.bot.keyboards.common import generate_inline_keyboard
 from app.bot.states.communication_states import (MessageToRecipient,
                                                  MessageToSanta)
 

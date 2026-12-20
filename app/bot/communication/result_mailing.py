@@ -8,7 +8,7 @@ from app.bot.communication.forrmatter import message_formatter
 from app.bot.communication.telegram_messaging import (broadcaster,
                                                       safe_send_message)
 from app.bot.communication.users_checker import checking_user_is_active
-from app.bot.keyborads.common import generate_inline_keyboard
+from app.bot.keyboards.common import generate_inline_keyboard
 from app.bot.languages.loader import language_return_dataclass
 from app.core.database.models import User
 from app.core.database.repo.game_result import GameResultRepo

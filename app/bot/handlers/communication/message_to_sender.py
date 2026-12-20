@@ -9,7 +9,7 @@ from app.bot.filters.rooms import RoomAccess
 from app.bot.communication.telegram_messaging import safe_send_message
 from app.bot.handlers.communication.general_first_message import \
     send_first_message_to_user
-from app.bot.keyborads.common import generate_inline_keyboard
+from app.bot.keyboards.common import generate_inline_keyboard
 from app.bot.languages.loader import language_return_dataclass
 from app.bot.languages.schemes import TranslationMainSchema
 from app.bot.utils import safe_delete_message

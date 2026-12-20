@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot.formatting import format_html
 from app.bot.handlers.pagination import Pagination
-from app.bot.keyborads.common import generate_inline_keyboard
+from app.bot.keyboards.common import generate_inline_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
 from app.bot.states.time_zones_states import TimeZoneStates
 from app.core.database.repo.users import UserRepo

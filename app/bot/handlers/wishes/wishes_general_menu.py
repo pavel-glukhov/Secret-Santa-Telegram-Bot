@@ -8,7 +8,7 @@ from app.bot.utils import reply_text_too_long, safe_delete_message
 from app.bot.validation import WISH_MAX_LENGTH
 from app.bot.formatting import format_html
 from app.bot.filters.rooms import RoomAccess
-from app.bot.keyborads.common import generate_inline_keyboard
+from app.bot.keyboards.common import generate_inline_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
 from app.bot.states.wishes_states import ChangeWish
 from app.core.database.repo.rooms import RoomRepo

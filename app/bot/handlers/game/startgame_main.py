@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.bot.formatting import format_html
 from app.bot.filters.rooms import RoomAccess
 from app.bot.communication.result_mailing import send_result_of_game
-from app.bot.keyborads.common import generate_inline_keyboard
+from app.bot.keyboards.common import generate_inline_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
 from app.bot.states.start_game_states import DateTimePicker
 from app.bot.utils import to_user_timezone

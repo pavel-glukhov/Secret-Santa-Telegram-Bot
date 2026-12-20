@@ -16,7 +16,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.storage.base import StorageKey
 from aiogram.types import ErrorEvent, Update, User
 
-from app.bot.keyborads.common import generate_inline_keyboard
+from app.bot.keyboards.common import generate_inline_keyboard
 from app.bot.loader import dp
 from app.bot.languages.loader import language_return_dataclass, resolve_language
 from app.core.database.repo.users import UserRepo

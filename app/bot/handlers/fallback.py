@@ -7,7 +7,7 @@ import logging
 from aiogram import F, Router, types
 from aiogram.filters import StateFilter
 
-from app.bot.keyborads.common import generate_inline_keyboard
+from app.bot.keyboards.common import generate_inline_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
 from app.bot.states.communication_states import (MessageToRecipient,
                                                  MessageToSanta)
