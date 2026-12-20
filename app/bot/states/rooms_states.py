@@ -8,6 +8,7 @@ class DeleteRoom(StatesGroup):
 class CreateRoom(StatesGroup):
     waiting_for_room_name = State()
     waiting_for_room_budget = State()
+    waiting_for_delivery_mode = State()
     waiting_for_room_wishes = State()
 
 

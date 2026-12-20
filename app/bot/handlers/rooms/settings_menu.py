@@ -22,6 +22,7 @@ async def configuration_room(callback: types.CallbackQuery,
     room_change_name_button = lang.buttons.room_menu.config_menu.room_change_name
     room_change_budget_button = lang.buttons.room_menu.config_menu.room_change_budget
     room_change_owner_button = lang.buttons.room_menu.config_menu.room_change_owner
+    room_change_delivery_button = lang.buttons.room_menu.config_menu.room_change_delivery
     room_delete_button = lang.buttons.room_menu.config_menu.room_delete
     return_back_button_button = lang.buttons.return_back_button
 
@@ -29,6 +30,7 @@ async def configuration_room(callback: types.CallbackQuery,
         {
             room_change_name_button: f"room_change-name_{room_number}",
             room_change_budget_button: f"room_change-budget_{room_number}",
+            room_change_delivery_button: f"room_change-delivery_{room_number}",
             room_change_owner_button: f"room_change-owner_{room_number}",
             room_delete_button: f"room_delete_{room_number}",
             return_back_button_button: f"room_menu_{room_number}",

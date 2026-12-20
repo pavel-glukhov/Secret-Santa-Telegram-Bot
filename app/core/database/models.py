@@ -61,6 +61,11 @@ class User(Base):
         return f"User {self.user_id} : {self.username}"
 
 
+DELIVERY_MAIL = 'mail'
+DELIVERY_IN_PERSON = 'in_person'
+DELIVERY_MODES = (DELIVERY_MAIL, DELIVERY_IN_PERSON)
+
+
 class Room(Base):
     __tablename__ = 'rooms'
 
@@ -73,6 +78,7 @@ class Room(Base):
     started_at = Column(DateTime(timezone=True), nullable=True)
     closed_at = Column(DateTime(timezone=True), nullable=True)
     owner_id = Column(BigInteger, ForeignKey('users.user_id', ondelete='SET NULL'), nullable=True)
+    delivery_mode = Column(String(16), nullable=False, default=DELIVERY_MAIL, server_default=DELIVERY_MAIL)
 
     owner = relationship("User", back_populates="room_owner")
     members = relationship("User", secondary=rooms_users, back_populates="members", lazy="selectin")
@@ -80,6 +86,11 @@ class Room(Base):
                           cascade="all, delete-orphan", passive_deletes=True)
     # draw results of a deleted room are removed by ON DELETE CASCADE
     results_of_rooms = relationship("GameResult", back_populates="room", passive_deletes=True)
+
+    @property
+    def gifts_are_sent(self) -> bool:
+        """Gifts go by post (address and phone needed), not handed over in person."""
+        return self.delivery_mode != DELIVERY_IN_PERSON
 
     def __str__(self):
         return f"Room {self.number}: {self.name}"

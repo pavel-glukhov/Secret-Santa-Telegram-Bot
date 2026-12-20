@@ -1,4 +1,4 @@
-"""CreateRoom flow: name -> budget -> the owner's wish -> the room."""
+"""CreateRoom flow: name -> budget -> delivery mode -> the owner's wish -> the room."""
 import logging
 
 from aiogram import F, Router, types
@@ -14,6 +14,7 @@ from app.bot.utils import prompt_text_too_long, safe_delete_message
 from app.bot.validation import (ROOM_BUDGET_MAX_LENGTH, ROOM_NAME_MAX_LENGTH,
                                 WISH_MAX_LENGTH)
 from app.core.config.app_config import load_config
+from app.core.database.models import DELIVERY_IN_PERSON, DELIVERY_MAIL, DELIVERY_MODES
 from app.core.database.repo.rooms import RoomRepo
 
 logger = logging.getLogger(__name__)
@@ -68,10 +69,27 @@ async def process_budget(message: types.Message,
         return await edit_prompt(state, message, texts.long_budget, cancel_keyboard(lang))
 
     await state.update_data(room_budget=room_budget)
+    await state.set_state(CreateRoom.waiting_for_delivery_mode)
+    await edit_prompt(state, message, texts.choose_delivery, delivery_keyboard(lang, 'create_delivery'))
+
+
+@router.callback_query(CreateRoom.waiting_for_delivery_mode, F.data.startswith('create_delivery_'))
+async def process_delivery_mode(callback: types.CallbackQuery,
+                                state: FSMContext,
+                                lang: TranslationMainSchema):
+    delivery_mode = callback.data.removeprefix('create_delivery_')
+    if delivery_mode not in DELIVERY_MODES:
+        return
+    await state.update_data(delivery_mode=delivery_mode)
     await state.set_state(CreateRoom.waiting_for_room_wishes)
-    await edit_prompt(state, message,
-                      format_html(texts.create_new_room_third_msg, room_budget=room_budget),
-                      cancel_keyboard(lang))
+    await callback.message.edit_text(text=lang.messages.rooms_menu.create_new_room.create_new_room_third_msg,
+                                     reply_markup=cancel_keyboard(lang))
+
+
+@router.message(CreateRoom.waiting_for_delivery_mode)
+async def text_instead_of_delivery_mode(message: types.Message):
+    """The answer is one of the buttons: anything typed is removed, the buttons stay."""
+    await safe_delete_message(message, log_prefix="text_instead_of_delivery_mode")
 
 
 @router.message(CreateRoom.waiting_for_room_wishes, F.text)
@@ -94,7 +112,9 @@ async def process_wishes(message: types.Message,
     room = await RoomRepo(session).create(user_wish=wish,
                                           owner_id=owner_id,
                                           name=state_data['room_name'],
-                                          budget=state_data['room_budget'])
+                                          budget=state_data['room_budget'],
+                                          # flows started before the mode existed
+                                          delivery_mode=state_data.get('delivery_mode', DELIVERY_MAIL))
     logger.info(f'The new room "{room.number}" has been created by {owner_id}')
 
     texts = lang.messages.rooms_menu.create_new_room
@@ -105,9 +125,19 @@ async def process_wishes(message: types.Message,
     invitation_url = f"https://t.me/{load_config().bot.telegram_login}?start=room_{room.number}"
     await message.answer(text=format_html(texts.join_room_url, url=invitation_url))
     await message.answer(
-        text=texts.create_new_room_additional_msg,
+        text=(texts.create_new_room_additional_msg if room.gifts_are_sent
+              else texts.create_new_room_additional_msg_in_person),
         reply_markup=generate_inline_keyboard({lang.buttons.room_menu.main_buttons.menu: 'root_menu'}),
     )
+
+
+def delivery_keyboard(lang: TranslationMainSchema, prefix: str) -> types.InlineKeyboardMarkup:
+    """The two delivery modes as buttons with callback data '<prefix>_<mode>', then Cancel."""
+    return generate_inline_keyboard({
+        lang.buttons.delivery_mail: f'{prefix}_{DELIVERY_MAIL}',
+        lang.buttons.delivery_in_person: f'{prefix}_{DELIVERY_IN_PERSON}',
+        lang.buttons.cancel_button: 'cancel',
+    })
 
 
 async def _limit_reached(session: AsyncSession, user_id: int) -> bool:

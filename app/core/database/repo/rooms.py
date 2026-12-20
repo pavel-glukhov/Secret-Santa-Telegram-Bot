@@ -6,7 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql import exists
 
 from app.core.config.app_config import load_config
-from app.core.database.models import Room, User, WishRoom, rooms_users
+from app.core.database.models import (DELIVERY_MAIL, Room, User, WishRoom,
+                                      rooms_users)
 from app.core.database.repo.wishes import WishRepo
 
 
@@ -18,13 +19,14 @@ class RoomRepo:
         self.session = session
 
     async def create(self, name: str, owner_id: int, budget: str,
-                     user_wish: str) -> Room:
+                     user_wish: str, delivery_mode: str = DELIVERY_MAIL) -> Room:
         """
         Create a new room for The Secret Santa Game
         :param name: Name of the new room
         :param owner_id: ID of the owner of the new room
         :param budget: Planned budget for the game
         :param user_wish: The wishes of the creator of the room
+        :param delivery_mode: DELIVERY_MAIL or DELIVERY_IN_PERSON
         :return: Room instance
         """
         result = await self.session.execute(
@@ -36,7 +38,8 @@ class RoomRepo:
 
         unique_number = await self._free_room_number()
 
-        room = Room(name=name, budget=budget, owner_id=owner_id, number=unique_number)
+        room = Room(name=name, budget=budget, owner_id=owner_id, number=unique_number,
+                    delivery_mode=delivery_mode)
         self.session.add(room)
         await self.session.flush()
 

@@ -1,6 +1,6 @@
 from app.bot.formatting import SafeHtml, escape
 from app.bot.languages.schemes import TranslationMainSchema
-from app.core.database.models import User
+from app.core.database.models import Room, User
 
 
 def get_full_name(user: User) -> str | None:
@@ -25,6 +25,18 @@ def user_information_formatter(
 
     full_name = get_full_name(user) or lang.formatter.name_is_not_specified
     return [full_name, address, phone_number, timezone]
+
+
+def delivery_mode_line(room: Room, lang: TranslationMainSchema) -> str:
+    """How the gifts of the room are given, as one line of plain text."""
+    texts = lang.messages.rooms_menu.main
+    return texts.delivery_mail_line if room.gifts_are_sent else texts.delivery_in_person_line
+
+
+def recipient_name_line(user: User, lang: TranslationMainSchema) -> SafeHtml:
+    """Only the name: for gifts handed over in person."""
+    full_name = get_full_name(user) or lang.formatter.name_is_not_specified
+    return SafeHtml(f"{lang.formatter.full_name}: {escape(full_name)}\n")
 
 
 def profile_information_formatter(

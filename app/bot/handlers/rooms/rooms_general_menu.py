@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot.filters.rooms import RoomAccess, room_action
 from app.bot.formatting import format_html
-from app.bot.handlers.formatters import profile_information_formatter
+from app.bot.handlers.formatters import delivery_mode_line, profile_information_formatter, recipient_name_line
 from app.bot.keyboards.common import back_keyboard, generate_inline_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
 from app.bot.utils import to_user_timezone
@@ -59,7 +59,8 @@ async def _open_room_view(room: Room,
     text = format_html(texts.text_control_room,
                        room_name=room.name,
                        room_number=room.number,
-                       room_budget=room.budget)
+                       room_budget=room.budget,
+                       delivery_mode=delivery_mode_line(room, lang))
     if is_owner:
         text += format_html(texts.text_control_room_url, room_url=invitation_url(room.number))
     if draw_task:
@@ -114,8 +115,9 @@ async def closed_room_view(room: Room,
         text = format_html(texts.room_closed_not_participant, room_number=room.number)
         return text, back_keyboard(lang)
 
-    text = format_html(texts.room_closed_suc,
-                       user_information=profile_information_formatter(recipient, lang))
+    recipient_information = (profile_information_formatter(recipient, lang) if room.gifts_are_sent
+                             else recipient_name_line(recipient, lang))
+    text = format_html(texts.room_closed_suc, user_information=recipient_information)
     return text, generate_inline_keyboard({
         buttons.room_closed_con_san: f'room_closed-con-san_{room.number}',
         buttons.room_closed_con_rec: f'room_closed-con-rec_{room.number}',

@@ -16,7 +16,7 @@
         "select_language_answer": "Done! The bot now speaks <b>{language}</b>. Tap “Continue” and let's get started 🎄",
         "start_message": "🎅 Ho-ho-ho! Welcome to Secret Santa!\n\nCreate a room for your friends, colleagues or family — or join one that's already set up. The draw decides who gives a gift to whom, and the rest is a secret 🤫🎁",
         "menu_reminder": "📦 <b>Fill in your profile:</b> without your address and phone number, your Secret Santa can't send you a gift.\n\n",
-        "about_message": "<b>Secret Santa</b> is a holiday gift exchange for friends, colleagues and family 🎄\n\n<b>How it works</b>\n1. Create a room and invite your friends — or join someone else's with a room number or link.\n2. Tell us what gift you'd love and fill in your profile.\n3. At the scheduled time the bot holds the draw: everyone becomes the Secret Santa of one other player.\n4. The gift goes to the address in your recipient's profile. Who sent it stays a secret until you decide to reveal it 🤫\n\n💬 After the draw you can chat anonymously with your Santa and your recipient right here in the bot.\n\n🤍 The bot is free. You can own up to {room_user_rooms_count} rooms at a time.\n\n📩 Questions and ideas — @{support_account}"
+        "about_message": "<b>Secret Santa</b> is a holiday gift exchange for friends, colleagues and family 🎄\n\n<b>How it works</b>\n1. Create a room and invite your friends — or join someone else's with a room number or link.\n2. Tell us what gift you'd love and fill in your profile.\n3. At the scheduled time the bot holds the draw: everyone becomes the Secret Santa of one other player.\n4. Gifts are sent by post to the address in the recipient's profile, or handed over in person — the room owner decides. Who gave what stays a secret until you decide to reveal it 🤫\n\n💬 After the draw you can chat anonymously with your Santa and your recipient right here in the bot.\n\n🤍 The bot is free. You can own up to {room_user_rooms_count} rooms at a time.\n\n📩 Questions and ideas — @{support_account}"
       },
       "profile_menu": {
         "main_menu": {
@@ -46,10 +46,12 @@
       },
       "rooms_menu": {
         "main": {
-          "text_control_room": "🏠 <b>{room_name}</b> · room {room_number}\n💰 Budget: {room_budget}\n\n",
+          "text_control_room": "🏠 <b>{room_name}</b> · room {room_number}\n💰 Budget: {room_budget}\n{delivery_mode}\n\n",
           "text_control_room_url": "🔗 Invitation link: {room_url}\n\n",
           "text_control_room_not_scheduler": "📅 The draw isn't scheduled yet. Once it's done, the bot will send everyone their recipient.",
           "text_control_room_scheduler": "📅 Draw: <b>{next_time_run}</b> — on that day the bot will send everyone their recipient.",
+          "delivery_mail_line": "📦 Gifts are sent by post",
+          "delivery_in_person_line": "🤝 Gifts are handed over in person",
           "room_closed_uns": "😔 <b>The game in room {room_number} didn't happen</b>\n\nFewer than three players were in the room at the time of the draw.\n",
           "room_closed_uns_for_own": "\nTo try again, tap “Reopen room”, invite more friends and pick a new draw date.",
           "room_closed_suc": "🎄 <b>The draw is done!</b>\n\nYou're the Secret Santa for:\n{user_information}\nYou can message your recipient or your own Santa anonymously — use the buttons below 👇",
@@ -69,8 +71,13 @@
           "change_owner_room_first_msg": "👑 Hand the room over to another player?\n\n⚠️ The new owner must be a member of this room.\n⚠️ You won't be able to manage the room anymore.\n\n<b>Send the new owner's username</b>, for example @santa_helper",
           "change_owner_room_second_msg": "👑 Done! <b>{new_owner}</b> now runs the room, and you stay in it as a player."
         },
+        "change_delivery": {
+          "menu": "📦 <b>How are gifts exchanged in “{room_name}”?</b>\n\nNow: {current}\n\nYou can change this until the draw.",
+          "changed": "✅ Gift exchange updated.\n\n{current}",
+          "locked": "The gift exchange can't be changed after the draw."
+        },
         "settings_menu": {
-          "main_menu": "⚙️ <b>Settings of “{room_name}”</b> ({room_number})\n\nHere you can rename the room, change the budget, hand it over to another player or delete it."
+          "main_menu": "⚙️ <b>Settings of “{room_name}”</b> ({room_number})\n\nHere you can rename the room, change the budget or the gift exchange, hand it over to another player or delete it."
         },
         "create_new_room": {
           "limit": "😔 <b>You can't create another room</b>\n\nYou can own up to {maximal_count_rooms} rooms at a time.",
@@ -78,9 +85,11 @@
           "long_budget": "The budget must be 16 characters or less. Try something shorter, like “$50”.",
           "create_new_room_first_msg": "🎁 Let's create a new room!\n\nWhat shall we call it? For example: “Office”, “Family” or “Friends 2026”.\n\n<i>16 characters max.</i>",
           "create_new_room_second_msg": "Great! 🎄 The room is called <b>{room_name}</b>.\n\n💰 Now the gift budget. Write it any way you like, for example: $30, $50 or 100 USD\n\n<i>16 characters max.</i>",
+          "choose_delivery": "📦 How will you exchange gifts?\n\n<b>By post</b> — everyone sends their gift to the address in the recipient's profile.\n<b>In person</b> — you hand gifts over yourselves, no address or phone needed.",
           "create_new_room_third_msg": "Almost there ✨\n\nWhat gift would make you smile? Share your wishes, hobbies or just drop a hint — your Santa will take note 🎁",
           "create_new_room_forth_msg": "🎅 Ho-ho-ho! Room <b>{room_name}</b> is ready!\n\nRoom number: <b>{room_number}</b>\nShare it with your friends so they can join the game.",
           "create_new_room_additional_msg": "Meanwhile, fill in your profile so Santa knows where to send your gift 📦",
+          "create_new_room_additional_msg_in_person": "You'll hand gifts over in person — no address or phone needed 🤝 Now invite your friends!",
           "join_room_url": "🔗 Or simply forward this link to your friends:\n\n{url}"
         },
         "delete_room": {
@@ -100,6 +109,7 @@
           "subscribe_first_msg": "🔑 Send the number of the room you'd like to join.",
           "subscribe_second_msg": "🎁 What gift would make you smile?\n\nShare your wishes, hobbies or just drop a hint — your Secret Santa will take note ✨",
           "subscribe_third_msg": "🎉 You're in room <b>{room_number}</b>!\n\nOn the big day the bot will hold the draw and tell you who you're giving a gift to. Meanwhile, fill in your profile so Santa knows where to send yours 📦",
+          "subscribe_third_msg_in_person": "🎉 You're in room <b>{room_number}</b>!\n\nGifts here are handed over in person, so no address or phone is needed. On the big day the bot will hold the draw and tell you who you're giving a gift to 🎁",
           "room_invitation": "🎅 Ho-ho-ho! You're invited to play Secret Santa!\n\nRoom: <b>{room_name}</b> ({room_id})\n\nTap “Join the room”, share your gift wishes — and you're in ✨",
           "invited_from_room_menu": "🎅 Let's play Secret Santa! Join my room: {room_url}"
         },
@@ -127,6 +137,7 @@
           "days_short": ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"],
           "between": "{start} – {end}",
           "draw_scheduled_notice": "📅 <b>The draw is scheduled!</b>\n\nIn room <b>{room_name}</b> it takes place on <b>{date}</b> — that day the bot will tell you who you're giving a gift to 🎁\n\nMeanwhile, check that your profile has your address and phone number, and the room has your wishes.",
+          "draw_scheduled_notice_in_person": "📅 <b>The draw is scheduled!</b>\n\nIn room <b>{room_name}</b> it takes place on <b>{date}</b> — that day the bot will tell you who you're giving a gift to 🎁\n\nMeanwhile, check that the room has your wishes.",
           "draw_rescheduled_notice": "📅 <b>The draw has been moved</b>\n\nIn room <b>{room_name}</b> it now takes place on <b>{date}</b> — that day the bot will tell you who you're giving a gift to 🎁"
         }
       },
@@ -166,6 +177,8 @@
       "menu": "◀️ Menu",
       "reply": "↩️ Reply",
       "confirm_button": "Yes, delete",
+      "delivery_mail": "📦 Send gifts by post",
+      "delivery_in_person": "🤝 Hand gifts over in person",
       "profile_menu": {
         "change_profile": "✏️ Edit profile",
         "profile_edit_name": "👤 Change your name",
@@ -197,6 +210,7 @@
           "room_change_name": "✏️ Rename the room",
           "room_change_budget": "💰 Change the budget",
           "room_change_owner": "👑 Hand over the room",
+          "room_change_delivery": "📦 Change the gift exchange",
           "room_delete": "🗑 Delete room"
         },
         "subscribe": {
@@ -232,7 +246,8 @@
     "message_formatter": {
       "address_is_not_specified": "not provided — ask your recipient anonymously from the room menu",
       "number_is_not_specified": "not provided — ask your recipient anonymously from the room menu",
-      "message_text": "🎄 <b>The draw is done!</b>\n\nRoom <b>{room_name}</b> · budget {budget}\n\nYou're the Secret Santa for… <tg-spoiler><b>{full_name}</b></tg-spoiler> 👈 tap to reveal\n\n📦 <b>Address:</b> {address}\n📞 <b>Phone:</b> {number}\n\n💌 <b>Dreams of:</b>\n<blockquote>{receiver_wish}</blockquote>\n\nKeep it a secret 🤫 You can message your recipient anonymously from the room menu."
+      "message_text": "🎄 <b>The draw is done!</b>\n\nRoom <b>{room_name}</b> · budget {budget}\n\nYou're the Secret Santa for… <tg-spoiler><b>{full_name}</b></tg-spoiler> 👈 tap to reveal\n\n📦 <b>Address:</b> {address}\n📞 <b>Phone:</b> {number}\n\n💌 <b>Dreams of:</b>\n<blockquote>{receiver_wish}</blockquote>\n\nKeep it a secret 🤫 You can message your recipient anonymously from the room menu.",
+      "message_text_in_person": "🎄 <b>The draw is done!</b>\n\nRoom <b>{room_name}</b> · budget {budget}\n\nYou're the Secret Santa for… <tg-spoiler><b>{full_name}</b></tg-spoiler> 👈 tap to reveal\n\n💌 <b>Dreams of:</b>\n<blockquote>{receiver_wish}</blockquote>\n\n🤝 Gifts in this room are handed over in person. Keep it a secret until the big moment 🤫"
     },
     "result_mailing": {
       "separator": "———",

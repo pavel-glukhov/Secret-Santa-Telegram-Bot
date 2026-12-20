@@ -57,6 +57,8 @@ class RoomsMenuMain(BaseModel):
     room_closed_uns_for_own: str
     room_closed_suc: str
     room_closed_not_participant: str
+    delivery_mail_line: str
+    delivery_in_person_line: str
 
 
 class ActivateRoom(BaseModel):
@@ -76,6 +78,12 @@ class ChangeOwner(BaseModel):
     change_owner_room_second_msg: str
 
 
+class ChangeDelivery(BaseModel):
+    menu: str
+    changed: str
+    locked: str
+
+
 class SettingsMenu(BaseModel):
     main_menu: str
 
@@ -86,9 +94,11 @@ class CreateNewRoom(BaseModel):
     long_budget: str
     create_new_room_first_msg: str
     create_new_room_second_msg: str
+    choose_delivery: str
     create_new_room_third_msg: str
     create_new_room_forth_msg: str
     create_new_room_additional_msg: str
+    create_new_room_additional_msg_in_person: str
     join_room_url: str
 
 
@@ -111,6 +121,7 @@ class Subscribe(BaseModel):
     subscribe_first_msg: str
     subscribe_second_msg: str
     subscribe_third_msg: str
+    subscribe_third_msg_in_person: str
     room_invitation: str
     invited_from_room_menu: str
 
@@ -130,6 +141,7 @@ class RoomsMenu(BaseModel):
     activate: ActivateRoom
     change_budget: ChangeBudget
     change_owner: ChangeOwner
+    change_delivery: ChangeDelivery
     settings_menu: SettingsMenu
     create_new_room: CreateNewRoom
     delete_room: DeleteRoom
@@ -152,6 +164,7 @@ class StartGame(BaseModel):
     days_short: list
     between: str
     draw_scheduled_notice: str
+    draw_scheduled_notice_in_person: str
     draw_rescheduled_notice: str
 
 
@@ -226,6 +239,7 @@ class ConfigMenu(BaseModel):
     room_change_name: str
     room_change_budget: str
     room_change_owner: str
+    room_change_delivery: str
     room_delete: str
 
 
@@ -264,6 +278,8 @@ class Buttons(BaseModel):
     menu: str
     reply: str
     confirm_button: str
+    delivery_mail: str
+    delivery_in_person: str
     profile_menu: ButtonsProfileMenu
     room_menu: RoomMenuButtons
     game_menu: GameMenuButtons
@@ -288,6 +304,7 @@ class MessageFormatter(BaseModel):
     address_is_not_specified: str
     number_is_not_specified: str
     message_text: str
+    message_text_in_person: str
 
 
 class ResultMailing(BaseModel):

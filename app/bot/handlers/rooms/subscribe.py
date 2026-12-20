@@ -139,7 +139,8 @@ async def process_room_wishes(message: types.Message,
         return await state.clear()
 
     logger.info(f'The user [{user_id}] joined the room [{room_number}]')
-    await edit_prompt(state, message, format_html(texts.subscribe_third_msg, room_number=room_number),
+    joined_text = texts.subscribe_third_msg if room.gifts_are_sent else texts.subscribe_third_msg_in_person
+    await edit_prompt(state, message, format_html(joined_text, room_number=room_number),
                       _to_room_keyboard(lang, room_number))
     await state.clear()
 

@@ -295,7 +295,12 @@ async def _draw_notices(session: AsyncSession,
             continue
         member_lang = await language_return_dataclass(redis_client, member.language)
         texts = member_lang.messages.game_menu.start_game
-        template = texts.draw_rescheduled_notice if previous_draw_at else texts.draw_scheduled_notice
+        if previous_draw_at:
+            template = texts.draw_rescheduled_notice
+        elif room.gifts_are_sent:
+            template = texts.draw_scheduled_notice
+        else:
+            template = texts.draw_scheduled_notice_in_person
         notices.append({
             'user_id': member.user_id,
             'text': format_html(template, room_name=room.name, date=day.strftime(NOTICE_DATE_FORMAT)),
