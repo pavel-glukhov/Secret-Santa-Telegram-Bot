@@ -8,7 +8,7 @@ and exchange gifts — by post or in person. Santas and recipients can chat anon
 
 Languages: Russian, English, Kazakh, Ukrainian.
 
-**Current version: 0.5.0**
+**Current version: 0.6.0**
 
 ## Contents
 
@@ -326,7 +326,7 @@ The tests need neither PostgreSQL, Redis nor Telegram: they are emulated in-proc
 
 ## Changelog
 
-**v 0.6.0 (in development)**
+**v 0.6.0**
 * Delivery mode of a room: gifts are sent by post or handed over in person;
   chosen when the room is created, changeable in the settings until the draw.
   Address and phone are asked for only when gifts are sent by post.
@@ -345,6 +345,8 @@ The tests need neither PostgreSQL, Redis nor Telegram: they are emulated in-proc
 * Draws missed while the bot was down run when it starts again.
 * Notifications to many users are really sent at most 20 a second.
 * All texts rewritten in the 4 languages.
+* Dependencies updated: aiogram 3.34, SQLAlchemy 2.1, FastAPI 0.168 (Starlette 1.x),
+  redis 8, uvicorn 0.58; test packages moved to `requirements-dev.txt`.
 
 **v 0.5.0**
 * FSM states are stored in Redis: dialogs survive restarts and deploys.
