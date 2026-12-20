@@ -4,7 +4,8 @@ from aiogram.exceptions import TelegramAPIError
 from fastapi import FastAPI
 
 from app.bot.loader import bot
-from app.core.app_init import StartupError, init_application, stop_scheduler
+from app.core.app_init import (StartupError, close_storage, init_application,
+                               stop_scheduler, use_redis_storage)
 from app.core.config.app_config import load_config, webhook_settings
 from app.web.register_routers import register_fastapi_routers
 
@@ -29,6 +30,7 @@ async def on_startup():
     config = load_config()
     try:
         await init_application(config)
+        use_redis_storage(config)
         await setup_webhook(config)
     except StartupError as e:
         logger.critical(str(e))
@@ -49,6 +51,7 @@ async def _close_after_failed_startup() -> None:
 
 async def on_shutdown():
     stop_scheduler()
+    await close_storage()
     await bot.session.close()
     logger.info("Application shutdown completed")
 

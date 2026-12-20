@@ -1,4 +1,5 @@
 from redis import ConnectionPool, Redis
+from redis.asyncio import Redis as AsyncRedis
 
 from app.core.config.app_config import AppConfig, load_config
 
@@ -23,3 +24,16 @@ pool = create_redis_pool()
 
 def get_redis_client():
     return Redis(connection_pool=pool)
+
+
+def create_async_redis(config: AppConfig | None = None) -> AsyncRedis:
+    """An asyncio client, for aiogram's RedisStorage."""
+    config = config or load_config()
+    return AsyncRedis(
+        host=config.redis.host,
+        port=int(config.redis.port),
+        db=int(config.redis.db or 0),
+        password=config.redis.password or None,
+        socket_connect_timeout=5,
+        socket_timeout=5,
+    )

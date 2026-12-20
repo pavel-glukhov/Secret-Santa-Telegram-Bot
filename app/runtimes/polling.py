@@ -6,7 +6,8 @@ from contextlib import suppress
 
 from aiogram.exceptions import TelegramAPIError
 from app.bot.loader import bot, dp
-from app.core.app_init import StartupError, init_application, stop_scheduler
+from app.core.app_init import (StartupError, close_storage, init_application,
+                               stop_scheduler, use_redis_storage)
 from app.core.config.app_config import load_config, setup_logging
 
 logger = logging.getLogger(__name__)
@@ -23,6 +24,7 @@ class PollingApp:
         setup_logging(config)
 
         await init_application(config)
+        use_redis_storage(config)
 
         await bot.delete_webhook(drop_pending_updates=True)
         logger.info("Bot started in POLLING mode")
@@ -44,7 +46,8 @@ class PollingApp:
         logger.info("Stopping scheduler")
         stop_scheduler()
 
-        logger.info("Closing bot session")
+        logger.info("Closing FSM storage and bot session")
+        await close_storage()
         await bot.session.close()
         logger.info("Polling shutdown completed")
 

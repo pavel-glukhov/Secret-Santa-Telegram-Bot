@@ -1,9 +1,12 @@
 import asyncio
 import logging
+from datetime import timedelta
 
-from aiogram import Bot
+from aiogram import Bot, Dispatcher
 from aiogram.exceptions import (TelegramAPIError, TelegramNetworkError,
                                 TelegramUnauthorizedError)
+from aiogram.fsm.storage.base import BaseStorage
+from aiogram.fsm.storage.redis import RedisStorage
 from redis.exceptions import RedisError
 
 from app.bot.languages.loader import load_language_files_to_redis
@@ -13,13 +16,16 @@ from app.bot.register_routers import register_routers
 from app.core.config.app_config import AppConfig, setup_logging
 from app.core.config.app_config_validation import validate_room_length_value
 from app.core.database.health import check_database
-from app.core.redis import get_redis_client
+from app.core.redis import create_async_redis, get_redis_client
 from app.core.scheduler import scheduler
 
 logger = logging.getLogger(__name__)
 
 # seconds each external service may take to answer at startup
 SERVICE_CHECK_TIMEOUT = 10
+
+# an FSM flow left unfinished is forgotten after this time
+FSM_TTL = timedelta(days=7)
 
 
 class StartupError(RuntimeError):
@@ -107,6 +113,23 @@ async def _within_timeout(check, service: str) -> str | None:
         return await asyncio.wait_for(check, SERVICE_CHECK_TIMEOUT)
     except asyncio.TimeoutError:
         return f"{service}: no answer within {SERVICE_CHECK_TIMEOUT} seconds"
+
+
+def use_redis_storage(config: AppConfig, dispatcher: Dispatcher = dp,
+                      storage: BaseStorage | None = None) -> BaseStorage:
+    """
+    Keep FSM states in Redis, so that a restart or a deploy does not drop
+    the flows users are in. Called by the runtimes after init_application;
+    the dispatcher is created with MemoryStorage, which the tests use.
+    """
+    dispatcher.fsm.storage = storage or RedisStorage(
+        create_async_redis(config), state_ttl=FSM_TTL, data_ttl=FSM_TTL)
+    logger.info(f"FSM storage: {type(dispatcher.fsm.storage).__name__}")
+    return dispatcher.fsm.storage
+
+
+async def close_storage(dispatcher: Dispatcher = dp) -> None:
+    await dispatcher.storage.close()
 
 
 def stop_scheduler() -> None:
