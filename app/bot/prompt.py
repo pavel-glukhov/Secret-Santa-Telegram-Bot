@@ -10,6 +10,7 @@ import logging
 from aiogram import types
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.fsm.context import FSMContext
+from aiogram.fsm.state import State
 
 logger = logging.getLogger(__name__)
 
@@ -44,3 +45,19 @@ async def edit_prompt(state: FSMContext,
 
     new_prompt = await message.answer(text=text, reply_markup=reply_markup)
     await start_prompt(state, new_prompt)
+
+
+async def start_flow(callback: types.CallbackQuery,
+                     state: FSMContext,
+                     new_state: State,
+                     text: str,
+                     reply_markup: types.InlineKeyboardMarkup | None = None,
+                     **data) -> None:
+    """
+    Start an FSM flow from a button: the message with the button becomes
+    the prompt showing text, data is stored and new_state is set.
+    """
+    prompt = await callback.message.edit_text(text=text, reply_markup=reply_markup)
+    await state.update_data(data)
+    await start_prompt(state, prompt)
+    await state.set_state(new_state)

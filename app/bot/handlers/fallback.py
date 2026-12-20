@@ -6,8 +6,9 @@ import logging
 
 from aiogram import F, Router, types
 from aiogram.filters import StateFilter
+from aiogram.fsm.context import FSMContext
 
-from app.bot.keyboards.common import generate_inline_keyboard
+from app.bot.keyboards.common import back_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
 from app.bot.states.communication_states import (MessageToRecipient,
                                                  MessageToSanta)
@@ -16,6 +17,7 @@ from app.bot.states.profiles_states import (ChangeAddress, ChangePhoneNuber,
 from app.bot.states.rooms_states import (ChangeBudget, ChangeOwner,
                                          ChangeRoomName, CreateRoom,
                                          DeleteRoom, JoinRoom)
+from app.bot.states.start_game_states import DateTimePicker
 from app.bot.states.wishes_states import ChangeWish
 
 logger = logging.getLogger(__name__)
@@ -41,6 +43,30 @@ TEXT_INPUT_STATES = (
     MessageToRecipient.waiting_message,
 )
 
+# States whose text handlers check RoomAccess: a text that reaches this
+# router means the user lost access during the flow (the room was deleted,
+# given to another owner, ...).
+ROOM_GUARDED_STATES = (
+    ChangeRoomName.waiting_for_room_name,
+    ChangeBudget.waiting_for_budget,
+    ChangeOwner.waiting_for_owner_name,
+    DeleteRoom.waiting_conformation,
+    ChangeWish.waiting_for_wishes,
+    MessageToSanta.waiting_message,
+    MessageToRecipient.waiting_message,
+    DateTimePicker.picking_datetime,
+)
+
+
+@router.message(StateFilter(*ROOM_GUARDED_STATES), F.text)
+async def room_access_lost(message: types.Message,
+                           state: FSMContext,
+                           lang: TranslationMainSchema):
+    """End the flow instead of ignoring every answer of the user."""
+    logger.info(f"User [{message.from_user.id}] lost access during {await state.get_state()}")
+    await state.clear()
+    await message.answer(text=lang.messages.validation.room_unavailable, reply_markup=back_keyboard(lang))
+
 
 @router.message(StateFilter(*TEXT_INPUT_STATES), ~F.text)
 async def non_text_input(message: types.Message,
@@ -59,9 +85,5 @@ async def room_unavailable(callback: types.CallbackQuery,
     logger.info(f"Unhandled room callback {callback.data!r} from {callback.from_user.id}")
     if not isinstance(callback.message, types.Message):
         return
-    await callback.message.edit_text(
-        text=lang.messages.validation.room_unavailable,
-        reply_markup=generate_inline_keyboard(
-            {lang.buttons.return_back_button: 'root_menu'}
-        )
-    )
+    await callback.message.edit_text(text=lang.messages.validation.room_unavailable,
+                                     reply_markup=back_keyboard(lang))

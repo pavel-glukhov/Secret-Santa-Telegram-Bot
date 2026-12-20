@@ -1,16 +1,18 @@
+"""ChangeRoomName flow (owner): the new room name."""
 import logging
 
 from aiogram import F, Router, types
 from aiogram.fsm.context import FSMContext
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.bot.validation import ROOM_NAME_MAX_LENGTH
-from app.bot.formatting import format_html
 from app.bot.filters.rooms import RoomAccess
-from app.bot.keyboards.common import generate_inline_keyboard
+from app.bot.formatting import format_html
+from app.bot.keyboards.common import back_keyboard, cancel_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
+from app.bot.prompt import edit_prompt, start_flow
 from app.bot.states.rooms_states import ChangeRoomName
 from app.bot.utils import safe_delete_message
+from app.bot.validation import ROOM_NAME_MAX_LENGTH
 from app.core.database.repo.rooms import RoomRepo
 
 logger = logging.getLogger(__name__)
@@ -22,45 +24,9 @@ async def update_room_name(callback: types.CallbackQuery,
                            state: FSMContext,
                            lang: TranslationMainSchema,
                            room_number: int):
-    await state.update_data(room_number=room_number)
-
-    cancel_button = lang.buttons.cancel_button
-    keyboard_inline = generate_inline_keyboard(
-        {cancel_button: 'cancel'})
-
-    message_text = lang.messages.rooms_menu.update_room.update_room_first_msg
-
-    initial_bot_message = await callback.message.edit_text(
-        text=message_text,
-        reply_markup=keyboard_inline)
-
-    await state.update_data(bot_message_id=initial_bot_message)
-    await state.set_state(ChangeRoomName.waiting_for_room_name)
-
-
-@router.message(ChangeRoomName.waiting_for_room_name,
-                F.text.len() > ROOM_NAME_MAX_LENGTH,
-                RoomAccess('owner'))
-async def process_change_room_name_invalid(message: types.Message,
-                                           state: FSMContext,
-                                           lang: TranslationMainSchema):
-    state_data = await state.get_data()
-    await safe_delete_message(message, log_prefix="process_change_room_name_invalid")
-    bot_message = state_data['bot_message_id']
-
-    cancel_button = lang.buttons.cancel_button
-    cancel_keyboard_inline = generate_inline_keyboard(
-        {cancel_button: 'cancel'}
-    )
-
-    logger.info('long room name'
-                f' command from [{message.from_user.id}] ')
-
-    message_text = lang.messages.rooms_menu.update_room.long_name
-    await bot_message.edit_text(
-        text=message_text,
-        reply_markup=cancel_keyboard_inline
-    )
+    await start_flow(callback, state, ChangeRoomName.waiting_for_room_name,
+                     lang.messages.rooms_menu.update_room.update_room_first_msg, cancel_keyboard(lang),
+                     room_number=room_number)
 
 
 @router.message(ChangeRoomName.waiting_for_room_name, F.text, RoomAccess('owner'))
@@ -68,32 +34,18 @@ async def update_room_name_get_value(message: types.Message,
                                      state: FSMContext,
                                      session: AsyncSession,
                                      lang: TranslationMainSchema):
-    state_data = await state.get_data()
-    room_number = state_data['room_number']
     new_room_name = message.text
     await safe_delete_message(message, log_prefix="update_room_name_get_value")
+    texts = lang.messages.rooms_menu.update_room
 
-    bot_message = state_data['bot_message_id']
+    if len(new_room_name) > ROOM_NAME_MAX_LENGTH:
+        return await edit_prompt(state, message, texts.long_name, cancel_keyboard(lang))
 
-    await RoomRepo(session).update(
-        room_number=room_number,
-        name=new_room_name
-    )
+    room_number = (await state.get_data())['room_number']
+    await RoomRepo(session).update(room_number=room_number, name=new_room_name)
+    logger.info(f'The user [{message.from_user.id}] changed the name of the room [{room_number}]')
 
-    return_back_button = lang.buttons.return_back_button
-    keyboard_inline = generate_inline_keyboard(
-        {
-            return_back_button: f"room_config_{room_number}",
-        }
-    )
-    logger.info(f'The user[{message.from_user.id}] '
-                f'changed name of the [{room_number}]')
-
-    message_text = format_html(lang.messages.rooms_menu.update_room.update_room_second_msg,
-        new_room_name=new_room_name
-    )
-    await bot_message.edit_text(
-        text=message_text,
-        reply_markup=keyboard_inline
-    )
+    await edit_prompt(state, message,
+                      format_html(texts.update_room_second_msg, new_room_name=new_room_name),
+                      back_keyboard(lang, f"room_config_{room_number}"))
     await state.clear()
