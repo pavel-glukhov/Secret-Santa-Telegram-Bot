@@ -125,7 +125,9 @@
           "invalid_datetime": "Couldn't read that date 🤔 Pick a day in the calendar or send a date and time as <code>YYYY-MM-DD HH:MM</code>, for example <code>{example}</code>.",
           "choose_time": "📅 Draw date: <b>{date}</b>\n\nNow pick a time window — the bot will choose the exact moment at random 🎲",
           "days_short": ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"],
-          "between": "{start} – {end}"
+          "between": "{start} – {end}",
+          "draw_scheduled_notice": "📅 <b>The draw is scheduled!</b>\n\nIn room <b>{room_name}</b> it takes place on <b>{date}</b> — that day the bot will tell you who you're giving a gift to 🎁\n\nMeanwhile, check that your profile has your address and phone number, and the room has your wishes.",
+          "draw_rescheduled_notice": "📅 <b>The draw has been moved</b>\n\nIn room <b>{room_name}</b> it now takes place on <b>{date}</b> — that day the bot will tell you who you're giving a gift to 🎁"
         }
       },
       "wishes_menu": {

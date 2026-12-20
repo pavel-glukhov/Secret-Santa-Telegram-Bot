@@ -11,16 +11,19 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 from dateutil.relativedelta import relativedelta
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.bot.communication.telegram_messaging import broadcaster
 from app.bot.formatting import format_html
 from app.bot.filters.rooms import RoomAccess, room_action
 from app.bot.communication.result_mailing import send_result_of_game
 from app.bot.handlers.rooms.rooms_general_menu import closed_room_view, show_room_menu
 from app.bot.keyboards.common import generate_inline_keyboard
+from app.bot.languages.loader import language_return_dataclass
 from app.bot.languages.schemes import TranslationMainSchema
 from app.bot.states.start_game_states import DateTimePicker
 from app.bot.utils import to_user_timezone
 from app.core.database.repo.rooms import RoomRepo
 from app.core.database.repo.users import UserRepo
+from app.core.redis import get_redis_client
 from app.core.scheduler.operations import TaskScheduler
 
 logger = logging.getLogger(__name__)
@@ -41,6 +44,8 @@ TIME_RANGE_CALLBACKS = {f"cal_time_{start.replace(':', '')}_{end.replace(':', ''
 TYPED_DATETIME_FORMAT = "%Y-%m-%d %H:%M"
 # the draw time as the owner sees it: in the game menu and when it is set
 DRAW_TIME_FORMAT = "%b-%d-%Y %H:%M"
+# members are told only the day: the time inside the range stays a surprise
+NOTICE_DATE_FORMAT = "%d.%m.%Y"
 
 
 @router.callback_query(room_action('start-game'), RoomAccess('owner'))
@@ -170,13 +175,15 @@ async def calendar_time_selected(callback: CallbackQuery,
 
     now = (await _user_now(session, callback.from_user.id)).replace(tzinfo=None)
     draw_at = _random_draw_time(selected_day, start_time, end_time, now)
-    text, keyboard = await _apply_draw_time(
+    text, keyboard, notices = await _apply_draw_time(
         session, state, lang,
         room_number=state_data['room_number'],
         user_id=callback.from_user.id,
         draw_at_local=draw_at or datetime.combine(selected_day, start_time),
     )
     await callback.message.edit_text(text=text, reply_markup=keyboard)
+    if notices:
+        await broadcaster(notices)
 
 
 @router.message(DateTimePicker.picking_datetime, F.text, RoomAccess('owner'))
@@ -198,13 +205,15 @@ async def datetime_typed(message: Message,
         return
 
     state_data = await state.get_data()
-    text, keyboard = await _apply_draw_time(
+    text, keyboard, notices = await _apply_draw_time(
         session, state, lang,
         room_number=state_data['room_number'],
         user_id=message.from_user.id,
         draw_at_local=typed.replace(tzinfo=None, second=0, microsecond=0),
     )
     await message.answer(text=text, reply_markup=keyboard)
+    if notices:
+        await broadcaster(notices)
 
 
 async def _apply_draw_time(session: AsyncSession,
@@ -212,10 +221,11 @@ async def _apply_draw_time(session: AsyncSession,
                            lang: TranslationMainSchema,
                            room_number: int,
                            user_id: int,
-                           draw_at_local: datetime) -> tuple[str, InlineKeyboardMarkup]:
+                           draw_at_local: datetime) -> tuple[str, InlineKeyboardMarkup, list[dict]]:
     """
     Schedule the draw at draw_at_local (wall time of the user's timezone,
-    server time if the user has none). Returns the answer for the user.
+    server time if the user has none). Returns the answer for the user and
+    the notices for the other members, to send after the answer.
 
     A room closed meanwhile (the draw took place, or it was closed for lack
     of players) is not reopened here: a second draw would add its results
@@ -225,7 +235,7 @@ async def _apply_draw_time(session: AsyncSession,
     room = await RoomRepo(session).get(room_number)
     if room.is_closed:
         await state.clear()
-        return await closed_room_view(room, user_id, session, lang)
+        return *await closed_room_view(room, user_id, session, lang), []
 
     timezone = await _user_timezone(session, user_id)
     draw_at = timezone.localize(draw_at_local) if timezone else draw_at_local
@@ -240,11 +250,13 @@ async def _apply_draw_time(session: AsyncSession,
             current_time_str=current_time.strftime("%Y.%m.%d %H:%M"),
             datetime_obj_str=draw_at.strftime("%Y.%m.%d %H:%M"),
         )
-        return message_text, keyboard_inline
+        return message_text, keyboard_inline, []
 
+    previous_draw_at = None
     if task := TaskScheduler().get_task(task_id=room_number):
+        previous_draw_at = task.next_run_time
         task.remove()
-    TaskScheduler().add_task(
+    job = TaskScheduler().add_task(
         task_func=send_result_of_game,
         # timezone-aware when the user has a timezone, otherwise server local time
         date_time=draw_at,
@@ -260,7 +272,37 @@ async def _apply_draw_time(session: AsyncSession,
     message_text = format_html(lang.messages.game_menu.start_game.time_set_to,
         datetime_set_to=draw_at_local.strftime(DRAW_TIME_FORMAT)
     )
-    return message_text, keyboard_inline
+    notices = await _draw_notices(session, room, user_id, job.next_run_time, previous_draw_at)
+    return message_text, keyboard_inline, notices
+
+
+async def _draw_notices(session: AsyncSession,
+                        room,
+                        owner_id: int,
+                        draw_at: datetime,
+                        previous_draw_at: datetime | None) -> list[dict]:
+    """
+    The draw day for every member but the owner, in the member's language
+    and timezone. A member whose day did not change is not told again.
+    """
+    redis_client = get_redis_client()
+    notices = []
+    for member in await RoomRepo(session).get_list_members(room.number):
+        if member.user_id == owner_id:
+            continue
+        day = to_user_timezone(draw_at, member.timezone).date()
+        if previous_draw_at and to_user_timezone(previous_draw_at, member.timezone).date() == day:
+            continue
+        member_lang = await language_return_dataclass(redis_client, member.language)
+        texts = member_lang.messages.game_menu.start_game
+        template = texts.draw_rescheduled_notice if previous_draw_at else texts.draw_scheduled_notice
+        notices.append({
+            'user_id': member.user_id,
+            'text': format_html(template, room_name=room.name, date=day.strftime(NOTICE_DATE_FORMAT)),
+            'reply_markup': generate_inline_keyboard(
+                {member_lang.buttons.room_menu.subscribe.to_room: f'room_menu_{room.number}'}),
+        })
+    return notices
 
 
 async def _user_timezone(session: AsyncSession, user_id: int):

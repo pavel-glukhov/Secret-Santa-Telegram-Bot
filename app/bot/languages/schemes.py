@@ -151,6 +151,8 @@ class StartGame(BaseModel):
     choose_time: str
     days_short: list
     between: str
+    draw_scheduled_notice: str
+    draw_rescheduled_notice: str
 
 
 class GameMenu(BaseModel):
