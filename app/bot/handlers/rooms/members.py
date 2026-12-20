@@ -1,14 +1,16 @@
-"""The members of a room as the owner sees them: readiness and removal."""
+"""The members of a room as the owner sees them: readiness, reminders and removal."""
 import logging
 import math
 import re
+from collections.abc import Callable
 
 from aiogram import F, Router, types
-from aiogram.types import InlineKeyboardButton
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.bot.communication.telegram_messaging import safe_send_message
+from app.bot.communication.draw_reminder import member_reminder
+from app.bot.communication.telegram_messaging import safe_send_message, send_many
 from app.bot.filters.rooms import RoomAccess, room_action
 from app.bot.formatting import SafeHtml, escape, format_html
 from app.bot.handlers.formatters import get_full_name
@@ -28,11 +30,14 @@ logger = logging.getLogger(__name__)
 router = Router()
 
 READY, NOT_READY, OWNER_MARK = '✅', '⚠️', '👑'
-REMOVE_PAGE_SIZE = 10
+MEMBER_PAGE_SIZE = 10
 # room_remove-member_<room> or room_remove-member-p<page>_<room>
 REMOVE_LIST = re.compile(r'^room_remove-member(?:-p([0-9]+))?_[0-9]+$')
 # room_kick-<user>_<room> asks, room_kick-yes-<user>_<room> removes
 KICK = re.compile(r'^room_kick-(yes-)?([0-9]+)_[0-9]+$')
+# the owner may remind the players who are not ready once in this many seconds
+NUDGE_COOLDOWN = 6 * 3600
+NUDGE_KEY = 'santa:nudge:{room}'
 
 
 @router.callback_query(room_action('member-list'), RoomAccess('owner'))
@@ -54,11 +59,54 @@ async def members_list(callback: types.CallbackQuery,
                                    members, lang.formatter.name_is_not_specified, marks, room.owner_id))
     message_text += texts.legend_mail if room.gifts_are_sent else texts.legend_in_person
 
+    buttons = lang.buttons.room_menu.user_room_buttons
     keyboard = {}
+    if not room.is_closed and any(mark == NOT_READY for user_id, mark in marks.items() if user_id != room.owner_id):
+        keyboard[buttons.nudge] = f'room_nudge_{room_number}'
+    if not room.is_closed and len(members) >= 2:
+        keyboard[buttons.exclusions] = f'room_exclusions_{room_number}'
     if _can_remove_members(room):
-        keyboard[lang.buttons.room_menu.user_room_buttons.remove_member] = f'room_remove-member_{room_number}'
+        keyboard[buttons.remove_member] = f'room_remove-member_{room_number}'
     keyboard[lang.buttons.return_back_button] = f'room_menu_{room_number}'
     await callback.message.edit_text(text=message_text, reply_markup=generate_inline_keyboard(keyboard))
+
+
+@router.callback_query(room_action('nudge'), RoomAccess('owner'))
+async def nudge_not_ready(callback: types.CallbackQuery,
+                          session: AsyncSession,
+                          lang: TranslationMainSchema,
+                          room_number: int):
+    """Remind each player who is not ready what the Santa still lacks."""
+    room = await RoomRepo(session).get(room_number)
+    if room.is_closed:
+        return await show_room_menu(callback, session, lang, room_number)
+
+    wishes = await WishRepo(session).get_room_wishes(room_number)
+    missing = {member.user_id: missing_details(member, wishes.get(member.user_id), room.gifts_are_sent)
+               for member in room.members}
+    targets = [member for member in room.members if missing[member.user_id] and member.user_id != room.owner_id]
+    if not targets:
+        return await members_list(callback, session, lang, room_number)
+
+    texts = lang.messages.rooms_menu.members
+    back = back_keyboard(lang, f'room_member-list_{room_number}')
+    redis_client = get_redis_client()
+    key = NUDGE_KEY.format(room=room_number)
+    if not redis_client.set(key, callback.from_user.id, nx=True, ex=NUDGE_COOLDOWN):
+        hours = max(1, math.ceil(redis_client.ttl(key) / 3600))
+        return await callback.message.edit_text(text=format_html(texts.nudge_cooldown, hours=hours),
+                                                reply_markup=back)
+
+    stats = await send_many([
+        member_reminder(member.user_id, room, missing[member.user_id],
+                        await language_return_dataclass(redis_client, member.language), nudge=True)
+        for member in targets
+    ])
+    logger.info(f'The owner of the room [{room_number}] reminded {stats.delivered} of {len(targets)} players')
+    unnamed = lang.formatter.name_is_not_specified
+    names = '\n'.join(f'• {get_full_name(member) or unnamed}'
+                      for member in targets if member.user_id not in stats.blocked_ids)
+    await callback.message.edit_text(text=format_html(texts.nudge_sent, names=names), reply_markup=back)
 
 
 @router.callback_query(F.data.regexp(REMOVE_LIST.pattern), RoomAccess('owner'))
@@ -124,26 +172,37 @@ async def _show_remove_list(callback: types.CallbackQuery, room: Room, lang: Tra
                                          reply_markup=back_keyboard(lang, f'room_member-list_{room.number}'))
         return
 
-    pages = math.ceil(len(candidates) / REMOVE_PAGE_SIZE)
+    keyboard = member_keyboard(
+        candidates, lang, page,
+        label=lambda name: f'❌ {name}',
+        member_data=lambda member: f'room_kick-{member.user_id}_{room.number}',
+        page_data=lambda target: f'room_remove-member-p{target}_{room.number}',
+        back_data=f'room_member-list_{room.number}')
+    await callback.message.edit_text(text=format_html(texts.remove_choose, room_name=room.name),
+                                     reply_markup=keyboard)
+
+
+def member_keyboard(members: list[User], lang: TranslationMainSchema, page: int,
+                    label: Callable[[str], str], member_data: Callable[[User], str],
+                    page_data: Callable[[int], str], back_data: str) -> InlineKeyboardMarkup:
+    """One button per member, MEMBER_PAGE_SIZE a page, then the pages and "Back"."""
+    pages = max(1, math.ceil(len(members) / MEMBER_PAGE_SIZE))
     page = min(max(page, 1), pages)
     builder = InlineKeyboardBuilder()
-    start = (page - 1) * REMOVE_PAGE_SIZE
-    for member in candidates[start:start + REMOVE_PAGE_SIZE]:
+    start = (page - 1) * MEMBER_PAGE_SIZE
+    for member in members[start:start + MEMBER_PAGE_SIZE]:
         name = get_full_name(member) or lang.formatter.name_is_not_specified
-        builder.row(InlineKeyboardButton(text=f'❌ {name}',
-                                         callback_data=f'room_kick-{member.user_id}_{room.number}'))
+        builder.row(InlineKeyboardButton(text=label(name), callback_data=member_data(member)))
     if pages > 1:
         def page_button(text: str, target: int) -> InlineKeyboardButton:
             if 1 <= target <= pages:
-                return InlineKeyboardButton(text=text, callback_data=f'room_remove-member-p{target}_{room.number}')
+                return InlineKeyboardButton(text=text, callback_data=page_data(target))
             return InlineKeyboardButton(text='  ', callback_data=INERT_CALLBACK)
         builder.row(page_button('◀️', page - 1),
                     InlineKeyboardButton(text=f'({page}/{pages})', callback_data=INERT_CALLBACK),
                     page_button('➡️', page + 1))
-    builder.row(InlineKeyboardButton(text=lang.buttons.return_back_button,
-                                     callback_data=f'room_member-list_{room.number}'))
-    await callback.message.edit_text(text=format_html(texts.remove_choose, room_name=room.name),
-                                     reply_markup=builder.as_markup())
+    builder.row(InlineKeyboardButton(text=lang.buttons.return_back_button, callback_data=back_data))
+    return builder.as_markup()
 
 
 async def _tell_removed_member(member: User, room: Room) -> None:

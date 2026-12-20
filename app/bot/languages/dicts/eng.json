@@ -99,7 +99,9 @@
           "revealed_mark": "🎭 The Santas have been revealed.",
           "reveal_confirm": "🎭 <b>Reveal the Santas?</b>\n\nEvery player in room <b>{room_name}</b> will learn who their Secret Santa was. This can't be undone.",
           "reveal_done": "🎭 Done! The players of room <b>{room_name}</b> now know their Santas.",
-          "reveal_notice": "🎭 <b>The Santas are revealed!</b>\n\nIn room <b>{room_name}</b> your Secret Santa is <tg-spoiler><b>{name}</b></tg-spoiler> 🎅\n\nTime to say thank you!"
+          "reveal_notice": "🎭 <b>The Santas are revealed!</b>\n\nIn room <b>{room_name}</b> your Secret Santa is <tg-spoiler><b>{name}</b></tg-spoiler> 🎅\n\nTime to say thank you!",
+          "thanks_notice": "💌 <b>Thank you, Santa!</b>\n\n<b>{name}</b> from room <b>{room_name}</b> thanks you for the gift 🎄",
+          "thanked_mark": "💌 Thanks sent to your Santa"
         },
         "play_again": {
           "confirm": "🔄 <b>Play again?</b>\n\nThe bot will create a new room “{room_name}” with the same budget ({budget}) and gift exchange, and invite everyone from this game. Your wishes carry over — you can change them later.",
@@ -138,7 +140,15 @@
           "remove_choose": "🚫 <b>Who should be removed from “{room_name}”?</b>\n\nTheir wishes in this room will be deleted too.",
           "remove_confirm": "Remove <b>{name}</b> from “{room_name}”? Their wishes will be deleted too.",
           "removed": "✅ <b>{name}</b> is no longer in “{room_name}”.",
-          "nobody_to_remove": "There are no other players in the room yet — nobody to remove."
+          "nobody_to_remove": "There are no other players in the room yet — nobody to remove.",
+          "exclusions_menu": "⛔ <b>Exclusions in “{room_name}”</b>\n\nThe two players of a pair won't draw each other — handy for couples and for those who exchange gifts anyway.\n\n{pairs}",
+          "exclusions_none": "No exclusions yet.",
+          "exclusions_choose_first": "⛔ <b>New exclusion</b>\n\nChoose the first player of the pair:",
+          "exclusions_choose_second": "⛔ <b>New exclusion</b>\n\nWho shouldn't <b>{name}</b> draw? It works both ways.",
+          "exclusion_impossible": "😔 With this exclusion the draw won't work: someone would have nobody to draw. Remove another exclusion or invite more players.",
+          "exclusions_nobody": "An exclusion needs at least two players.",
+          "nudge_sent": "🔔 <b>Reminder sent</b>\n\n{names}",
+          "nudge_cooldown": "🔔 A reminder was sent recently. You can send the next one in {hours} h."
         },
         "subscribe": {
           "already_joined": "You're already in this room 🙂 Tap the button below to open it.",
@@ -181,6 +191,7 @@
         },
         "draw_reminder": {
           "member_reminder": "⏰ <b>Less than a day until the draw!</b>\n\nIn room <b>{room_name}</b> your Santa is still missing:\n{missing}\n\nFill it in now — after the draw your Santa gets only what's already there.",
+          "owner_nudge": "🔔 <b>A reminder from the owner of room {room_name}</b>\n\nYour Santa is still missing:\n{missing}\n\nFill it in before the draw — your Santa gets only what's already there.",
           "missing_wish": "🎁 your gift wishes",
           "missing_address": "🏠 your delivery address",
           "missing_number": "📞 your phone number",
@@ -261,6 +272,9 @@
           "started_game": "✅ Draw scheduled",
           "room_member_list": "👥 List of players",
           "remove_member": "🚫 Remove a player",
+          "exclusions": "⛔ Exclusions",
+          "exclusion_add": "➕ Add an exclusion",
+          "nudge": "🔔 Remind those not ready",
           "configuration": "⚙️ Settings",
           "room_activate": "🔄 Reopen room",
           "room_closed_con_san": "🎅 Message my Santa",
@@ -268,6 +282,7 @@
           "gift_sent_mail": "🎁 I've sent the gift",
           "gift_sent_in_person": "🎁 I've handed over the gift",
           "gift_received": "📦 I've received the gift",
+          "thank_santa": "💌 Thank you, Santa!",
           "reveal": "🎭 Reveal the Santas",
           "reveal_yes": "✅ Yes, reveal",
           "play_again": "🔄 Play again",

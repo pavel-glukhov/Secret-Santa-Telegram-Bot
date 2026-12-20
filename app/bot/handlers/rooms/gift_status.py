@@ -1,6 +1,7 @@
 """
 After the draw: a Santa marks the gift as sent, a recipient marks it as
-received, and the owner reveals the Santas to their recipients, once.
+received and thanks the Santa, and the owner reveals the Santas to their
+recipients, once.
 """
 import logging
 from datetime import datetime, timezone
@@ -12,13 +13,14 @@ from app.bot.communication.telegram_messaging import broadcaster, safe_send_mess
 from app.bot.filters.rooms import RoomAccess, room_action
 from app.bot.formatting import format_html
 from app.bot.handlers.formatters import get_full_name
-from app.bot.handlers.rooms.rooms_general_menu import show_room_menu
+from app.bot.handlers.rooms.rooms_general_menu import can_thank_santa, show_room_menu
 from app.bot.keyboards.common import back_keyboard, generate_inline_keyboard
 from app.bot.languages.loader import language_return_dataclass
 from app.bot.languages.schemes import TranslationMainSchema
 from app.core.database.models import User
 from app.core.database.repo.game_result import GameResultRepo
 from app.core.database.repo.rooms import RoomRepo
+from app.core.database.repo.users import UserRepo
 from app.core.redis import get_redis_client
 
 logger = logging.getLogger(__name__)
@@ -55,6 +57,30 @@ async def gift_received(callback: types.CallbackQuery,
         logger.info(f'A gift of the room [{room_number}] was received by [{callback.from_user.id}]')
         if received.sender is not None:
             await _notify(received.sender, room, 'received_notice')
+    await show_room_menu(callback, session, lang, room_number)
+
+
+@router.callback_query(room_action('thank-santa'), RoomAccess('member'))
+async def thank_santa(callback: types.CallbackQuery,
+                      session: AsyncSession,
+                      lang: TranslationMainSchema,
+                      room_number: int):
+    """The Santa knows the recipient anyway: the thanks come with the recipient's name."""
+    results = GameResultRepo(session)
+    received = await results.get_received(room_number, callback.from_user.id)
+    room = await RoomRepo(session).get(room_number)
+    if received is not None and can_thank_santa(received, room):
+        await results.mark(received, 'thanked_at')
+        logger.info(f'The recipient [{callback.from_user.id}] of the room [{room_number}] thanked the Santa')
+        recipient = await UserRepo(session).get_user_or_none(callback.from_user.id)
+        santa_lang = await language_return_dataclass(get_redis_client(), received.sender.language)
+        await safe_send_message(
+            user_id=received.sender.user_id,
+            text=format_html(santa_lang.messages.rooms_menu.gift_status.thanks_notice, room_name=room.name,
+                             name=(recipient and get_full_name(recipient)) or santa_lang.formatter.name_is_not_specified),
+            reply_markup=generate_inline_keyboard(
+                {santa_lang.buttons.room_menu.subscribe.to_room: f'room_menu_{room_number}'}),
+        )
     await show_room_menu(callback, session, lang, room_number)
 
 

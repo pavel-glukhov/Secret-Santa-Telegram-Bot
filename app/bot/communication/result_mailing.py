@@ -1,10 +1,9 @@
 """
 The draw: when the scheduled time comes, every reachable member of the room
 becomes the Secret Santa of the next one in a random cycle and gets the
-recipient's details.
+recipient's details. Pairs the owner excluded do not draw each other.
 """
 import logging
-import random
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 
@@ -16,10 +15,12 @@ from app.bot.keyboards.common import generate_inline_keyboard
 from app.bot.languages.loader import language_return_dataclass
 from app.bot.languages.schemes import TranslationMainSchema
 from app.core.database.models import Room, User
+from app.core.database.repo.exclusions import ExclusionRepo
 from app.core.database.repo.game_result import GameResultRepo
 from app.core.database.repo.rooms import RoomRepo
 from app.core.database.repo.wishes import WishRepo
 from app.core.database.sessions import get_session
+from app.core.draw import Exclusions, random_cycle
 from app.core.redis import get_redis_client
 from app.core.scheduler.operations import TaskScheduler
 
@@ -57,7 +58,8 @@ async def send_result_of_game(room_number: int, semaphore=None) -> None:
             await _insufficient_number_players(room, session)
             return
 
-        pairs = draw_pairs(players)
+        excluded = {frozenset(pair) for pair in await ExclusionRepo(session).pairs(room_number)}
+        pairs = draw_pairs(players, excluded)
         room_name, budget, gifts_are_sent = room.name, room.budget, room.gifts_are_sent
         exchange_date = room.exchange_date
         await GameResultRepo(session).save_draw(
@@ -74,9 +76,18 @@ async def send_result_of_game(room_number: int, semaphore=None) -> None:
     ])
 
 
-def draw_pairs(players: list[Player]) -> list[tuple[Player, Player]]:
-    """(santa, recipient) pairs: one random cycle, nobody draws themselves."""
-    order = random.sample(players, len(players))
+def draw_pairs(players: list[Player], excluded: Exclusions = frozenset()) -> list[tuple[Player, Player]]:
+    """
+    (santa, recipient) pairs: one random cycle, nobody draws themselves and
+    the excluded pairs of user ids do not draw each other. When the players
+    present leave no such cycle, the exclusions are ignored.
+    """
+    by_id = {player.user.user_id: player for player in players}
+    cycle = random_cycle(list(by_id), excluded)
+    if cycle is None:
+        logger.warning(f'No draw satisfies the exclusions of {len(players)} players: they are ignored.')
+        cycle = random_cycle(list(by_id))
+    order = [by_id[user_id] for user_id in cycle]
     return [(santa, order[(index + 1) % len(order)]) for index, santa in enumerate(order)]
 
 

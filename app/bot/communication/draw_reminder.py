@@ -64,7 +64,7 @@ async def send_draw_reminder(room_number: int) -> None:
                  for member in members}
         owner = next((member for member in members if member.user_id == room.owner_id), None)
         not_ready = [member for member in members if missing[member.user_id] and member is not owner]
-        messages = [_member_reminder(member.user_id, room, missing[member.user_id], langs[member.user_id])
+        messages = [member_reminder(member.user_id, room, missing[member.user_id], langs[member.user_id])
                     for member in not_ready]
         if owner is not None:
             messages.append(_owner_summary(room, owner.user_id, len(members),
@@ -81,8 +81,13 @@ def _missing_lines(items: list[str], lang: TranslationMainSchema) -> str:
     return '\n'.join(names[item] for item in items)
 
 
-def _member_reminder(user_id: int, room, missing: list[str], lang: TranslationMainSchema) -> dict:
-    """Wishes are filled in in the room, the address and the phone in the profile."""
+def member_reminder(user_id: int, room, missing: list[str], lang: TranslationMainSchema,
+                    nudge: bool = False) -> dict:
+    """
+    Wishes are filled in in the room, the address and the phone in the
+    profile. nudge: the owner sent it, not the reminder before the draw.
+    """
+    texts = lang.messages.game_menu.draw_reminder
     buttons = {}
     if WISH in missing:
         buttons[lang.buttons.room_menu.subscribe.to_room] = f'room_menu_{room.number}'
@@ -90,7 +95,7 @@ def _member_reminder(user_id: int, room, missing: list[str], lang: TranslationMa
         buttons[lang.buttons.main_menu.user_profile] = 'menu_user_profile'
     return {
         'user_id': user_id,
-        'text': format_html(lang.messages.game_menu.draw_reminder.member_reminder,
+        'text': format_html(texts.owner_nudge if nudge else texts.member_reminder,
                             room_name=room.name, missing=_missing_lines(missing, lang)),
         'reply_markup': generate_inline_keyboard(buttons),
     }

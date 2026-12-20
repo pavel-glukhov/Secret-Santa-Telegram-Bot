@@ -49,8 +49,8 @@ Languages: Russian, English, Kazakh, Ukrainian.
   - **a delivery mode**: gifts are sent by post or handed over in person
   - **the owner's gift wishes**
 - Players join with the room number or an invitation link and write their wishes.
-- `USER_ROOMS_LIMIT` limits the number of rooms one user can own; `ROOM_NUMBER_LENGTH` sets the length
-  of the random room number.
+- `USER_ROOMS_LIMIT` limits the number of open rooms one user can own (finished games do not count);
+  `ROOM_NUMBER_LENGTH` sets the length of the random room number.
 
 ### Profile
 
@@ -71,6 +71,10 @@ Address and phone number are encrypted in the database with Fernet.
   - **Start the game** — schedule the draw in a calendar (the exact time is random inside the chosen range)
     - **Time zone**
   - **Players** — ✅/⚠️ show who has filled in everything their Santa needs
+    - **Remind those not ready** — each ⚠️ player gets a list of what their Santa lacks;
+      at most once in 6 hours
+    - **Exclusions** — pairs of players who won't draw each other (couples, for example);
+      an exclusion that leaves no possible draw is refused
     - **Remove a player** — until the draw; the player is told
   - **Invite a friend**
   - **Settings**
@@ -98,6 +102,8 @@ After a draw the room is closed for good: it cannot be activated or scheduled ag
 
 - Every Santa gets the recipient's name and wishes and, when gifts are sent by post, the address and phone.
 - Players mark the gift as **sent** (or handed over) and **received**; the other side is told.
+- **Thank you, Santa!** — once the gift is received (or the Santas are revealed) the recipient can thank
+  their Santa with one button.
 - The owner sees the progress and can **reveal the Santas**: once, after a confirmation,
   every player learns who their Secret Santa was.
 - **Play again**: the owner creates a new room with the same name, budget and delivery mode;
@@ -150,7 +156,7 @@ python manage.py generate_key
 |  | `TELEGRAM_CHAT_ID` | Administrator's chat ID | ❌ *none* | Alerts on CRITICAL errors and failed backups; empty turns them off. This user can also use the [admin commands](#administration). The administrator must have started the bot. Example: `999999999` |
 |  | `SUPPORT_ACCOUNT` | Support contact (Telegram username) | ❌ *none* | Shown on the About page |
 | **Rooms** | `ROOM_NUMBER_LENGTH` | Length of the room number | `6` | Allowed: `5–8` |
-|  | `USER_ROOMS_LIMIT` | Maximum rooms per user | `3` |  |
+|  | `USER_ROOMS_LIMIT` | Maximum open rooms per user | `3` |  |
 | **PostgreSQL** | `DATABASE_NAME` | Database name | ❌ *none* |  |
 |  | `DATABASE_USER` | Database user | ❌ *none* |  |
 |  | `DATABASE_PASSWORD` | Database password | ❌ *none* | ⚠️ keep secret |

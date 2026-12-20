@@ -11,7 +11,7 @@ from app.bot.keyboards.common import generate_inline_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
 from app.bot.utils import to_user_timezone
 from app.core.config.app_config import load_config
-from app.core.database.models import Room
+from app.core.database.models import GameResult, Room
 from app.core.database.repo.game_result import GameResultRepo
 from app.core.database.repo.rooms import RoomRepo
 from app.core.database.repo.users import UserRepo
@@ -91,6 +91,12 @@ async def _open_room_view(room: Room,
     return text, generate_inline_keyboard(keyboard)
 
 
+def can_thank_santa(received: GameResult, room: Room) -> bool:
+    """Once, when the gift is marked as received or the Santas are revealed."""
+    return (received.sender is not None and received.thanked_at is None
+            and (received.received_at is not None or room.revealed_at is not None))
+
+
 async def closed_room_view(room: Room,
                             user_id: int,
                             session: AsyncSession,
@@ -132,6 +138,8 @@ async def closed_room_view(room: Room,
         if room.revealed_at and received and received.sender:
             marks.append(format_html(status.your_santa,
                                      name=get_full_name(received.sender) or lang.formatter.name_is_not_specified))
+        if received and received.thanked_at:
+            marks.append(status.thanked_mark)
         if marks:
             text += '\n\n' + '\n'.join(marks)
         keyboard[buttons.room_closed_con_san] = f'room_closed-con-san_{room.number}'
@@ -141,6 +149,8 @@ async def closed_room_view(room: Room,
                      else buttons.gift_sent_in_person] = f'room_gift-sent_{room.number}'
         if received and not received.received_at:
             keyboard[buttons.gift_received] = f'room_gift-received_{room.number}'
+        if received and can_thank_santa(received, room):
+            keyboard[buttons.thank_santa] = f'room_thank-santa_{room.number}'
 
     if exchange := exchange_date_line(room, lang):
         text += f'\n\n{exchange}'

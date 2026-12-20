@@ -1,4 +1,6 @@
 """After the draw: gifts marked as sent and received, the owner reveals the Santas once."""
+from datetime import datetime, timezone
+
 from sqlalchemy import select
 
 from app.core.database.models import DELIVERY_IN_PERSON, GameResult, Room
@@ -147,3 +149,41 @@ async def test_santas_stay_hidden_before_the_reveal(tg, session):
     await tg.click(U2, f"room_menu_{ROOM}")
 
     assert "Olga" not in tg.last_text(U2)
+
+
+async def test_no_thanks_before_the_gift_is_received(tg, session):
+    await _room(session)
+    await tg.click(U3, f"room_menu_{ROOM}")
+    assert f"room_thank-santa_{ROOM}" not in tg.callback_data(U3)
+
+
+async def test_recipient_thanks_the_santa_once(tg, session):
+    await _room(session)
+    await tg.click(U3, f"room_menu_{ROOM}")
+    await tg.click(U3, f"room_gift-received_{ROOM}")
+    assert tg.buttons(U3)["💌 Спасибо, Санта!"] == f"room_thank-santa_{ROOM}"
+
+    await tg.click(U3, f"room_thank-santa_{ROOM}")
+
+    assert (await _result(session, U2)).thanked_at is not None
+    thanks = tg.last_text(U2)
+    assert "Thank you, Santa!" in thanks and "Vera" in thanks and "Family" in thanks
+    assert "Спасибо Санте отправлено" in tg.last_text(U3)
+    assert f"room_thank-santa_{ROOM}" not in tg.callback_data(U3)
+
+    sent_to_santa = len(tg.messages(U2))
+    await tg.click(U3, f"room_thank-santa_{ROOM}")
+    assert len(tg.messages(U2)) == sent_to_santa
+
+
+async def test_thanks_after_the_reveal_without_a_receipt(tg, session):
+    await _room(session, revealed_at=datetime.now(timezone.utc))
+    await tg.click(U3, f"room_menu_{ROOM}")
+    assert f"room_thank-santa_{ROOM}" in tg.callback_data(U3)
+
+
+async def test_a_forged_thanks_before_the_receipt_does_nothing(tg, session):
+    await _room(session)
+    await tg.click(U3, f"room_thank-santa_{ROOM}")
+    assert (await _result(session, U2)).thanked_at is None
+    assert tg.messages(U2) == []

@@ -5,7 +5,8 @@ from app.bot.handlers.game import startgame_main
 from app.bot.handlers.profiles import (change_address, change_name,
                                        change_number, delete_information,
                                        profile_general_menu)
-from app.bot.handlers.rooms import (activate, change_budget, change_delivery, exchange_date, gift_status, play_again,
+from app.bot.handlers.rooms import (activate, change_budget, change_delivery, exchange_date, exclusions,
+                                    gift_status, play_again,
                                     change_owner, create_new_room, delete_room, members,
                                     rooms_general_menu, settings_menu,
                                     subscribe, unsubscribe, update_room)
@@ -48,6 +49,7 @@ def register_room_handlers(dp) -> None:
     dp.include_router(change_owner.router)
     dp.include_router(change_delivery.router)
     dp.include_router(exchange_date.router)
+    dp.include_router(exclusions.router)
     dp.include_router(gift_status.router)
     dp.include_router(play_again.router)
     dp.include_router(settings_menu.router)

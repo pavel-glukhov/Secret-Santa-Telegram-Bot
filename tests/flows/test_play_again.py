@@ -86,13 +86,14 @@ async def test_a_member_who_blocked_the_bot_is_not_counted(tg, session):
 
 async def test_the_room_limit_applies(tg, session):
     await _room(session)
-    for n in range(2):
+    # the finished room takes no place: three open rooms fill the limit
+    for n in range(3):
         await make_room(session, owner_id=OWNER, number=200000 + n)
 
     await tg.click(OWNER, f"room_play-again_{ROOM}")
     await tg.click(OWNER, f"room_play-again-yes_{ROOM}")
 
-    assert len(await _new_rooms(session)) == 2, "only the rooms made before"
+    assert len(await _new_rooms(session)) == 3, "only the rooms made before"
     assert tg.messages(U2) == []
 
 

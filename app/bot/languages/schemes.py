@@ -103,6 +103,8 @@ class GiftStatus(BaseModel):
     reveal_confirm: str
     reveal_done: str
     reveal_notice: str
+    thanks_notice: str
+    thanked_mark: str
 
 
 class ExchangeDate(BaseModel):
@@ -153,6 +155,14 @@ class Members(BaseModel):
     remove_confirm: str
     removed: str
     nobody_to_remove: str
+    exclusions_menu: str
+    exclusions_none: str
+    exclusions_choose_first: str
+    exclusions_choose_second: str
+    exclusion_impossible: str
+    exclusions_nobody: str
+    nudge_sent: str
+    nudge_cooldown: str
 
 
 class Subscribe(BaseModel):
@@ -215,6 +225,7 @@ class StartGame(BaseModel):
 
 class DrawReminder(BaseModel):
     member_reminder: str
+    owner_nudge: str
     missing_wish: str
     missing_address: str
     missing_number: str
@@ -286,6 +297,9 @@ class RoomMenuUserButtons(BaseModel):
     started_game: str
     room_member_list: str
     remove_member: str
+    exclusions: str
+    exclusion_add: str
+    nudge: str
     configuration: str
     room_activate: str
     room_closed_con_san: str
@@ -293,6 +307,7 @@ class RoomMenuUserButtons(BaseModel):
     gift_sent_mail: str
     gift_sent_in_person: str
     gift_received: str
+    thank_santa: str
     reveal: str
     reveal_yes: str
     play_again: str

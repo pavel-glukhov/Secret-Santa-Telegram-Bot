@@ -1,5 +1,6 @@
-from sqlalchemy import (BigInteger, Boolean, Column, Date, DateTime, ForeignKey,
-                        Integer, LargeBinary, String, Table)
+from sqlalchemy import (BigInteger, Boolean, CheckConstraint, Column, Date,
+                        DateTime, ForeignKey, Integer, LargeBinary, String,
+                        Table, UniqueConstraint)
 from sqlalchemy.orm import DeclarativeBase, relationship
 from sqlalchemy.sql import func
 
@@ -111,6 +112,20 @@ class WishRoom(Base):
     user = relationship("User", back_populates="user_wishes")
 
 
+class RoomExclusion(Base):
+    """Two members of a room who must not draw each other (first_id < second_id)."""
+    __tablename__ = 'room_exclusions'
+    __table_args__ = (
+        UniqueConstraint('room_id', 'first_id', 'second_id', name='uq_room_exclusions_pair'),
+        CheckConstraint('first_id < second_id', name='ck_room_exclusions_ordered'),
+    )
+
+    id = Column(Integer, primary_key=True)
+    room_id = Column(Integer, ForeignKey('rooms.id', ondelete='CASCADE'), nullable=False, index=True)
+    first_id = Column(BigInteger, ForeignKey('users.user_id', ondelete='CASCADE'), nullable=False)
+    second_id = Column(BigInteger, ForeignKey('users.user_id', ondelete='CASCADE'), nullable=False)
+
+
 class GameResult(Base):
     __tablename__ = 'game_results'
 
@@ -122,6 +137,8 @@ class GameResult(Base):
     # marked by the Santa (gift sent or handed over) and by the recipient
     sent_at = Column(DateTime(timezone=True), nullable=True)
     received_at = Column(DateTime(timezone=True), nullable=True)
+    # the recipient said "Thank you, Santa!"
+    thanked_at = Column(DateTime(timezone=True), nullable=True)
 
     room = relationship("Room", back_populates="results_of_rooms")
     recipient = relationship("User", foreign_keys=[recipient_id], back_populates="recipients")

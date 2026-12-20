@@ -95,7 +95,7 @@ class GameResultRepo:
         return total, sent, received
 
     async def mark(self, result: GameResult, field: str) -> None:
-        """Set sent_at or received_at of the result to now."""
+        """Set sent_at, received_at or thanked_at of the result to now."""
         setattr(result, field, datetime.now(timezone.utc))
         await self.session.commit()
 
