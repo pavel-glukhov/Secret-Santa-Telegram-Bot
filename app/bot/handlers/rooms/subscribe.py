@@ -8,6 +8,7 @@ from aiogram import F, Router, types
 from aiogram.fsm.context import FSMContext
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.bot.communication.room_notices import tell_owner_about_member
 from app.bot.filters.rooms import parse_room_number
 from app.bot.formatting import format_html
 from app.bot.keyboards.common import (back_keyboard, cancel_keyboard,
@@ -21,6 +22,7 @@ from app.bot.validation import WISH_MAX_LENGTH
 from app.bot.validation import parse_room_number as parse_room_number_text
 from app.core.database.models import Room
 from app.core.database.repo.rooms import RoomRepo
+from app.core.database.repo.users import UserRepo
 
 logger = logging.getLogger(__name__)
 router = Router()
@@ -143,6 +145,7 @@ async def process_room_wishes(message: types.Message,
     await edit_prompt(state, message, format_html(joined_text, room_number=room_number),
                       _to_room_keyboard(lang, room_number))
     await state.clear()
+    await tell_owner_about_member(session, room, await UserRepo(session).get_user_or_none(user_id), joined=True)
 
 
 def _is_open(room: Room | None) -> bool:

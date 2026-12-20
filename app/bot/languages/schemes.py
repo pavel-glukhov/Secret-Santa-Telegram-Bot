@@ -111,6 +111,15 @@ class DeleteRoom(BaseModel):
 
 class Members(BaseModel):
     menu_msg: str
+    legend_mail: str
+    legend_in_person: str
+    joined_notice: str
+    left_notice: str
+    removed_notice: str
+    remove_choose: str
+    remove_confirm: str
+    removed: str
+    nobody_to_remove: str
 
 
 class Subscribe(BaseModel):
@@ -228,6 +237,7 @@ class RoomMenuUserButtons(BaseModel):
     start_game: str
     started_game: str
     room_member_list: str
+    remove_member: str
     configuration: str
     room_activate: str
     room_closed_con_san: str

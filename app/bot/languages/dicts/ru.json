@@ -99,7 +99,16 @@
           "error": "Что-то пошло не так, комната не удалена. Попробуй ещё раз."
         },
         "members": {
-          "menu_msg": "👥 <b>Участники комнаты «{room_name}»</b> ({room_number}):\n\n{member_string}"
+          "menu_msg": "👥 <b>Участники комнаты «{room_name}»</b> ({room_number}):\n\n{member_string}",
+          "legend_mail": "\n✅ — всё заполнено · ⚠️ — не хватает пожеланий, адреса или телефона",
+          "legend_in_person": "\n✅ — пожелания есть · ⚠️ — пожеланий пока нет",
+          "joined_notice": "🎉 Новый участник в комнате «{room_name}»: <b>{name}</b>\nТеперь вас {count}.",
+          "left_notice": "👋 <b>{name}</b> больше не в комнате «{room_name}».\nТеперь вас {count}.",
+          "removed_notice": "😔 Владелец удалил тебя из комнаты «{room_name}».",
+          "remove_choose": "🚫 <b>Кого удалить из комнаты «{room_name}»?</b>\n\nВместе с участником удалятся и его пожелания в этой комнате.",
+          "remove_confirm": "Удалить <b>{name}</b> из комнаты «{room_name}»? Пожелания участника тоже удалятся.",
+          "removed": "✅ <b>{name}</b> больше не в комнате «{room_name}».",
+          "nobody_to_remove": "В комнате пока нет других участников — удалять некого."
         },
         "subscribe": {
           "already_joined": "Ты уже в этой комнате 🙂 Заходи — кнопка ниже.",
@@ -200,6 +209,7 @@
           "start_game": "🎲 Назначить жеребьёвку",
           "started_game": "✅ Жеребьёвка назначена",
           "room_member_list": "👥 Список участников",
+          "remove_member": "🚫 Удалить участника",
           "configuration": "⚙️ Настройки",
           "room_activate": "🔄 Активировать комнату",
           "room_closed_con_san": "🎅 Написать Санте",

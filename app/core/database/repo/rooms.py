@@ -109,6 +109,15 @@ class RoomRepo:
         await self.session.commit()
         return True
 
+    async def count_members(self, room_number: int) -> int:
+        """The number of members of the room, the owner included."""
+        result = await self.session.execute(
+            select(func.count()).select_from(rooms_users)
+            .join(Room, Room.id == rooms_users.c.room_id)
+            .where(Room.number == room_number)
+        )
+        return result.scalar_one()
+
     async def get_list_members(self, room_number: int) -> Optional[List[User]]:
         """
         Get all members of room

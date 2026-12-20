@@ -99,7 +99,16 @@
           "error": "Something went wrong — the room wasn't deleted. Please try again."
         },
         "members": {
-          "menu_msg": "👥 <b>Who's playing in “{room_name}”</b> ({room_number}):\n\n{member_string}"
+          "menu_msg": "👥 <b>Who's playing in “{room_name}”</b> ({room_number}):\n\n{member_string}",
+          "legend_mail": "\n✅ — all set · ⚠️ — wishes, address or phone missing",
+          "legend_in_person": "\n✅ — wishes added · ⚠️ — no wishes yet",
+          "joined_notice": "🎉 New player in “{room_name}”: <b>{name}</b>\nThere are {count} of you now.",
+          "left_notice": "👋 <b>{name}</b> has left “{room_name}”.\nThere are {count} of you now.",
+          "removed_notice": "😔 The owner removed you from “{room_name}”.",
+          "remove_choose": "🚫 <b>Who should be removed from “{room_name}”?</b>\n\nTheir wishes in this room will be deleted too.",
+          "remove_confirm": "Remove <b>{name}</b> from “{room_name}”? Their wishes will be deleted too.",
+          "removed": "✅ <b>{name}</b> is no longer in “{room_name}”.",
+          "nobody_to_remove": "There are no other players in the room yet — nobody to remove."
         },
         "subscribe": {
           "already_joined": "You're already in this room 🙂 Tap the button below to open it.",
@@ -200,6 +209,7 @@
           "start_game": "🎲 Schedule the draw",
           "started_game": "✅ Draw scheduled",
           "room_member_list": "👥 List of players",
+          "remove_member": "🚫 Remove a player",
           "configuration": "⚙️ Settings",
           "room_activate": "🔄 Reopen room",
           "room_closed_con_san": "🎅 Message my Santa",
