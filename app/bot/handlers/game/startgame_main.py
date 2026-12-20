@@ -13,8 +13,9 @@ from dateutil.relativedelta import relativedelta
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot.formatting import format_html
-from app.bot.filters.rooms import RoomAccess
+from app.bot.filters.rooms import RoomAccess, room_action
 from app.bot.communication.result_mailing import send_result_of_game
+from app.bot.handlers.rooms.rooms_general_menu import closed_room_view, show_room_menu
 from app.bot.keyboards.common import generate_inline_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
 from app.bot.states.start_game_states import DateTimePicker
@@ -37,17 +38,26 @@ TIME_RANGES = (
     ("18:00", "21:00"),
     ("21:00", "00:00"),
 )
+TIME_RANGE_CALLBACKS = {f"cal_time_{start.replace(':', '')}_{end.replace(':', '')}" for start, end in TIME_RANGES}
 TYPED_DATETIME_FORMAT = "%Y-%m-%d %H:%M"
 
 
-@router.callback_query(F.data.startswith('room_start-game'), RoomAccess('owner'))
+@router.callback_query(room_action('start-game'), RoomAccess('owner'))
 async def start_game(callback: types.CallbackQuery,
+                     state: FSMContext,
                      session: AsyncSession,
                      lang: TranslationMainSchema,
                      room_number: int):
+    await state.clear()  # the game menu ends an unfinished flow (timezone, date)
+    room = await RoomRepo(session).get(room_number)
+    if room.is_closed:
+        # a finished room is not scheduled again: see _apply_draw_time
+        await show_room_menu(callback, session, lang, room_number)
+        return
+
     task = TaskScheduler().get_task(task_id=room_number)
-    room_members = await RoomRepo(session).get_list_members(room_number)
-    user = await UserRepo(session).get_user_or_none(callback.message.chat.id)
+    room_members = room.members
+    user = await UserRepo(session).get_user_or_none(callback.from_user.id)
     timezone = user.timezone or lang.messages.game_menu.start_game.time_zone_inf
 
     change_datetime_button = lang.buttons.game_menu.room_change_game_dt
@@ -83,13 +93,18 @@ async def start_game(callback: types.CallbackQuery,
     )
 
 
-@router.callback_query(F.data.startswith('room_change-game-dt'), RoomAccess('owner'))
+@router.callback_query(room_action('change-game-dt'), RoomAccess('owner'))
 async def start_datetime(callback: types.CallbackQuery,
                          state: FSMContext,
                          session: AsyncSession,
                          lang: TranslationMainSchema,
                          room_number: int):
-    await state.update_data(room_number=room_number)
+    if (await RoomRepo(session).get(room_number)).is_closed:
+        await state.clear()
+        await show_room_menu(callback, session, lang, room_number)
+        return
+
+    await state.set_data({'room_number': room_number})
     await state.set_state(DateTimePicker.picking_datetime)
     today = (await _user_now(session, callback.from_user.id)).date()
     await callback.message.edit_text(
@@ -98,7 +113,7 @@ async def start_datetime(callback: types.CallbackQuery,
     )
 
 
-@router.callback_query(DateTimePicker.picking_datetime, F.data.startswith('cal_month_'),
+@router.callback_query(DateTimePicker.picking_datetime, F.data.regexp(r'^cal_month_[0-9]{4}_[0-9]{1,2}$'),
                        RoomAccess('owner', room_from_state=True))
 async def calendar_change_month(callback: CallbackQuery,
                                 session: AsyncSession,
@@ -117,7 +132,7 @@ async def calendar_change_month(callback: CallbackQuery,
     )
 
 
-@router.callback_query(DateTimePicker.picking_datetime, F.data.startswith('cal_day_'),
+@router.callback_query(DateTimePicker.picking_datetime, F.data.regexp(r'^cal_day_[0-9]{4}-[0-9]{2}-[0-9]{2}$'),
                        RoomAccess('owner', room_from_state=True))
 async def calendar_day_selected(callback: CallbackQuery,
                                 state: FSMContext,
@@ -139,7 +154,7 @@ async def calendar_day_selected(callback: CallbackQuery,
     )
 
 
-@router.callback_query(DateTimePicker.picking_datetime, F.data.startswith('cal_time_'),
+@router.callback_query(DateTimePicker.picking_datetime, F.data.in_(TIME_RANGE_CALLBACKS),
                        RoomAccess('owner', room_from_state=True))
 async def calendar_time_selected(callback: CallbackQuery,
                                  state: FSMContext,
@@ -193,11 +208,6 @@ async def datetime_typed(message: Message,
     await message.answer(text=text, reply_markup=keyboard)
 
 
-@router.callback_query(F.data == "ignore")
-async def ignore_callback(callback: CallbackQuery):
-    """Calendar filler buttons; the answer is sent by CallbackAnswerMiddleware."""
-
-
 async def _apply_draw_time(session: AsyncSession,
                            state: FSMContext,
                            lang: TranslationMainSchema,
@@ -207,7 +217,17 @@ async def _apply_draw_time(session: AsyncSession,
     """
     Schedule the draw at draw_at_local (wall time of the user's timezone,
     server time if the user has none). Returns the answer for the user.
+
+    A room closed meanwhile (the draw took place, or it was closed for lack
+    of players) is not reopened here: a second draw would add its results
+    to those of the first one. A room closed for lack of players is
+    reopened with "Activate room" first.
     """
+    room = await RoomRepo(session).get(room_number)
+    if room.is_closed:
+        await state.clear()
+        return await closed_room_view(room, user_id, session, lang)
+
     timezone = await _user_timezone(session, user_id)
     draw_at = timezone.localize(draw_at_local) if timezone else draw_at_local
     current_time = datetime.now(timezone) if timezone else datetime.now()
@@ -233,11 +253,7 @@ async def _apply_draw_time(session: AsyncSession,
         room_number=room_number,
         semaphore=asyncio.Semaphore(1)
     )
-    await RoomRepo(session).update(
-        room_number,
-        started_at=datetime.now(),
-        closed_at=None, is_closed=False
-    )
+    await RoomRepo(session).update(room_number, started_at=datetime.now())
     await state.clear()
 
     keyboard_inline = generate_inline_keyboard(

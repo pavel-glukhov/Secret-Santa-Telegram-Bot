@@ -23,6 +23,12 @@ from app.bot.states.wishes_states import ChangeWish
 logger = logging.getLogger(__name__)
 router = Router()
 
+
+@router.callback_query(F.data == 'ignore')
+async def ignore_callback(callback: types.CallbackQuery):
+    """Buttons that only show something (calendar fillers, page counters);
+    the answer is sent by AutoCallbackAnswerMiddleware."""
+
 # States in which the bot waits for a text message from the user.
 TEXT_INPUT_STATES = (
     CreateRoom.waiting_for_room_name,
