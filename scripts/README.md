@@ -56,3 +56,22 @@ docker compose exec redis redis-cli -a "$REDIS_PASSWORD" --no-auth-warning BGREW
 
 Then start the bot: `docker compose start backend`. Draws scheduled after the
 snapshot was taken are lost and have to be set again by the room owners.
+
+## Upgrading PostgreSQL to a new major version
+
+A major version cannot read the data directory of the previous one. The
+compose files use a volume named after the major version
+(`postgres_data_18`), so an upgrade starts with an empty database and the old
+volume stays untouched. Move the data with a dump:
+
+```bash
+scripts/db_backup.sh                 # still on the old version
+git pull                             # compose files with the new version
+docker compose up -d db              # new, empty database
+gunzip -c /var/backups/secret-santa-bot/postgres/db_backup_<latest>.sql.gz \
+  | docker compose exec -T db psql -U "$DATABASE_USER" -d "$DATABASE_NAME" -v ON_ERROR_STOP=1
+docker compose up -d                 # migrations and the bot
+```
+
+When everything works, remove the old volume (`docker volume ls`, then
+`docker volume rm <project>_postgres_data`).

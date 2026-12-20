@@ -1,5 +1,10 @@
-import asyncio
-import logging
+if __name__ == "__main__":
+    # before the application modules: they read the configuration on import
+    from app.core.env import load_local_env
+    load_local_env()
+
+import asyncio  # noqa: E402
+import logging  # noqa: E402
 import signal
 import sys
 from contextlib import suppress
@@ -10,7 +15,8 @@ from app.core.app_init import (StartupError, close_storage, init_application,
                                stop_scheduler, use_redis_storage)
 from app.core.config.app_config import load_config, setup_logging
 
-logger = logging.getLogger(__name__)
+# not __name__: run with "python -m" it is "__main__", a logger logging.yaml does not know
+logger = logging.getLogger("app.runtimes.polling")
 
 
 class PollingApp:

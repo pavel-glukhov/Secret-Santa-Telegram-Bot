@@ -1,4 +1,9 @@
-import argparse
+if __name__ == "__main__":
+    # before the application modules: they read the configuration on import
+    from app.core.env import load_local_env
+    load_local_env()
+
+import argparse  # noqa: E402
 import asyncio
 import logging
 from cryptography.fernet import Fernet

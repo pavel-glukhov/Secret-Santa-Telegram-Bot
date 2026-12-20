@@ -1,6 +1,8 @@
+# Webhook mode behind Caddy (HTTPS certificates are obtained automatically).
+# Polling mode: docker compose -f docker-compose_long_polling.yaml up -d
 services:
   db:
-    image: postgres:17.7
+    image: postgres:18.7
     restart: always
     env_file:
       - .env
@@ -8,18 +10,18 @@ services:
       POSTGRES_DB: ${DATABASE_NAME}
       POSTGRES_USER: ${DATABASE_USER}
       POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
-      PGDATA: /var/lib/postgresql/data/pgdata
     volumes:
-      - ./deploy/postgres/create_schema.sql:/docker-entrypoint-initdb.d/create_schema.sql
-      - postgres_data:/var/lib/postgresql/data/pgdata
+      - ./deploy/postgres/create_schema.sql:/docker-entrypoint-initdb.d/create_schema.sql:ro
+      # postgres 18+ keeps the data in /var/lib/postgresql/<major>/docker
+      - postgres_data_18:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DATABASE_USER}"]
+      test: ["CMD-SHELL", "pg_isready -U ${DATABASE_USER} -d ${DATABASE_NAME}"]
       interval: 10s
       timeout: 5s
       retries: 5
 
   redis:
-    image: redis:8.4.0
+    image: redis:8.12.2
     restart: always
     env_file:
       - .env
@@ -29,12 +31,13 @@ services:
       - --appendfsync everysec
       - --loglevel ${REDIS_LOGLEVEL:-warning}
       - --maxmemory ${REDIS_MAXMEM:-300mb}
+      # draw jobs and FSM states must never be evicted
       - --maxmemory-policy ${REDIS_POLICY:-noeviction}
       - --requirepass ${REDIS_PASSWORD}
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "--no-auth-warning", "ping"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -54,6 +57,8 @@ services:
     restart: always
     env_file:
       - .env
+    environment:
+      - TZ=${SERVER_TIMEZONE}
     command: uvicorn app.runtimes.webhook:create_app --host 0.0.0.0 --port 8000
     expose:
       - "8000"
@@ -64,7 +69,7 @@ services:
         condition: service_healthy
 
   caddy:
-    image: caddy:2.8
+    image: caddy:2.11.9
     restart: always
     ports:
       - "80:80"
@@ -79,7 +84,7 @@ services:
       - backend
 
 volumes:
-  postgres_data:
+  postgres_data_18:
   redis_data:
   caddy_data:
   caddy_config:

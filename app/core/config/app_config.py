@@ -4,14 +4,11 @@ from dataclasses import dataclass
 from functools import lru_cache
 
 import yaml
-from dotenv import load_dotenv
 from sqlalchemy.engine import URL
 
 from app.core.alerts import install_alert_handler
 
 ROOT_PATH = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(__file__))))
-dotenv_path = os.path.join(ROOT_PATH, '.env')
-load_dotenv(dotenv_path)
 
 
 @dataclass()
