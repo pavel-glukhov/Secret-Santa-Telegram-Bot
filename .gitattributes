@@ -1,4 +1,7 @@
-# shell scripts run in Linux containers and on the server: never CRLF,
-# also in a working copy on Windows (docker build copies it as is)
-*.sh text eol=lf
-Dockerfile text eol=lf
+# every text file uses LF, also in a working copy on Windows: shell scripts and
+# the Dockerfile run in Linux containers, and mixed endings make noisy diffs
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.ico binary
