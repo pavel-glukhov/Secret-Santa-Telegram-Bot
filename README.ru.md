@@ -11,10 +11,26 @@
 - KAZ
 - UK
 
-### Текущая версия: 0.4.2
+### Текущая версия: 0.5.0
 
 ---
 ## Changelog
+
+**v 0.5.0**
+* Состояния FSM хранятся в Redis: диалоги переживают перезапуск и деплой.
+* Пересмотрены все диалоги: ответы проверяются и обрезаются, «Назад» на
+  каждом шаге, меню завершают незаконченный диалог, бот сообщает, если
+  доступ к комнате пропал посреди диалога.
+* Жеребьёвка: повторный запуск задачи больше не устраивает вторую жеребьёвку,
+  результаты сохраняются одной транзакцией, завершённую комнату нельзя снова
+  активировать или запланировать.
+* Анонимный чат сообщает о недоставленных сообщениях; username обновляется из Telegram.
+* Переводы кэшируются в памяти; новые тексты на всех 4 языках.
+* Алерты администратору о критических ошибках, рабочие скрипты бэкапа,
+  Redis с AOF.
+* Docker: Python 3.14, PostgreSQL 18, Redis 8.12, Caddy 2.11; удалён
+  нерабочий вариант с Nginx (HTTPS обеспечивает Caddy).
+* Локальные проверки и тесты: `python scripts/check.py`.
 
 **v 0.4.3**
 - Обновлены диалоги
@@ -63,12 +79,13 @@
 
 ## Стек технологий
 
+- Python 3.14 (образ Docker; локально 3.12+)
 - Aiogram 3
 - FastAPI
 - SQLAlchemy 2
 - Alembic
-- PostgreSQL
-- Redis
+- PostgreSQL 18
+- Redis 8
 
 ## Возможности
 
@@ -127,6 +144,7 @@
 
 ```
 Если во время жеребьёвки недостаточно игроков, комнату можно активировать повторно.
+После жеребьёвки комната закрывается навсегда: её нельзя снова активировать или запланировать.
 ```
 
 ### 5. Общение
@@ -164,11 +182,13 @@
 |  | `REDIS_PORT` | Порт Redis                                                           | `6379` |                                                                                                                                         |
 |  | `REDIS_DB` | Номер базы Redis                                                     | `0` |                                                                                                                                         |
 |  | `REDIS_PASSWORD` | Пароль Redis                                                         | *(пусто)* | Если не используется                                                                                                                    |
-| **Webhook & SSL (Certbot)** | `DOMAIN_NAME` | Домен для webhook (без http/https)                                   | ❌ *нет* | Обязателен для webhook                                                                                                                  |
+| **Webhook & HTTPS (Caddy)** | `DOMAIN_NAME` | Домен для webhook (без http/https)                                   | ❌ *нет* | Обязателен для webhook                                                                                                                  |
 |  | `WEBHOOK_SECRET` | Секрет, который Telegram передаёт с каждым запросом webhook | *(пусто)* | Необязателен. 1–256 символов `A-Z a-z 0-9 _ -`; если задан, запросы без него отклоняются |
 |  | `EMAIL` | Email для Certbot                                                    | ❌ *нет* | Обязателен для webhook                                                                                                                  |
 | **System** | `SERVER_TIMEZONE` | Таймзона сервера                                                     | `Asia/Almaty` |                                                                                                                                         |
 |  | `BACKUP_ROOT` | Локальная папка для бекапов postgres и redis                         | `/var/backups/secret-santa-bot` |                                                                                                                      |
+|  | `BACKUP_KEEP_DAYS` | Сколько дней хранить локальные бекапы                          | `7` |                                                                                                                      |
+|  | `COMPOSE_FILE` | Compose-файл для `docker compose` и скриптов бекапа             | `docker-compose.yaml` | Например, `docker-compose_long_polling.yaml` для polling |
 
 
 ###  Подготовка
@@ -197,14 +217,14 @@ chmod +x setup.sh
   - ботов с низкой нагрузкой
   - серверов без домена
 
-**Запуск локально**
+**Запуск локально** (читает `.env` из папки проекта)
 ```bash
 python -m app.runtimes.polling
 ```
 
 **Запуск через Docker**
 ```bash
-docker-compose -f docker-compose_long_polling.yaml up
+docker compose -f docker-compose_long_polling.yaml up -d
 ```
 
 **Примечания**
@@ -229,7 +249,7 @@ docker-compose -f docker-compose_long_polling.yaml up
 Для локального тестирования webhook можно использовать туннель (например, `ngrok`).
 
 ```bash
-uvicorn app.runtimes.webhook:create_app --reload
+uvicorn app.runtimes.webhook:create_app --reload --env-file .env
 ```
 
 После этого пробросьте порт наружу и зарегистрируйте webhook на выданный HTTPS-URL.
@@ -287,9 +307,8 @@ Telegram → HTTPS → Caddy → backend
 
 | Режим           | Команда |
 |-----------------|---------|
-| Polling         | `docker-compose -f docker-compose_long_polling.yaml up` |
-| Webhook (Caddy) | `docker-compose up` |
-| Webhook (Nginx) | `chmod +x nginx-entrypoint.sh`<br/>`docker-compose up -f docker-compose_nginx.yaml up`|
+| Polling         | `docker compose -f docker-compose_long_polling.yaml up -d` |
+| Webhook (Caddy) | `docker compose up -d` |
 ---
 
 ## Установка Docker
@@ -343,24 +362,24 @@ python scripts/check.py --install-hook   # запускать проверки �
 
 ---
 
-## Резервное копирование
+## Данные, резервное копирование и алерты
 
-### Бэкап базы данных
+| Хранилище  | Что хранит                                                       |
+|------------|------------------------------------------------------------------|
+| PostgreSQL | пользователи, комнаты, пожелания, результаты жеребьёвок, сообщения |
+| Redis      | запланированные жеребьёвки, состояния FSM (незавершённые диалоги), переводы |
 
-```bash
-docker exec -t <container_name> pg_dump -U <username> <database_name> > <file_name>.sql
-```
-
-### Скрипты бэкапа
-
-Также доступны скрипты в каталоге:
-```
-deploy/backup
-```
-
-Рекомендуется:
-- запускать бэкапы по cron
-- хранить копии вне VPS
+- В продакшене состояния FSM хранятся в Redis: перезапуск или деплой не
+  прерывает диалоги пользователей. Незавершённые диалоги забываются через 7 дней.
+- Redis работает с AOF (`--appendonly yes`): при падении теряется не больше
+  секунды изменений.
+- `scripts/db_backup.sh`, `scripts/redis_backup.sh` и `scripts/rclone_sync.sh`
+  ежедневно копируют PostgreSQL и Redis (cron ставит `setup.sh`), хранят
+  локально `BACKUP_KEEP_DAYS` дней и выгружают копии в Google Drive.
+- Восстановление и переход PostgreSQL на новую мажорную версию:
+  [scripts/README.md](scripts/README.md) (на английском).
+- Алерты: критические ошибки бота (например, он не может запуститься) и
+  неудачные бэкапы приходят в `TELEGRAM_CHAT_ID`; один и тот же алерт — не чаще раза в час.
 
 ---
 

@@ -11,10 +11,25 @@ Supports 4 languages:
 - KAZ
 - UK
 
-### Current version: 0.4.2
+### Current version: 0.5.0
 
 ---
 ## Changelog
+
+**v 0.5.0**
+* FSM states are stored in Redis: dialogs survive restarts and deploys.
+* All dialogs reviewed: answers are validated and trimmed, "Back" on every
+  step, menus end unfinished dialogs, the bot reports when access to a room
+  was lost during a dialog.
+* Draw: a job run twice no longer makes a second draw, results are stored in
+  one transaction, a finished room cannot be reactivated or scheduled again.
+* Anonymous chat reports undelivered messages; usernames follow Telegram.
+* Translations are cached in memory; new texts in all 4 languages.
+* Alerts on critical errors to the administrator, working backup scripts,
+  Redis with AOF.
+* Docker: Python 3.14, PostgreSQL 18, Redis 8.12, Caddy 2.11; the broken
+  Nginx setup removed (Caddy handles HTTPS).
+* Local checks and tests: `python scripts/check.py`.
 
 **v 0.4.3**
 - Updated dialogues
@@ -63,12 +78,13 @@ Diagram: https://miro.com/app/board/uXjVNxWmMtE=/?share_link_id=603886678614
 
 ## Stack
 
+- Python 3.14 (Docker image; 3.12+ locally)
 - Aiogram 3
 - FastAPI
 - SQLAlchemy 2
 - Alembic
-- PostgreSQL
-- Redis
+- PostgreSQL 18
+- Redis 8
 
 ## Features
 
@@ -127,6 +143,7 @@ The room administrator cannot leave the room until management is transferred to 
 
 ```
 If there are not enough players during the draw, the room can be reactivated.
+After a draw the room is closed for good: it cannot be reactivated or scheduled again.
 ```
 
 ### 5. Communication
@@ -166,11 +183,13 @@ Create `.env` based on `.env.example`.
 |  | `REDIS_PORT` | Redis port                                                 | `6379` |                                                                                                                      |
 |  | `REDIS_DB` | Redis database index                                       | `0` |                                                                                                                      |
 |  | `REDIS_PASSWORD` | Redis password                                             | *(empty)* | If auth is disabled                                                                                                  |
-| **Webhook & SSL (Certbot)** | `DOMAIN_NAME` | Domain name for webhook (no http/https)                    | ❌ *none* | Required for webhook                                                                                                 |
+| **Webhook & HTTPS (Caddy)** | `DOMAIN_NAME` | Domain name for webhook (no http/https)                    | ❌ *none* | Required for webhook                                                                                                 |
 |  | `WEBHOOK_SECRET` | Secret Telegram sends with every webhook request | *(empty)* | Optional. 1–256 chars `A-Z a-z 0-9 _ -`; requests without it are rejected when set |
 |  | `EMAIL` | Email for SSL certificates                                 | ❌ *none* | Required for webhook                                                                                                 |
 | **System** | `SERVER_TIMEZONE` | Server timezone                                            | `Asia/Almaty` |                                                                                                                      |
 |  | `BACKUP_ROOT` | local folder for postgres and redis backups                | `/var/backups/secret-santa-bot` |                                                                                                                      |
+|  | `BACKUP_KEEP_DAYS` | days the local backups are kept                        | `7` |                                                                                                                      |
+|  | `COMPOSE_FILE` | compose file used by `docker compose` and the backup scripts | `docker-compose.yaml` | e.g. `docker-compose_long_polling.yaml` for polling |
 
 ### Preparation
 When using Docker, run first **setup.sh** to create the necessary directories for the local backup.
@@ -194,14 +213,14 @@ The bot supports two independent run modes. Choose the mode depending on traffic
   - low-traffic bots
   - private servers without a domain
 
-**Run locally**
+**Run locally** (reads `.env` from the project folder)
 ```bash
 python -m app.runtimes.polling
 ```
 
 **Run with Docker**
 ```bash
-docker-compose -f docker-compose_long_polling.yaml up
+docker compose -f docker-compose_long_polling.yaml up -d
 ```
 
 **Notes**
@@ -226,7 +245,7 @@ docker-compose -f docker-compose_long_polling.yaml up
 You can test webhook mode locally using a tunnel (for example, `ngrok`).
 
 ```bash
-uvicorn app.runtimes.webhook:create_app --reload
+uvicorn app.runtimes.webhook:create_app --reload --env-file .env
 ```
 
 Then expose the local port and register the webhook with the generated HTTPS URL.
@@ -284,9 +303,8 @@ Telegram → HTTPS → Caddy → backend
 
 | Runtime         | Command                                                 |
 |-----------------|---------------------------------------------------------|
-| Polling         | `docker-compose -f docker-compose_long_polling.yaml up` |
-| Webhook (Caddy) | `docker-compose up`                                     |
-| Webhook (Nginx) | `chmod +x nginx-entrypoint.sh`<br/>`docker-compose up -f docker-compose_nginx.yaml up`|
+| Polling         | `docker compose -f docker-compose_long_polling.yaml up -d` |
+| Webhook (Caddy) | `docker compose up -d`                                     |
 ---
 
 ## Docker Installation
@@ -340,24 +358,24 @@ The tests need neither PostgreSQL, Redis nor Telegram: they are emulated in-proc
 
 ---
 
-## Backups
+## Data, Backups and Alerts
 
-### Database Backup via Docker
+| Storage    | Contents                                                     |
+|------------|--------------------------------------------------------------|
+| PostgreSQL | users, rooms, wishes, draw results, messages                 |
+| Redis      | scheduled draws, FSM states (dialogs in progress), translations |
 
-```bash
-docker exec -t <container_name> pg_dump -U <username> <database_name> > <file_name>.sql
-```
-
-### Automated Backups
-
-You can also use scripts located in:
-```
-deploy/backup
-```
-
-Recommended:
-- Schedule backups via cron
-- Store backups outside the VPS
+- FSM states are kept in Redis in production: a restart or a deploy does not
+  interrupt the dialogs users are in. Unfinished dialogs expire after 7 days.
+- Redis runs with AOF (`--appendonly yes`): after a crash at most about one
+  second of changes is lost.
+- `scripts/db_backup.sh`, `scripts/redis_backup.sh` and `scripts/rclone_sync.sh`
+  back up PostgreSQL and Redis daily (cron, installed by `setup.sh`), keep
+  `BACKUP_KEEP_DAYS` days locally and copy the backups to Google Drive.
+- Restoring and upgrading PostgreSQL to a new major version:
+  [scripts/README.md](scripts/README.md).
+- Alerts: CRITICAL errors of the bot (for example, it cannot start) and failed
+  backups are sent to `TELEGRAM_CHAT_ID`; the same alert at most once an hour.
 
 ---
 
