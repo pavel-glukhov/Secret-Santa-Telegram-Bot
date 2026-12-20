@@ -2,6 +2,8 @@
 Input limits derived from the database schema, so that the bot rejects
 values the columns cannot hold instead of failing on INSERT/UPDATE.
 """
+import re
+
 from app.core.database.models import Room, User, WishRoom
 
 
@@ -14,3 +16,17 @@ ROOM_BUDGET_MAX_LENGTH = _max_length(Room, 'budget')
 WISH_MAX_LENGTH = _max_length(WishRoom, 'wish')
 FIRST_NAME_MAX_LENGTH = _max_length(User, 'first_name')
 LAST_NAME_MAX_LENGTH = _max_length(User, 'last_name')
+
+
+# Room numbers have ROOM_NUMBER_LENGTH (5-8) digits. Anything longer than 9
+# digits does not fit rooms.number (INTEGER) and fails the query in
+# PostgreSQL; str.isdigit() also accepts characters int() rejects ("²").
+ROOM_NUMBER_RE = re.compile(r'[0-9]{1,9}')
+
+
+def parse_room_number(text: str | None) -> int | None:
+    """The room number typed or sent by the client, None if it is not one."""
+    if text is None:
+        return None
+    text = text.strip()
+    return int(text) if ROOM_NUMBER_RE.fullmatch(text) else None

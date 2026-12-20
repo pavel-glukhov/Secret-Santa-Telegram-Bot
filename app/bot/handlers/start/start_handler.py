@@ -12,13 +12,14 @@ from app.bot.handlers.start.language import send_language_selection
 from app.bot.keyboards.common import create_common_keyboards
 from app.bot.languages.loader import resolve_language
 from app.bot.languages.schemes import TranslationMainSchema
+from app.bot.validation import parse_room_number
 from app.core.database.models import User
 from app.core.database.repo.users import UserRepo
 
 logger = logging.getLogger(__name__)
 router = Router()
 
-INVITATION_PAYLOAD_RE = re.compile(r'room_(\d+)')
+INVITATION_PAYLOAD_RE = re.compile(r'room_([0-9]+)')
 
 
 @router.message(CommandStart())
@@ -81,8 +82,9 @@ def check_payload(message: types.Message) -> dict | None:
     parts = (message.text or '').split(" ", maxsplit=1)
     if len(parts) == 2:
         match = INVITATION_PAYLOAD_RE.fullmatch(parts[1].strip())
-        if match:
-            return {'room_id': int(match.group(1))}
+        room_number = parse_room_number(match.group(1)) if match else None
+        if room_number is not None:
+            return {'room_id': room_number}
     return None
 
 

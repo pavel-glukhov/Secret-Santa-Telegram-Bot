@@ -19,6 +19,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.bot.validation import parse_room_number as parse_room_number_text
 from app.core.database.repo.game_result import GameResultRepo
 from app.core.database.repo.rooms import RoomRepo
 
@@ -31,8 +32,7 @@ def parse_room_number(callback_data: str | None) -> int | None:
     """Room number is the trailing ``_<digits>`` part of callback data."""
     if not callback_data or '_' not in callback_data:
         return None
-    candidate = callback_data.rsplit('_', 1)[-1]
-    return int(candidate) if candidate.isdigit() else None
+    return parse_room_number_text(callback_data.rsplit('_', 1)[-1])
 
 
 class RoomAccess(Filter):
@@ -72,7 +72,7 @@ class RoomAccess(Filter):
         if isinstance(event, CallbackQuery) and not self.room_from_state:
             return parse_room_number(event.data)
         value = (await state.get_data()).get('room_number')
-        return int(value) if value is not None and str(value).isdigit() else None
+        return parse_room_number_text(str(value)) if value is not None else None
 
     async def _check(self, session: AsyncSession, user_id: int, room_number: int) -> bool:
         rooms = RoomRepo(session)
