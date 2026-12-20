@@ -108,7 +108,7 @@ def _result_text(santa: Player, recipient: Player, room_name: str, budget: str) 
 
 async def _insufficient_number_players(room: Room, session) -> None:
     await RoomRepo(session).update(room.number, is_closed=True, closed_at=datetime.now(timezone.utc))
-    TaskScheduler().remove_task(room.number)
+    TaskScheduler().remove_room_tasks(room.number)
     logger.info(f'Insufficient number of players for the room [{room.number}]. The room was closed.')
 
     # The owner may have deleted the account (rooms.owner_id is SET NULL).

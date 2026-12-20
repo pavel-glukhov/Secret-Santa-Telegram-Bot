@@ -8,6 +8,17 @@ from app.core.scheduler import scheduler
 
 logger = logging.getLogger(__name__)
 
+# Jobs a room can have besides the draw itself.
+REMINDER = 'reminder'
+EXCHANGE = 'exchange'
+ROOM_TASK_KINDS = (REMINDER, EXCHANGE)
+
+
+def room_task_id(room_number: int, kind: str | None = None) -> str:
+    """The draw job has the room number as id (jobs stored by older versions
+    too); the other jobs of the room are '<room number>-<kind>'."""
+    return str(room_number) if kind is None else f'{room_number}-{kind}'
+
 
 class TaskScheduler:
     def __init__(self):
@@ -61,6 +72,14 @@ class TaskScheduler:
         :return: List of Job instances
         """
         return self.scheduler.get_jobs()
+
+    def remove_room_tasks(self, room_number: int) -> None:
+        """Remove the draw and every other job of the room."""
+        for task_id in (room_task_id(room_number),
+                        *(room_task_id(room_number, kind) for kind in ROOM_TASK_KINDS)):
+            if task := self.scheduler.get_job(task_id):
+                task.remove()
+                logger.info(f'The task [{task_id}] has been removed.')
 
     def remove_task(self, task_id: int) -> bool:
         """

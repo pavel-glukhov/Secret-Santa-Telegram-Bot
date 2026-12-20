@@ -51,7 +51,7 @@ async def process_delete_room(message: types.Message,
                                  cancel_keyboard(lang))
 
     if await RoomRepo(session).delete(room_number=room_number):
-        TaskScheduler().remove_task(room_number)
+        TaskScheduler().remove_room_tasks(room_number)
         logger.info(f'The user [{user_id}] removed the room [{room_number}]')
         text = texts.delete_room_second_msg
     else:
