@@ -37,7 +37,7 @@ async def show_room_menu(callback: types.CallbackQuery,
     room = await RoomRepo(session).get(room_number)
 
     if room.is_closed:
-        text, keyboard = await _closed_room_view(room, user_id, session, lang)
+        text, keyboard = await closed_room_view(room, user_id, session, lang)
     else:
         text, keyboard = await _open_room_view(room, user_id, session, lang)
     await callback.message.edit_text(text=text, reply_markup=keyboard)
@@ -87,7 +87,7 @@ async def _open_room_view(room: Room,
     return text, generate_inline_keyboard(keyboard)
 
 
-async def _closed_room_view(room: Room,
+async def closed_room_view(room: Room,
                             user_id: int,
                             session: AsyncSession,
                             lang: TranslationMainSchema) -> tuple[str, types.InlineKeyboardMarkup]:

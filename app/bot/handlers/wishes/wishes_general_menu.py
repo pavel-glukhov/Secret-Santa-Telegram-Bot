@@ -4,13 +4,15 @@ from aiogram import F, Router, types
 from aiogram.fsm.context import FSMContext
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.bot.utils import reply_text_too_long, safe_delete_message
-from app.bot.validation import WISH_MAX_LENGTH
+from app.bot.filters.rooms import RoomAccess, room_action
 from app.bot.formatting import format_html
-from app.bot.filters.rooms import RoomAccess
-from app.bot.keyboards.common import generate_inline_keyboard
+from app.bot.handlers.rooms.rooms_general_menu import closed_room_view, show_room_menu
+from app.bot.keyboards.common import back_keyboard, cancel_keyboard, generate_inline_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
+from app.bot.prompt import edit_prompt, start_flow
 from app.bot.states.wishes_states import ChangeWish
+from app.bot.utils import prompt_text_too_long, safe_delete_message
+from app.bot.validation import WISH_MAX_LENGTH
 from app.core.database.repo.rooms import RoomRepo
 from app.core.database.repo.wishes import WishRepo
 
@@ -18,85 +20,68 @@ logger = logging.getLogger(__name__)
 router = Router()
 
 
-@router.callback_query(F.data.startswith('room_show-wish'), RoomAccess('member'))
+@router.callback_query(room_action('show-wish'), RoomAccess('member'))
 async def show_wishes(callback: types.CallbackQuery,
                       session: AsyncSession,
                       lang: TranslationMainSchema,
                       room_number: int):
-    change_wish_button = lang.buttons.wishes_menu.change_wish
-    return_back_button = lang.buttons.return_back_button
-    keyboard_inline = generate_inline_keyboard(
-        {
-            change_wish_button: f"room_change-wish_{room_number}",
-            return_back_button: f"room_menu_{room_number}",
+    room = await RoomRepo(session).get(room_number)
+    wish = await WishRepo(session).get(callback.from_user.id, room_number)
 
-        }
+    keyboard = {}
+    if not room.is_closed:  # after the draw the wish has already been sent to the Santa
+        keyboard[lang.buttons.wishes_menu.change_wish] = f'room_change-wish_{room_number}'
+    keyboard[lang.buttons.return_back_button] = f'room_menu_{room_number}'
+
+    await callback.message.edit_text(
+        text=format_html(lang.messages.wishes_menu.your_wishes,
+                         wishes=wish or lang.formatter.wish_is_not_specified),
+        reply_markup=generate_inline_keyboard(keyboard),
     )
 
-    user_id = callback.message.chat.id
-    wishes = await WishRepo(session).get(user_id, room_number)
 
-    message_text = format_html(lang.messages.wishes_menu.your_wishes,
-        wishes=wishes or lang.formatter.wish_is_not_specified
-    )
-    await callback.message.edit_text(text=message_text,
-                            reply_markup=keyboard_inline)
-
-
-@router.callback_query(F.data.startswith('room_change-wish'), RoomAccess('member'))
+@router.callback_query(room_action('change-wish'), RoomAccess('member'))
 async def update_wishes(callback: types.CallbackQuery,
                         state: FSMContext,
+                        session: AsyncSession,
                         lang: TranslationMainSchema,
                         room_number: int):
-    await state.update_data(room_number=room_number)
+    if (await RoomRepo(session).get(room_number)).is_closed:
+        await show_room_menu(callback, session, lang, room_number)
+        return
 
-    cancel_button = lang.buttons.cancel_button
-    keyboard_inline = generate_inline_keyboard(
-        {cancel_button: 'cancel'}
-    )
-
-    message_text = lang.messages.wishes_menu.new_wishes
-
-    initial_bot_message = await callback.message.edit_text(
-        text=message_text,
-        reply_markup=keyboard_inline)
-
-    await state.update_data(bot_message_id=initial_bot_message)
-    await state.set_state(ChangeWish.waiting_for_wishes)
+    await start_flow(callback, state, ChangeWish.waiting_for_wishes,
+                     text=lang.messages.wishes_menu.new_wishes,
+                     reply_markup=cancel_keyboard(lang),
+                     room_number=room_number)
 
 
 @router.message(ChangeWish.waiting_for_wishes, F.text, RoomAccess('member'))
-async def process_updating_wishes(
-        message: types.Message,
-        state: FSMContext,
-        session: AsyncSession,
-        lang: TranslationMainSchema):
-    state_data = await state.get_data()
-    room_number = state_data['room_number']
-    bot_message = state_data['bot_message_id']
-    wish = message.text
-    user_id = message.chat.id
-
+async def process_updating_wishes(message: types.Message,
+                                  state: FSMContext,
+                                  session: AsyncSession,
+                                  lang: TranslationMainSchema):
+    wish = message.text.strip()
     await safe_delete_message(message, log_prefix="process_updating_wishes")
+
+    if not wish:
+        return await edit_prompt(state, message, lang.messages.wishes_menu.new_wishes, cancel_keyboard(lang))
     if len(wish) > WISH_MAX_LENGTH:
-        return await reply_text_too_long(bot_message, lang, WISH_MAX_LENGTH)
+        return await prompt_text_too_long(state, message, lang, WISH_MAX_LENGTH)
 
-    keyboard_inline = generate_inline_keyboard(
-        {
-            lang.buttons.return_back_button: f"room_menu_{room_number}",
-        }
-    )
-    await WishRepo(session).create_or_update_wish_for_room(
-        wish=wish,
-        user_id=user_id,
-        room_id=room_number
-    )
-
+    user_id = message.from_user.id
+    room_number = (await state.get_data())['room_number']
     room = await RoomRepo(session).get(room_number)
-    await state.clear()
 
-    message_text = format_html(lang.messages.wishes_menu.changed_wishes,
-        room_name=room.name, wish=wish
-    )
-    await bot_message.edit_text(text=message_text,
-                                reply_markup=keyboard_inline)
+    if room.is_closed:
+        # the draw took place while the wish was being typed: it used the old one
+        text, keyboard = await closed_room_view(room, user_id, session, lang)
+        await edit_prompt(state, message, text, keyboard)
+        await state.clear()
+        return
+
+    await WishRepo(session).create_or_update_wish_for_room(wish=wish, user_id=user_id, room_id=room_number)
+    await edit_prompt(state, message,
+                      format_html(lang.messages.wishes_menu.changed_wishes, room_name=room.name, wish=wish),
+                      back_keyboard(lang, f'room_menu_{room_number}'))
+    await state.clear()

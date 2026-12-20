@@ -7,7 +7,7 @@ from aiogram.exceptions import TelegramBadRequest
 from aiogram.fsm.context import FSMContext
 
 from app.bot.formatting import format_html
-from app.bot.keyboards.common import cancel_keyboard, generate_inline_keyboard
+from app.bot.keyboards.common import cancel_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
 from app.bot.prompt import edit_prompt
 
@@ -35,19 +35,6 @@ def to_user_timezone(datetime_obj: datetime, timezone_name: str | None) -> datet
     if timezone_name:
         return datetime_obj.astimezone(pytz.timezone(timezone_name))
     return datetime_obj
-
-
-async def reply_text_too_long(bot_message: types.Message,
-                              lang: TranslationMainSchema,
-                              max_length: int) -> None:
-    """
-    Tell the user that the text exceeds max_length; the FSM state is kept,
-    so the user can simply send a shorter text.
-    """
-    await bot_message.edit_text(
-        text=format_html(lang.messages.validation.text_too_long, max_length=max_length),
-        reply_markup=generate_inline_keyboard({lang.buttons.cancel_button: 'cancel'})
-    )
 
 
 async def prompt_text_too_long(state: FSMContext,
