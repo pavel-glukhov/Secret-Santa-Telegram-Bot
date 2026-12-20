@@ -11,6 +11,9 @@ from app.bot.loader import bot
 
 logger = logging.getLogger(__name__)
 
+# broadcaster starts at most 20 sends a second (Telegram allows about 30 to different users)
+SEND_INTERVAL = 0.05
+
 
 async def safe_send_message(user_id: int,
                             text: str,
@@ -103,10 +106,11 @@ async def broadcaster(list_users: list) -> int:
                     or 'text' not in user):
                 logger.error(f"Incorrect user data: {user}")
                 continue
-            tasks.append(safe_send_message(user_id=user['user_id'],
-                                           text=user['text'],
-                                           reply_markup=user.get('reply_markup')))
-            await asyncio.sleep(.05)  # 20 messages per second
+            # started now, not at gather: otherwise every send would start at once
+            tasks.append(asyncio.create_task(safe_send_message(user_id=user['user_id'],
+                                                               text=user['text'],
+                                                               reply_markup=user.get('reply_markup'))))
+            await asyncio.sleep(SEND_INTERVAL)
         results = await asyncio.gather(*tasks, return_exceptions=True)
         for result in results:
             if result is True:
