@@ -1,4 +1,3 @@
-import asyncio
 import logging
 import random
 from calendar import monthrange
@@ -251,7 +250,6 @@ async def _apply_draw_time(session: AsyncSession,
         date_time=draw_at,
         task_id=room_number,
         room_number=room_number,
-        semaphore=asyncio.Semaphore(1)
     )
     await RoomRepo(session).update(room_number, started_at=datetime.now())
     await state.clear()

@@ -1,16 +1,21 @@
-import asyncio
-import datetime
+"""
+The draw: when the scheduled time comes, every reachable member of the room
+becomes the Secret Santa of the next one in a random cycle and gets the
+recipient's details.
+"""
 import logging
 import random
+from dataclasses import dataclass
+from datetime import datetime, timezone
 
-from app.bot.formatting import format_html
-from app.bot.communication.forrmatter import message_formatter
-from app.bot.communication.telegram_messaging import (broadcaster,
-                                                      safe_send_message)
+from app.bot.communication.telegram_messaging import broadcaster, safe_send_message
 from app.bot.communication.users_checker import checking_user_is_active
+from app.bot.formatting import format_html
+from app.bot.handlers.formatters import get_full_name
 from app.bot.keyboards.common import generate_inline_keyboard
 from app.bot.languages.loader import language_return_dataclass
-from app.core.database.models import User
+from app.bot.languages.schemes import TranslationMainSchema
+from app.core.database.models import Room, User
 from app.core.database.repo.game_result import GameResultRepo
 from app.core.database.repo.rooms import RoomRepo
 from app.core.database.repo.wishes import WishRepo
@@ -20,151 +25,97 @@ from app.core.scheduler.operations import TaskScheduler
 
 logger = logging.getLogger(__name__)
 
+MIN_PLAYERS = 3
 
-class Person:
+
+@dataclass
+class Player:
+    user: User
+    wish: str | None
+    lang: TranslationMainSchema
+
+
+async def send_result_of_game(room_number: int, semaphore=None) -> None:
     """
-    Circular list for sending a random list of addresses
+    The job of a scheduled draw. semaphore is not used: it is accepted
+    because jobs stored by older versions pass it.
+
+    A room that is already closed or has results is skipped, so a job run
+    twice (restored after a restart, misfire) never makes a second draw.
     """
-    
-    def __init__(self, player: dict):
-        self.player = player
-        self.to_send = None
-    
-    def set_sender(self, player_to_send):
-        self.to_send = player_to_send
-
-
-async def creating_active_users_pool(
-        room_number, session, radis_client) -> list:
-    room_members = await RoomRepo(session).get_list_members(room_number)
-    row_list_players = [member for member in room_members]
-    verified_users_list = []
-    
-    for player in row_list_players:
-        is_active_user = await checking_user_is_active(player.user_id, session)
-        if is_active_user:
-            wish = await WishRepo(session).get(player.user_id, room_number)
-            player_information = {
-                'player_id': player.user_id,
-                'player_name': player.first_name,
-                'player_address': player.get_address(),
-                'player_first_name': player.first_name,
-                'player_last_name': player.last_name,
-                'player_contact_number': player.get_number(),
-                'player_wish': wish if wish is not None else None,
-                'player_language': await language_return_dataclass(radis_client, player.language)
-            }
-            
-            verified_users_list.append(player_information)
-        await asyncio.sleep(.05)  # 20 request per second
-    
-    return verified_users_list
-
-
-async def send_result_of_game(room_number,
-                              semaphore) -> None:
-    redis_client = get_redis_client()
-
     async with get_session() as session:
-        async with semaphore:
-            if not await RoomRepo(session).is_exists(room_number):
-                logger.warning(
-                    f'The draw for the room [{room_number}] was skipped: '
-                    f'the room does not exist anymore.'
-                )
-                return None
+        room = await RoomRepo(session).get(room_number)
+        if room is None:
+            logger.warning(f'The draw for the room [{room_number}] was skipped: the room does not exist anymore.')
+            return
+        if room.is_closed or await GameResultRepo(session).get_room_id_count(room_number) > 0:
+            logger.warning(f'The draw for the room [{room_number}] was skipped: it already took place.')
+            return
 
-            verified_users = await creating_active_users_pool(room_number, session, redis_client)
+        players = await _active_players(room, session)
+        if len(players) < MIN_PLAYERS:
+            await _insufficient_number_players(room, session)
+            return
 
-            if not _check_sending_capability(verified_users):
-                return await _insufficient_number_players(room_number, session)
+        pairs = draw_pairs(players)
+        await GameResultRepo(session).save_draw(
+            room, [(santa.user.user_id, recipient.user.user_id) for santa, recipient in pairs])
+        logger.info(f'The draw for the room [{room_number}] took place: {len(pairs)} players.')
 
-            data = await _prepare_data_to_send(verified_users, room_number, session)
-            await RoomRepo(session).update(room_number,
-                                           is_closed=True,
-                                           closed_at=datetime.datetime.now())
-
-            return await broadcaster(data)
-
-
-async def _prepare_data_to_send(
-        verified_users: list, room_number: int, session) -> list:
-    random.shuffle(verified_users)
-    persons = [Person(user) for user in verified_users]
-    persons[-1].set_sender(persons[0])
-    sending_data = []
-    
-    for index in range(len(persons) - 1):
-        persons[index].set_sender(persons[index + 1])
-    
-    for person in persons:
-        sender_id = person.player['player_id']
-        sender_name = person.player["player_name"]
-        recipient_id = person.to_send.player['player_id']
-        receiver_first_name = person.to_send.player["player_first_name"]
-        receiver_last_name = person.to_send.player["player_last_name"]
-        address_to_send = person.to_send.player['player_address']
-        phone_to_send = person.to_send.player['player_contact_number']
-        player_language = person.player['player_language']
-        
-        wish_to_send = (
-            person.to_send.player['player_wish']
-            if person.to_send.player['player_wish'] else ''
-        )
-        await GameResultRepo(session).insert(room_number,
-                                             recipient_id,
-                                             sender_id)
-        
-        message_text = message_formatter(sender_name,
-                                         receiver_first_name,
-                                         receiver_last_name,
-                                         address_to_send,
-                                         phone_to_send,
-                                         wish_to_send,
-                                         player_language)
-        sending_data.append(
-            {
-                'user_id': person.player['player_id'],
-                'text': message_text,
-                'reply_markup': generate_inline_keyboard(
-                    {player_language.buttons.menu: "start_menu"}
-                ),
-            }
-        )
-    return sending_data
+    await broadcaster([
+        {
+            'user_id': santa.user.user_id,
+            'text': _result_text(santa, recipient),
+            'reply_markup': generate_inline_keyboard({santa.lang.buttons.menu: 'start_menu'}),
+        }
+        for santa, recipient in pairs
+    ])
 
 
-def _check_sending_capability(verified_users):
-    count_verified_users = len(verified_users)
-    if count_verified_users < 3:
-        return False
-    return True
+def draw_pairs(players: list[Player]) -> list[tuple[Player, Player]]:
+    """(santa, recipient) pairs: one random cycle, nobody draws themselves."""
+    order = random.sample(players, len(players))
+    return [(santa, order[(index + 1) % len(order)]) for index, santa in enumerate(order)]
 
 
-async def _insufficient_number_players(room_number: int,
-                                       session) -> None:
+async def _active_players(room: Room, session) -> list[Player]:
+    """Members the bot can reach right now; the others take no part in the draw."""
+    redis_client = get_redis_client()
+    wishes = await WishRepo(session).get_room_wishes(room.number)
+    players = []
+    for member in await RoomRepo(session).get_list_members(room.number):
+        if await checking_user_is_active(member.user_id, session):
+            players.append(Player(user=member,
+                                  wish=wishes.get(member.user_id),
+                                  lang=await language_return_dataclass(redis_client, member.language)))
+    return players
 
-    room = await RoomRepo(session).get(room_number)
-    await RoomRepo(session).update(room_number,
-                                   is_closed=True,
-                                   closed_at=datetime.datetime.now())
-    TaskScheduler().remove_task(room_number)
+
+def _result_text(santa: Player, recipient: Player) -> str:
+    lang = santa.lang
+    user = recipient.user
+    return format_html(
+        lang.message_formatter.message_text,
+        sender_name=santa.user.first_name or santa.user.username or '',
+        full_name=get_full_name(user) or lang.formatter.name_is_not_specified,
+        address=user.get_address() or lang.message_formatter.address_is_not_specified,
+        number=user.get_number() or lang.message_formatter.number_is_not_specified,
+        receiver_wish=recipient.wish or lang.formatter.wish_is_not_specified,
+    )
+
+
+async def _insufficient_number_players(room: Room, session) -> None:
+    await RoomRepo(session).update(room.number, is_closed=True, closed_at=datetime.now(timezone.utc))
+    TaskScheduler().remove_task(room.number)
+    logger.info(f'Insufficient number of players for the room [{room.number}]. The room was closed.')
 
     # The owner may have deleted the account (rooms.owner_id is SET NULL).
     owner = await session.get(User, room.owner_id) if room.owner_id else None
-    if owner is not None:
-        app_language = await language_return_dataclass(get_redis_client(), owner.language)
-        keyboard_inline = {
-            app_language.buttons.menu: "start_menu",
-        }
-        message_text = format_html(app_language.result_mailing.message_text,
-            room_name=room.name
-        )
-        await safe_send_message(
-            user_id=owner.user_id,
-            text=message_text,
-            reply_markup=generate_inline_keyboard(keyboard_inline)
-        )
-
-    logger.info(f'Insufficient number of players '
-                f'for the room [{room_number}]. The task was removed.')
+    if owner is None:
+        return
+    lang = await language_return_dataclass(get_redis_client(), owner.language)
+    await safe_send_message(
+        user_id=owner.user_id,
+        text=format_html(lang.result_mailing.message_text, room_name=room.name),
+        reply_markup=generate_inline_keyboard({lang.buttons.menu: 'start_menu'}),
+    )

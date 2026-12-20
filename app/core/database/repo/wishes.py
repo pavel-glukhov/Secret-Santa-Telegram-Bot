@@ -40,6 +40,15 @@ class WishRepo:
                          exc_info=True)
             raise
 
+    async def get_room_wishes(self, room_id: int) -> dict[int, str]:
+        """Wishes of the members of the room with the number room_id, by user id."""
+        result = await self.session.execute(
+            select(WishRoom.user_id, WishRoom.wish)
+            .join(Room, WishRoom.room_id == Room.id)
+            .filter(Room.number == room_id)
+        )
+        return {user_id: wish for user_id, wish in result.all()}
+
     async def create_or_update_wish_for_room(self,
                                              wish: str,
                                              user_id: int,

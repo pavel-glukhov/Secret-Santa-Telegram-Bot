@@ -1,4 +1,6 @@
-from sqlalchemy import select
+from datetime import datetime, timezone
+
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -55,14 +57,27 @@ class GameResultRepo:
             return None
         return result.recipient
 
+    async def save_draw(self, room: Room, pairs: list[tuple[int, int]]) -> None:
+        """
+        Store the (sender_id, recipient_id) pairs of a draw and close the
+        room in one transaction: either the whole draw is stored or none.
+        """
+        self.session.add_all(
+            GameResult(room_id=room.id, sender_id=sender_id, recipient_id=recipient_id)
+            for sender_id, recipient_id in pairs
+        )
+        room.is_closed = True
+        room.closed_at = datetime.now(timezone.utc)
+        await self.session.commit()
+
     async def get_room_id_count(self, room_id: int) -> int:
-        """Get the count of rows with the specified room_id"""
+        """The number of draw results of the room with the number room_id."""
         result = await self.session.execute(
-            select(GameResult)
+            select(func.count(GameResult.id))
             .join(Room)
             .filter(Room.number == room_id)
         )
-        return len(result.scalars().all())
+        return result.scalar_one()
 
     async def get_sender(self, room_id: int, user_id: int) -> User | None:
         """Get result for specific user"""

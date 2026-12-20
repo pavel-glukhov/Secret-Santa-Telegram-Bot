@@ -10,41 +10,42 @@ from app.core.database.repo.users import UserRepo
 
 logger = logging.getLogger(__name__)
 
+MAX_ATTEMPTS = 3
+
 
 async def checking_user_is_active(user_id: int, session) -> bool:
     """
-    Checking if a bot was blocked by user
-    or user's chat is not existing by other reason.
+    Whether the bot can write to the user: the user has not blocked it and
+    the chat exists. A user who blocked the bot is disabled.
 
-    :param user_id: ID of the user to check.
-    :param session: Database session.
-    :return: True if the user is active, False otherwise.
+    Flood limits and network errors are temporary: the check is repeated,
+    so that a member does not drop out of the draw because of them.
     """
-    try:
-        await bot.send_chat_action(user_id, action='typing')
-    
-    except TelegramBadRequest as e:
-        logger.error(f"Target [ID:{user_id}]: checking is failed")
-        logger.error(f"user checker: {e.message}")
-        return False
-    
-    except TelegramForbiddenError:
-        logger.error(f"The bot was blocked by user [ID:{user_id}]")
-        await UserRepo(session).disable_user(user_id)
-        return False
-    
-    except TelegramRetryAfter as e:
-        logger.error(
-            f"Target [ID:{user_id}]: Flood limit is exceeded. Sleep {e.retry_after} seconds.")
-        await asyncio.sleep(e.retry_after)
-        return False
-    
-    except ClientError:
-        logger.error(f"Target [ID:{user_id}]: Network error occurred.")
-        await asyncio.sleep(5)
-        return False
-    
-    except TelegramAPIError:
-        logger.exception(f"Target [ID:{user_id}]: checking is failed")
-        return False
-    return True
+    for attempt in range(1, MAX_ATTEMPTS + 1):
+        try:
+            await bot.send_chat_action(user_id, action='typing')
+            return True
+
+        except TelegramForbiddenError:
+            logger.info(f"The bot was blocked by user [ID:{user_id}]")
+            await UserRepo(session).disable_user(user_id)
+            return False
+
+        except TelegramBadRequest as e:
+            logger.warning(f"Target [ID:{user_id}]: checking failed: {e.message}")
+            return False
+
+        except TelegramRetryAfter as e:
+            logger.warning(f"Target [ID:{user_id}]: flood limit, retry in {e.retry_after} s")
+            await asyncio.sleep(e.retry_after)
+
+        except ClientError:
+            logger.warning(f"Target [ID:{user_id}]: network error (attempt {attempt})")
+            await asyncio.sleep(2 ** attempt)
+
+        except TelegramAPIError:
+            logger.exception(f"Target [ID:{user_id}]: checking failed")
+            return False
+
+    logger.error(f"Target [ID:{user_id}]: not reachable after {MAX_ATTEMPTS} attempts")
+    return False
