@@ -33,8 +33,8 @@ Role = Literal['owner', 'member', 'participant']
 def room_action(action: str):
     """Callback filter for ``room_<action>_<room number>`` and nothing else.
 
-    A prefix match would also take other actions sharing the prefix
-    (``room_closed-con-san`` / ``room_closed-con-san_no_ed``).
+    A prefix match would also take any other action starting with the same
+    text, and callback data with extra parts before the room number.
     """
     return F.data.regexp(rf'^room_{re.escape(action)}_[0-9]+$')
 

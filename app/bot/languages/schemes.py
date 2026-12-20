@@ -176,12 +176,14 @@ class MessageToRecipient(BaseModel):
     first_msg: str
     msg_was_sent: str
     msg_text: str
+    msg_not_delivered: str
 
 
 class MessageToSender(BaseModel):
     first_msg: str
     msg_was_sent: str
     msg_text: str
+    msg_not_delivered: str
 
 
 class CommunicationMenu(BaseModel):
