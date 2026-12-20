@@ -16,6 +16,22 @@ Supports 4 languages:
 ---
 ## Changelog
 
+**v 0.6.0 (in development)**
+* Delivery mode of a room: gifts are sent by post or handed over in person;
+  chosen when the room is created, changeable in the settings until the draw.
+  Address and phone are asked for only when gifts are sent by post.
+* Members are told when the draw is scheduled or moved; a day before the draw
+  the players who have not filled in everything get a reminder, the owner
+  gets a summary "X of Y are ready".
+* Gift day: the owner picks the day the gifts are given; it is shown in the
+  room and in the draw result, every Santa is reminded two days before.
+* Owner tools: notices when someone joins or leaves the room, readiness marks
+  in the member list, removing a player before the draw.
+* After the draw players mark the gift as sent and received, the owner sees
+  the progress and reveals the Santas (once, manually).
+* Draws missed while the bot was down run when it starts again.
+* All texts rewritten in the 4 languages.
+
 **v 0.5.0**
 * FSM states are stored in Redis: dialogs survive restarts and deploys.
 * All dialogs reviewed: answers are validated and trimmed, "Back" on every
@@ -94,6 +110,7 @@ Diagram: https://miro.com/app/board/uXjVNxWmMtE=/?share_link_id=603886678614
     - When creating, you need to specify:
         - **Room name**
         - **Budget for your group of players**
+        - **How the gifts are given**: sent by post or handed over in person
         - **Your gift wishes**
 
 ```
@@ -104,7 +121,7 @@ The USER_ROOMS_LIMIT environment variable sets the limit on the number of rooms 
 When a room is created, a random unique number is generated, its length is set by the ROOM_NUMBER_LENGTH parameter.
 ```
 
-### 2. Joining an existing room by room ID
+### 2. Joining an existing room by room ID or invitation link
 
 ### 3. Managing your profile
 
@@ -118,6 +135,7 @@ When a room is created, a random unique number is generated, its length is set b
 
 ```
 Address and phone number are encrypted in the database using the Fernet algorithm for security.
+They are needed only in rooms where gifts are sent by post.
 ```
 
 ### 4. Room management
@@ -126,16 +144,19 @@ Address and phone number are encrypted in the database using the Fernet algorith
     - **Leave room**
     - **Change wishes**
 - Room management menu for the owner:
-    - **Start game** – allows setting the distribution time
+    - **Start game** – allows setting the draw time
         - **Set time zone** – Set time zone for a specific region
     - **Change wishes**
-    - **Participant list**
+    - **Participant list** – ✅/⚠️ marks show who has filled in everything their Santa needs
+        - **Remove a player** – until the draw; the player is told
     - **Invite friend**
     - **Settings**
-        - **Delete room**
         - **Change room name**
-        - **Change owner**
         - **Change room budget**
+        - **Change how the gifts are given** – until the draw
+        - **Gift day** – the day the gifts are given, not before the draw
+        - **Change owner**
+        - **Delete room**
 
 ```
 The room administrator cannot leave the room until management is transferred to someone else. A room can only be permanently deleted.
@@ -146,7 +167,22 @@ If there are not enough players during the draw, the room can be reactivated.
 After a draw the room is closed for good: it cannot be reactivated or scheduled again.
 ```
 
-### 5. Communication
+### 5. Notifications and reminders
+
+- Members are told the day of the draw when it is scheduled or moved (the exact time stays a surprise).
+- A day before the draw the players who have not filled in their wishes, address or phone get a reminder;
+  the owner gets a summary "X of Y are ready".
+- Two days before the gift day every Santa is reminded about the gift.
+- The owner is told when someone joins or leaves the room.
+
+### 6. After the draw
+
+- Every Santa gets the recipient's name, wishes and, when gifts are sent by post, address and phone.
+- Players mark the gift as **sent** (or handed over) and **received**; the other side is told.
+- The owner sees the progress and can **reveal the Santas**: once, after a confirmation,
+  every player learns who their Secret Santa was.
+
+### 7. Communication
 
 After the roles are drawn in the game, two options become available in rooms allowing anonymous communication between
 the recipient and the sender through the bot.
@@ -362,8 +398,8 @@ The tests need neither PostgreSQL, Redis nor Telegram: they are emulated in-proc
 
 | Storage    | Contents                                                     |
 |------------|--------------------------------------------------------------|
-| PostgreSQL | users, rooms, wishes, draw results, messages                 |
-| Redis      | scheduled draws, FSM states (dialogs in progress), translations |
+| PostgreSQL | users, rooms, wishes, draw results and gift marks, messages  |
+| Redis      | scheduled draws and reminders, FSM states (dialogs in progress), translations |
 
 - FSM states are kept in Redis in production: a restart or a deploy does not
   interrupt the dialogs users are in. Unfinished dialogs expire after 7 days.
