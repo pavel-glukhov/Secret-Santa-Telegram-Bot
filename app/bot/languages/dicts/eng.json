@@ -21,7 +21,7 @@
       "profile_menu": {
         "main_menu": {
           "menu_message": "👤 <b>Your profile</b>\n\n{user_information}\n🔒 Your address and phone number are stored encrypted. Only your Secret Santa will see them — and only after the draw.",
-          "profile_edit_message": "What would you like to change?"
+          "profile_edit_message": "✏️ <b>Edit your profile</b>\n\nChoose what you'd like to change. Your Secret Santa will need these details to send you a gift 🎁"
         },
         "change_address": {
           "change_address_first_msg": "🏠 Where should Santa send your gift? Send your full address in one message:\n\n— country, region, city\n— street, building, apartment\n— floor and door code, if needed\n— postal code\n\n<i>For example: United Kingdom, London, 221B Baker Street, Flat 2, NW1 6XE</i>",
@@ -70,7 +70,7 @@
           "change_owner_room_second_msg": "👑 Done! <b>{new_owner}</b> now runs the room."
         },
         "settings_menu": {
-          "main_menu": "⚙️ <b>Settings of “{room_name}”</b> ({room_number})"
+          "main_menu": "⚙️ <b>Settings of “{room_name}”</b> ({room_number})\n\nHere you can rename the room, change the budget, hand it over to another player or delete it."
         },
         "create_new_room": {
           "limit": "😔 <b>You can't create another room</b>\n\nYou can own up to {maximal_count_rooms} rooms at a time.",
@@ -166,17 +166,17 @@
       "confirm_button": "Yes, delete",
       "profile_menu": {
         "change_profile": "✏️ Edit profile",
-        "profile_edit_name": "👤 Name",
-        "profile_edit_address": "🏠 Address",
-        "profile_edit_number": "📞 Phone",
-        "change_time_zone": "🌍 Time zone",
-        "profile_edit_delete_all": "🗑 Delete my data",
-        "change_language": "🇰🇿 Language"
+        "profile_edit_name": "👤 Change your name",
+        "profile_edit_address": "🏠 Change your address",
+        "profile_edit_number": "📞 Change your phone number",
+        "change_time_zone": "🌍 Change your time zone",
+        "profile_edit_delete_all": "🗑 Delete all my data",
+        "change_language": "🇰🇿 Change the bot language"
       },
       "room_menu": {
         "main_buttons": {
           "menu": "◀️ Menu",
-          "return_to_room_menu": "◀️ Back to room",
+          "return_to_room_menu": "◀️ Back to the room",
           "root_menu": "◀️ Main menu"
         },
         "user_room_buttons": {
@@ -184,7 +184,7 @@
           "room_exit": "🚪 Leave room",
           "start_game": "🎲 Schedule the draw",
           "started_game": "✅ Draw scheduled",
-          "room_member_list": "👥 Players",
+          "room_member_list": "👥 List of players",
           "configuration": "⚙️ Settings",
           "room_activate": "🔄 Reopen room",
           "room_closed_con_san": "🎅 Message my Santa",
@@ -192,8 +192,8 @@
           "invite_friend": "➕ Invite a friend"
         },
         "config_menu": {
-          "room_change_name": "✏️ Name",
-          "room_change_budget": "💰 Budget",
+          "room_change_name": "✏️ Rename the room",
+          "room_change_budget": "💰 Change the budget",
           "room_change_owner": "👑 Hand over the room",
           "room_delete": "🗑 Delete room"
         },
@@ -203,7 +203,7 @@
       },
       "game_menu": {
         "room_change_game_dt": "📅 Change time",
-        "change_time_zone": "🌍 Time zone"
+        "change_time_zone": "🌍 Change your time zone"
       },
       "wishes_menu": {
         "change_wish": "✏️ Edit wishes"

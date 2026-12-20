@@ -21,7 +21,7 @@
       "profile_menu": {
         "main_menu": {
           "menu_message": "👤 <b>Твій профіль</b>\n\n{user_information}\n🔒 Адреса й телефон зберігаються в зашифрованому вигляді. Їх побачить лише твій Таємний Санта — і лише після жеребкування.",
-          "profile_edit_message": "Що змінимо?"
+          "profile_edit_message": "✏️ <b>Редагування профілю</b>\n\nОбери, що хочеш змінити. Ці дані знадобляться твоєму Таємному Санті, щоб надіслати тобі подарунок 🎁"
         },
         "change_address": {
           "change_address_first_msg": "🏠 Куди Санті надіслати подарунок? Напиши повну адресу одним повідомленням:\n\n— країна, область, місто\n— вулиця, будинок, квартира\n— поверх і код домофона, якщо потрібно\n— індекс\n\n<i>Наприклад: Україна, Київська обл., м. Бровари, вул. Садова, буд. 9, кв. 99, поверх 5, 07400</i>",
@@ -70,7 +70,7 @@
           "change_owner_room_second_msg": "👑 Готово! Тепер кімнатою керує <b>{new_owner}</b>."
         },
         "settings_menu": {
-          "main_menu": "⚙️ <b>Налаштування кімнати «{room_name}»</b> ({room_number})"
+          "main_menu": "⚙️ <b>Налаштування кімнати «{room_name}»</b> ({room_number})\n\nТут можна перейменувати кімнату, змінити бюджет, передати її іншому учаснику або видалити."
         },
         "create_new_room": {
           "limit": "😔 <b>Ще одну кімнату створити не вийде</b>\n\nОдночасно можна володіти щонайбільше {maximal_count_rooms} кімнатами.",
@@ -166,17 +166,17 @@
       "confirm_button": "Так, видалити",
       "profile_menu": {
         "change_profile": "✏️ Змінити профіль",
-        "profile_edit_name": "👤 Ім'я та прізвище",
-        "profile_edit_address": "🏠 Адреса",
-        "profile_edit_number": "📞 Телефон",
-        "change_time_zone": "🌍 Часовий пояс",
-        "profile_edit_delete_all": "🗑 Видалити мої дані",
-        "change_language": "🇰🇿 Мова бота"
+        "profile_edit_name": "👤 Змінити ім'я та прізвище",
+        "profile_edit_address": "🏠 Змінити адресу",
+        "profile_edit_number": "📞 Змінити номер телефону",
+        "change_time_zone": "🌍 Змінити часовий пояс",
+        "profile_edit_delete_all": "🗑 Видалити всі мої дані",
+        "change_language": "🇰🇿 Змінити мову бота"
       },
       "room_menu": {
         "main_buttons": {
           "menu": "◀️ До меню",
-          "return_to_room_menu": "◀️ До кімнати",
+          "return_to_room_menu": "◀️ Повернутися до кімнати",
           "root_menu": "◀️ Головне меню"
         },
         "user_room_buttons": {
@@ -184,7 +184,7 @@
           "room_exit": "🚪 Вийти з кімнати",
           "start_game": "🎲 Призначити жеребкування",
           "started_game": "✅ Жеребкування призначене",
-          "room_member_list": "👥 Учасники",
+          "room_member_list": "👥 Список учасників",
           "configuration": "⚙️ Налаштування",
           "room_activate": "🔄 Активувати кімнату",
           "room_closed_con_san": "🎅 Написати Санті",
@@ -192,9 +192,9 @@
           "invite_friend": "➕ Запросити друга"
         },
         "config_menu": {
-          "room_change_name": "✏️ Назва",
-          "room_change_budget": "💰 Бюджет",
-          "room_change_owner": "👑 Передати кімнату",
+          "room_change_name": "✏️ Змінити назву кімнати",
+          "room_change_budget": "💰 Змінити бюджет",
+          "room_change_owner": "👑 Передати кімнату іншому",
           "room_delete": "🗑 Видалити кімнату"
         },
         "subscribe": {
@@ -203,7 +203,7 @@
       },
       "game_menu": {
         "room_change_game_dt": "📅 Змінити час",
-        "change_time_zone": "🌍 Часовий пояс"
+        "change_time_zone": "🌍 Змінити часовий пояс"
       },
       "wishes_menu": {
         "change_wish": "✏️ Змінити побажання"

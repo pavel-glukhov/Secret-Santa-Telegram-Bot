@@ -21,7 +21,7 @@
       "profile_menu": {
         "main_menu": {
           "menu_message": "👤 <b>Сенің профилің</b>\n\n{user_information}\n🔒 Мекенжай мен телефон шифрланып сақталады. Оларды тек сенің Құпия Сантаң көреді — онда да жеребеден кейін ғана.",
-          "profile_edit_message": "Нені өзгертеміз?"
+          "profile_edit_message": "✏️ <b>Профильді өңдеу</b>\n\nНені өзгерткің келетінін таңда. Бұл деректер Құпия Сантаңа саған сыйлық жіберу үшін керек болады 🎁"
         },
         "change_address": {
           "change_address_first_msg": "🏠 Санта сыйлықты қайда жіберсін? Толық мекенжайыңды бір хабарламамен жаз:\n\n— ел, облыс, қала\n— көше, үй, пәтер\n— қабат және домофон коды, қажет болса\n— пошта индексі\n\n<i>Мысалы: Қазақстан, Алматы қ., Абай даңғылы, 10-үй, 25-пәтер, 5-қабат, 050000</i>",
@@ -70,7 +70,7 @@
           "change_owner_room_second_msg": "👑 Дайын! Енді бөлмені <b>{new_owner}</b> басқарады."
         },
         "settings_menu": {
-          "main_menu": "⚙️ <b>«{room_name}» бөлмесінің баптаулары</b> ({room_number})"
+          "main_menu": "⚙️ <b>«{room_name}» бөлмесінің баптаулары</b> ({room_number})\n\nМұнда бөлменің атауын, бюджетін өзгертуге, оны басқа қатысушыға беруге немесе жоюға болады."
         },
         "create_new_room": {
           "limit": "😔 <b>Тағы бір бөлме ашу мүмкін емес</b>\n\nБір мезгілде ең көбі {maximal_count_rooms} бөлмеге ие бола аласың.",
@@ -166,17 +166,17 @@
       "confirm_button": "Иә, жою",
       "profile_menu": {
         "change_profile": "✏️ Профильді өзгерту",
-        "profile_edit_name": "👤 Аты-жөні",
-        "profile_edit_address": "🏠 Мекенжай",
-        "profile_edit_number": "📞 Телефон",
-        "change_time_zone": "🌍 Уақыт белдеуі",
-        "profile_edit_delete_all": "🗑 Деректерімді өшіру",
-        "change_language": "🇰🇿 Бот тілі"
+        "profile_edit_name": "👤 Аты-жөнін өзгерту",
+        "profile_edit_address": "🏠 Мекенжайды өзгерту",
+        "profile_edit_number": "📞 Телефон нөмірін өзгерту",
+        "change_time_zone": "🌍 Уақыт белдеуін өзгерту",
+        "profile_edit_delete_all": "🗑 Барлық деректерімді өшіру",
+        "change_language": "🇰🇿 Бот тілін ауыстыру"
       },
       "room_menu": {
         "main_buttons": {
           "menu": "◀️ Мәзірге",
-          "return_to_room_menu": "◀️ Бөлмеге",
+          "return_to_room_menu": "◀️ Бөлмеге оралу",
           "root_menu": "◀️ Басты мәзір"
         },
         "user_room_buttons": {
@@ -184,7 +184,7 @@
           "room_exit": "🚪 Бөлмеден шығу",
           "start_game": "🎲 Жеребені белгілеу",
           "started_game": "✅ Жеребе белгіленді",
-          "room_member_list": "👥 Қатысушылар",
+          "room_member_list": "👥 Қатысушылар тізімі",
           "configuration": "⚙️ Баптаулар",
           "room_activate": "🔄 Бөлмені қайта ашу",
           "room_closed_con_san": "🎅 Сантаға жазу",
@@ -192,9 +192,9 @@
           "invite_friend": "➕ Досыңды шақыру"
         },
         "config_menu": {
-          "room_change_name": "✏️ Атауы",
-          "room_change_budget": "💰 Бюджет",
-          "room_change_owner": "👑 Бөлмені беру",
+          "room_change_name": "✏️ Бөлме атауын өзгерту",
+          "room_change_budget": "💰 Бюджетті өзгерту",
+          "room_change_owner": "👑 Бөлмені басқаға беру",
           "room_delete": "🗑 Бөлмені жою"
         },
         "subscribe": {
@@ -203,7 +203,7 @@
       },
       "game_menu": {
         "room_change_game_dt": "📅 Уақытты өзгерту",
-        "change_time_zone": "🌍 Уақыт белдеуі"
+        "change_time_zone": "🌍 Уақыт белдеуін өзгерту"
       },
       "wishes_menu": {
         "change_wish": "✏️ Тілекті өзгерту"
