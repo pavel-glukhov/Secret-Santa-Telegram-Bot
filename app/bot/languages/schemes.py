@@ -177,8 +177,20 @@ class StartGame(BaseModel):
     draw_rescheduled_notice: str
 
 
+class DrawReminder(BaseModel):
+    member_reminder: str
+    missing_wish: str
+    missing_address: str
+    missing_number: str
+    owner_summary: str
+    owner_others_missing: str
+    owner_self_missing: str
+    owner_all_ready: str
+
+
 class GameMenu(BaseModel):
     start_game: StartGame
+    draw_reminder: DrawReminder
 
 
 class WishesMenu(BaseModel):

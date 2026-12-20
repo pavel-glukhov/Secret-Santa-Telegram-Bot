@@ -11,6 +11,7 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 from dateutil.relativedelta import relativedelta
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.bot.communication.draw_reminder import schedule_draw_reminder
 from app.bot.communication.telegram_messaging import broadcaster
 from app.bot.formatting import format_html
 from app.bot.filters.rooms import RoomAccess, room_action
@@ -263,6 +264,7 @@ async def _apply_draw_time(session: AsyncSession,
         task_id=room_number,
         room_number=room_number,
     )
+    schedule_draw_reminder(room_number, job.next_run_time)
     await RoomRepo(session).update(room_number, started_at=datetime.now())
     await state.clear()
 

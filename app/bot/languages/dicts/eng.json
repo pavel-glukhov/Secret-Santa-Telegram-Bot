@@ -148,6 +148,16 @@
           "draw_scheduled_notice": "📅 <b>The draw is scheduled!</b>\n\nIn room <b>{room_name}</b> it takes place on <b>{date}</b> — that day the bot will tell you who you're giving a gift to 🎁\n\nMeanwhile, check that your profile has your address and phone number, and the room has your wishes.",
           "draw_scheduled_notice_in_person": "📅 <b>The draw is scheduled!</b>\n\nIn room <b>{room_name}</b> it takes place on <b>{date}</b> — that day the bot will tell you who you're giving a gift to 🎁\n\nMeanwhile, check that the room has your wishes.",
           "draw_rescheduled_notice": "📅 <b>The draw has been moved</b>\n\nIn room <b>{room_name}</b> it now takes place on <b>{date}</b> — that day the bot will tell you who you're giving a gift to 🎁"
+        },
+        "draw_reminder": {
+          "member_reminder": "⏰ <b>Less than a day until the draw!</b>\n\nIn room <b>{room_name}</b> your Santa is still missing:\n{missing}\n\nFill it in now — after the draw your Santa gets only what's already there.",
+          "missing_wish": "🎁 your gift wishes",
+          "missing_address": "🏠 your delivery address",
+          "missing_number": "📞 your phone number",
+          "owner_summary": "⏰ <b>Less than a day until the draw</b>\n\nIn room <b>{room_name}</b> <b>{ready}</b> of <b>{total}</b> players are ready.",
+          "owner_others_missing": "Not done yet:\n{names}\nThe bot has already reminded them.",
+          "owner_self_missing": "You're still missing:\n{missing}",
+          "owner_all_ready": "⏰ <b>Less than a day until the draw</b>\n\nIn room <b>{room_name}</b> everyone is ready — {total} of {total} 🎄 Now just wait!"
         }
       },
       "wishes_menu": {
