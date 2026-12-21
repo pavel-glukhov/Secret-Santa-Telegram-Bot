@@ -4,17 +4,33 @@ of the day, each draw run by the scheduler of the running bot when its time
 comes (not started by the test). Then every pair talks anonymously and the
 administrator sends a broadcast to everybody.
 
+Besides the ordinary rooms there are rooms where Telegram does not let every
+message through, to see how the bot copes (PROBLEM_ROOMS):
+
+    blocked         two players blocked the bot, one deleted the account: the draw
+                    goes on without them, the owner is told who was left out
+    too_few         two of four players blocked the bot: fewer than three can be
+                    reached, the room is closed and the owner is told
+    owner_blocked   the owner blocked the bot: the players draw, nobody is told;
+                    after the draw a Santa blocks the bot and the recipient's
+                    message to the Santa is reported as not delivered
+    send_errors     the results meet 429, 502 twice, 403 and 400: the first two
+                    are retried and delivered, the other two players find the
+                    recipient in the room menu
+    check_errors    the check before the draw meets 429 and 500: both players
+                    must stay in the draw
+
     python scripts/e2e.py load                       (a clean stack, then this scenario)
 
 Settings (environment variables):
 
-    E2E_LOAD_ROOMS        number of rooms, 5 by default
-    E2E_LOAD_FIRST_MIN    minutes from the scheduling to the first draw, 3
-    E2E_LOAD_SPREAD_MIN   the draws are spread over this many minutes, 12;
+    E2E_LOAD_ROOMS        number of ordinary rooms, 5 by default
+    E2E_LOAD_FIRST_MIN    minutes from the scheduling to the first draw, 4
+    E2E_LOAD_SPREAD_MIN   the draws are spread over this many minutes, 15;
                           720 spreads them over 12 hours ("during the day")
     E2E_LOAD_SEED         seed of the random sizes and times, 2026
 
-The first two rooms always draw at the same minute: two draws at once.
+Two rooms always draw at the same minute: two draws at once.
 """
 import json
 import os
@@ -25,19 +41,31 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from e2e.driver import User, in_bot, last_seq, sql, status
+import pytest
+
+from e2e.driver import User, fail_next, in_bot, last_seq, sql, status
 
 ROOMS = int(os.environ.get("E2E_LOAD_ROOMS", "5"))
-FIRST_MIN = int(os.environ.get("E2E_LOAD_FIRST_MIN", "3"))
-SPREAD_MIN = int(os.environ.get("E2E_LOAD_SPREAD_MIN", "12"))
+FIRST_MIN = int(os.environ.get("E2E_LOAD_FIRST_MIN", "4"))
+SPREAD_MIN = int(os.environ.get("E2E_LOAD_SPREAD_MIN", "15"))
 SEED = int(os.environ.get("E2E_LOAD_SEED", "2026"))
 MIN_SIZE, MAX_SIZE = 3, 10
+# kind of a problem room: its size
+PROBLEM_ROOMS = {"blocked": 6, "too_few": 4, "owner_blocked": 5, "send_errors": 6, "check_errors": 4}
 # a draw must start this soon after its time, and all its results be sent
 DRAW_LATENESS = 90
 ADMIN_ID = 5000005  # TELEGRAM_CHAT_ID of the e2e stack (e2e/setup.py)
 LANGUAGES = ("ENG", "RU", "ENG", "UK", "KAZ")
+DICTS = Path(__file__).resolve().parents[2] / "app" / "bot" / "languages" / "dicts"
 FIRST_NAMES = ("Olivia", "Liam", "Emma", "Noah", "Amelia", "Oliver", "Sophia", "Elijah", "Mia", "Lucas",
                "Harper", "Mason", "Evelyn", "Logan", "Abigail", "Ethan", "Ella", "Jacob", "Scarlett", "Aiden")
+# what Telegram answers to the users the test makes unreachable
+BLOCKED = (403, "Forbidden: bot was blocked by the user")
+DEACTIVATED = (403, "Forbidden: user is deactivated")
+CHAT_NOT_FOUND = (400, "Bad Request: chat not found")
+BAD_GATEWAY = (502, "Bad Gateway")
+SERVER_ERROR = (500, "Internal Server Error")
+TOO_MANY = (429, "Too Many Requests: retry after 2")
 
 rng = random.Random(SEED)
 
@@ -49,6 +77,7 @@ class Room:
     owner: User
     players: list[User]
     delivery: str
+    kind: str = "ordinary"
     number: int = 0
     typed_time: str = ""
     draw_epoch: float = 0.0
@@ -59,7 +88,14 @@ class Room:
         return [self.owner, *self.players]
 
 
-state: dict = {"rooms": [], "users": {}, "report": {}}
+state: dict = {
+    "rooms": [], "users": {}, "report": {},
+    # users the test made unreachable: Telegram errors to them are expected
+    "troubled": set(),
+    # users who have the bot blocked right now
+    "blocked_now": set(),
+    "relayed": 0,
+}
 
 
 def wait_for(check, timeout: float, message: str, poll: float = 0.5):
@@ -98,8 +134,40 @@ def results_of(room: Room) -> list[tuple[int, int]]:
     return [(int(s), int(r)) for s, r in rows]
 
 
+def is_active(user: User) -> bool:
+    return sql(f"select is_active from users where user_id = {user.id}") != [["f"]]
+
+
 def name_of(user: User) -> str:
     return user.profile["first_name"]
+
+
+def phrase(user: User, path: str) -> str:
+    """
+    The longest fixed part of a text of the bot in the user's language (the
+    text between its placeholders), e.g. phrase(user, "result_mailing.left_out").
+    """
+    code = {"ENG": "eng", "RU": "ru", "UK": "uk", "KAZ": "kaz"}[user.language]
+    text = json.loads((DICTS / f"{code}.json").read_text(encoding="utf-8"))[code]
+    for key in path.split("."):
+        text = text[key]
+    part = max(re.split(r"\{[^}]*\}", text), key=len)
+    assert len(part) >= 10, f"{path}: too short to look for: {part!r}"
+    return part
+
+
+def block(user: User) -> None:
+    user.block()
+    state["troubled"].add(user.id)
+    state["blocked_now"].add(user.id)
+
+
+def fail(user: User, method: str, answer: tuple[int, str], times: int = 1) -> None:
+    """The next `times` calls of method to the user fail with Telegram's answer."""
+    code, description = answer
+    fail_next(method, code, description, times=times, chat_id=user.id,
+              retry_after=2 if code == 429 else None)
+    state["troubled"].add(user.id)
 
 
 def _new_user(user_id: int, number: int) -> User:
@@ -117,8 +185,16 @@ def _sizes() -> list[int]:
     return sizes
 
 
+def room_of(kind: str) -> Room:
+    return next(r for r in state["rooms"] if r.kind == kind)
+
+
 def test_plan_the_rooms():
-    """Owners and players: the last player of a room also plays in the room before it."""
+    """
+    Ordinary rooms: the last player of a room also plays in the room before
+    it. Problem rooms: players of their own, so that what breaks there does
+    not touch the other rooms.
+    """
     sizes = _sizes()
     numbers = iter(range(1, 1000))
 
@@ -134,11 +210,17 @@ def test_plan_the_rooms():
         players = [new_user() for _ in range(size - 1 - len(shared))] + shared
         delivery = "mail" if index % 2 else "in_person"
         rooms.append(Room(index, f"Load room {index + 1}", owner, players, delivery))
+    for kind, size in PROBLEM_ROOMS.items():
+        index = len(rooms)
+        delivery = "mail" if kind == "send_errors" else "in_person"
+        rooms.append(Room(index, f"Problem room {kind}", new_user(), [new_user() for _ in range(size - 1)],
+                          delivery, kind))
     state["rooms"] = rooms
     state["users"] = {u.id: u for room in rooms for u in room.members}
-    state["report"]["sizes"] = sizes
+    state["report"]["sizes"] = {r.name: len(r.members) for r in rooms}
     assert all(MIN_SIZE <= len(r.members) <= MAX_SIZE for r in rooms)
-    assert len({u.id for r in rooms for u in r.members}) < sum(sizes), "some players are in two rooms"
+    assert len({u.id for r in rooms for u in r.members}) < sum(len(r.members) for r in rooms), \
+        "some players are in two rooms"
 
 
 def test_every_user_starts_the_bot_and_chooses_a_language():
@@ -184,18 +266,21 @@ def test_players_join_by_the_invitation_link():
 
 
 def _draw_times() -> list[datetime]:
-    """Different minutes of the day; the first two rooms at the same minute."""
+    """Different minutes of the day; the first two at the same minute."""
+    count = len(state["rooms"])
     # the owners need about 10 s a room to type the times: the first one must still be ahead
-    start = bot_now().replace(second=0, microsecond=0) + timedelta(minutes=max(FIRST_MIN, 2))
-    offsets = sorted(rng.sample(range(max(SPREAD_MIN, ROOMS) + 1), ROOMS))
-    if ROOMS > 1:
-        offsets[1] = offsets[0]
+    start = bot_now().replace(second=0, microsecond=0) + timedelta(minutes=max(FIRST_MIN, 3))
+    offsets = sorted(rng.sample(range(max(SPREAD_MIN, count) + 1), count))
+    offsets[1] = offsets[0]
     return [start + timedelta(minutes=m) for m in offsets]
 
 
 def test_owners_schedule_the_draws_at_different_times():
     since = last_seq()
-    for room, draw_at in zip(state["rooms"], _draw_times()):
+    # the problem rooms draw among the ordinary ones, not all at the end
+    order = list(state["rooms"])
+    rng.shuffle(order)
+    for room, draw_at in zip(order, _draw_times()):
         room.typed_time = draw_at.strftime("%Y-%m-%d %H:%M")
         owner = room.owner
         open_room(owner, room.number)
@@ -215,27 +300,72 @@ def test_owners_schedule_the_draws_at_different_times():
         for player in room.players:
             notices = [e for e in sent_to(player, since) if f"room_menu_{room.number}" in json.dumps(e)]
             assert notices and any(day in e["text"] for e in notices), f"{name_of(player)} in {room.name}"
-    state["report"]["draws"] = {r.name: r.typed_time for r in state["rooms"]}
+    state["report"]["draws"] = {r.name: r.typed_time for r in sorted(state["rooms"], key=lambda r: r.draw_epoch)}
 
 
-def _check_the_draw(room: Room) -> dict:
+def test_some_players_become_unreachable_before_the_draws():
+    """After the draw notices: blocked bots, a deleted account, Telegram errors waiting for the draw."""
+    first_draw = min(r.draw_epoch for r in state["rooms"])
+    assert time.time() < first_draw - 5, "the draws started before the troubles were set: raise E2E_LOAD_FIRST_MIN"
+
+    room = room_of("blocked")
+    block(room.players[0])
+    block(room.players[1])
+    fail(room.players[2], "sendChatAction", DEACTIVATED)
+
+    room = room_of("too_few")
+    block(room.players[0])
+    block(room.players[1])
+
+    block(room_of("owner_blocked").owner)
+
+    room = room_of("send_errors")
+    fail(room.players[0], "sendMessage", TOO_MANY)
+    fail(room.players[1], "sendMessage", BAD_GATEWAY, times=2)
+    fail(room.players[2], "sendMessage", BLOCKED)  # blocked between the check and the result
+    fail(room.players[3], "sendMessage", CHAT_NOT_FOUND)
+
+    room = room_of("check_errors")
+    fail(room.players[0], "sendChatAction", SERVER_ERROR)
+    fail(room.players[1], "sendChatAction", TOO_MANY)
+    assert len(status()["failures"]) == 7
+
+
+def _check_the_draw(room: Room, players: list[User], undelivered: tuple[User, ...] = ()) -> dict:
+    """
+    The pairs make one circle of the players; every Santa but the undelivered
+    ones gets exactly one result of the room, with the recipient's name and
+    wish, in time.
+    """
     pairs = results_of(room)
-    members = {u.id for u in room.members}
-    assert {s for s, _ in pairs} == members and {r for _, r in pairs} == members, room.name
+    ids = {u.id for u in players}
+    assert {s for s, _ in pairs} == ids and {r for _, r in pairs} == ids, \
+        f"{room.name}: the draw is among {sorted(s for s, _ in pairs)}, expected {sorted(ids)}"
     assert all(s != r for s, r in pairs), f"{room.name}: somebody drew themselves"
     room.santa_of = {r: s for s, r in pairs}
     recipient_of = dict(pairs)
-    cycle, current = [], room.owner.id
+    cycle, current = [], pairs[0][0]
     while current not in cycle:
         cycle.append(current)
         current = recipient_of[current]
-    assert len(cycle) == len(members), f"{room.name}: the pairs make more than one circle"
+    assert len(cycle) == len(ids), f"{room.name}: the pairs make more than one circle"
 
     users = state["users"]
+    missed = {u.id for u in undelivered}
+
+    def results_for(santa: User) -> list[dict]:
+        return [e for e in sent_to(santa) if "<tg-spoiler>" in e["text"] and room.name in e["text"]]
+
+    # the pairs are stored first, then sent: wait for the results (retries take seconds)
+    wait_for(lambda: all(results_for(users[s]) for s, _ in pairs if s not in missed),
+             max(room.draw_epoch + DRAW_LATENESS - time.time(), 10), f"the results of {room.name}", poll=1)
     delays = []
     for santa_id, recipient_id in pairs:
         santa, recipient = users[santa_id], users[recipient_id]
-        results = [e for e in sent_to(santa) if "<tg-spoiler>" in e["text"] and room.name in e["text"]]
+        results = results_for(santa)
+        if santa_id in missed:
+            assert not results, f"{room.name}: {name_of(santa)} was expected not to get the result"
+            continue
         assert len(results) == 1, f"{name_of(santa)} got {len(results)} results of {room.name}"
         result = results[0]
         wish = f"Wish of {name_of(recipient)}" + ("" if recipient is room.owner else f" in {room.name}")
@@ -247,6 +377,12 @@ def _check_the_draw(room: Room) -> dict:
     assert stored_job(str(room.number)) == "None", f"{room.name}: the draw job is still stored"
     return {"players": len(pairs), "first_result_after_s": round(min(delays), 1),
             "last_result_after_s": round(max(delays), 1)}
+
+
+def _no_result_for(room: Room, users: list[User]) -> None:
+    for user in users:
+        got = [e for e in sent_to(user) if "<tg-spoiler>" in e["text"] and room.name in e["text"]]
+        assert not got, f"{room.name}: {name_of(user)} took no part in the draw but got a result"
 
 
 def _relay(sender: User, addressee: User, room: Room, start: str, text: str, hidden: str) -> None:
@@ -261,18 +397,135 @@ def _relay(sender: User, addressee: User, room: Room, start: str, text: str, hid
     assert text in got, f"{room.name}: {name_of(addressee)} did not get {text!r}"
     assert str(room.number) in got, f"{room.name}: the relayed message does not name the room"
     assert hidden not in got, f"{room.name}: {hidden} is shown to {name_of(addressee)}: {got}"
+    state["relayed"] += 1
 
 
-def _anonymous_chat(room: Room) -> int:
+def _anonymous_chat(room: Room, skip: set[int] = frozenset()) -> None:
     """Every recipient writes to the Santa and the Santa answers (the Reply button)."""
     users = state["users"]
     for recipient_id, santa_id in room.santa_of.items():
+        if {recipient_id, santa_id} & skip:
+            continue
         recipient, santa = users[recipient_id], users[santa_id]
         _relay(recipient, santa, room, "room_closed-con-san",
                f"Hi Santa of {room.number}-{recipient_id}!", name_of(recipient))
         _relay(santa, recipient, room, "room_closed-con-rec",
                f"Ho-ho-ho, {room.number}-{recipient_id}!", name_of(santa))
-    return 2 * len(room.santa_of)
+
+
+def _ordinary(room: Room) -> dict:
+    outcome = _check_the_draw(room, room.members)
+    _anonymous_chat(room)
+    return outcome
+
+
+def _blocked(room: Room) -> dict:
+    """Two players blocked the bot, one deleted the account: the others draw."""
+    left_out = room.players[:3]
+    outcome = _check_the_draw(room, [room.owner, *room.players[3:]])
+    _no_result_for(room, left_out)
+    for user in left_out:
+        assert not is_active(user), f"{name_of(user)} could not be reached and must be marked inactive"
+    owner = room.owner
+    notice = wait_for(lambda: [e["text"] for e in sent_to(owner)
+                               if phrase(owner, "result_mailing.left_out") in e["text"]],
+                      30, f"the owner of {room.name} to learn who was left out")
+    for user in left_out:
+        assert name_of(user) in notice[0], f"{name_of(user)} is not named to the owner: {notice[0]}"
+    _anonymous_chat(room)
+
+    # one of them unblocks the bot later: active again, the room says the draw was without them
+    back = room.players[0]
+    back.block(False)
+    state["blocked_now"].discard(back.id)
+    back.send("/start")
+    assert is_active(back), f"{name_of(back)} is active again after /start"
+    view = open_room(back, room.number)[-1].html
+    assert phrase(back, "messages.rooms_menu.main.room_closed_not_participant") in view, view
+    return {**outcome, "left_out": [name_of(u) for u in left_out]}
+
+
+def _too_few(room: Room) -> dict:
+    """Two of four blocked the bot: two can be reached, the room is closed without a draw."""
+    owner = room.owner
+    notice = wait_for(lambda: [e for e in sent_to(owner)
+                               if phrase(owner, "result_mailing.message_text") in e["text"]],
+                      max(room.draw_epoch + DRAW_LATENESS - time.time(), 10),
+                      f"the owner of {room.name} to learn that the draw did not happen", poll=1)
+    assert notice[0]["time"] >= room.draw_epoch - 1, "told before the draw time"
+    assert not results_of(room), f"{room.name}: a draw with two players"
+    assert sql(f"select is_closed from rooms where number = {room.number}") == [["t"]]
+    assert stored_job(str(room.number)) == "None"
+    _no_result_for(room, room.members)
+    view = open_room(owner, room.number)[-1].html
+    assert phrase(owner, "messages.rooms_menu.main.room_closed_uns") in view, view
+    return {"players": 0, "closed": True}
+
+
+def _owner_blocked(room: Room) -> dict:
+    """
+    The owner blocked the bot: the players draw and nobody is told about the
+    owner. After the draw a Santa blocks the bot too: the recipient's message
+    to the Santa is not delivered, and the recipient is told so.
+    """
+    owner = room.owner
+    outcome = _check_the_draw(room, room.players)
+    _no_result_for(room, [owner])
+    assert not is_active(owner)
+
+    recipient_id, santa_id = next(iter(room.santa_of.items()))
+    users = state["users"]
+    recipient, santa = users[recipient_id], users[santa_id]
+    block(santa)
+    since = last_seq()
+    open_room(recipient, room.number)
+    recipient.click(data=f"room_closed-con-san_{room.number}")
+    recipient.send("Are you there, Santa?")
+    assert not sent_to(santa, since), "a blocked Santa cannot get messages"
+    told = "\n".join(e["text"] for e in status(since)["events"]
+                     if e["chat_id"] == recipient.id and e["kind"] in ("send", "edit"))
+    assert phrase(recipient, "messages.communication_menu.message_to_sender.msg_not_delivered") in told, told
+    _anonymous_chat(room, skip={santa_id})
+    return {**outcome, "santa_blocked_after_the_draw": name_of(santa)}
+
+
+def _send_errors(room: Room) -> dict:
+    """
+    The results meet 429 and 502 twice (retried: delivered), 403 and 400
+    (given up): those two players find the recipient in the room menu.
+    """
+    missed = tuple(room.players[2:4])
+    outcome = _check_the_draw(room, room.members, undelivered=missed)
+    users = state["users"]
+    recipient_of = {s: r for r, s in room.santa_of.items()}
+    for santa in missed:
+        recipient = users[recipient_of[santa.id]]
+        view = open_room(santa, room.number)[-1].html
+        assert name_of(recipient) in view, f"{name_of(santa)} does not see the recipient in the room menu: {view}"
+    _anonymous_chat(room)
+    return {**outcome, "results_not_delivered": [name_of(u) for u in missed]}
+
+
+def _check_errors(room: Room) -> dict:
+    """The check before the draw meets 429 (retried) and 500 (see the xfail test below)."""
+    in_draw = {s for s, _ in results_of(room)}
+    unsure = room.players[0]  # 500 on the check
+    must = [u for u in room.members if u is not unsure]
+    players = must + ([unsure] if unsure.id in in_draw else [])
+    outcome = _check_the_draw(room, players)
+    state["server_error_dropped"] = unsure.id not in in_draw
+    _anonymous_chat(room)
+    return {**outcome, "player_with_500_on_the_check_in_the_draw": unsure.id in in_draw}
+
+
+CHECKS = {"ordinary": _ordinary, "blocked": _blocked, "too_few": _too_few, "owner_blocked": _owner_blocked,
+          "send_errors": _send_errors, "check_errors": _check_errors}
+
+
+def _draw_done(room: Room) -> bool:
+    if room.kind == "too_few":
+        return sql(f"select is_closed from rooms where number = {room.number}") == [["t"]]
+    return bool(results_of(room))
 
 
 def test_each_draw_runs_on_time_and_its_players_chat_anonymously():
@@ -281,53 +534,70 @@ def test_each_draw_runs_on_time_and_its_players_chat_anonymously():
     have no results yet; after a draw its players talk while the others wait.
     """
     report = state["report"].setdefault("rooms", {})
-    relayed = 0
     for room in sorted(state["rooms"], key=lambda r: r.draw_epoch):
         # hours to the draw (E2E_LOAD_SPREAD_MIN=720): no need to ask the database all that time
         time.sleep(max(0.0, room.draw_epoch - time.time() - 10))
         wait = room.draw_epoch - time.time() + DRAW_LATENESS
-        wait_for(lambda room=room: len(results_of(room)) == len(room.members), max(wait, 30),
+        wait_for(lambda room=room: _draw_done(room), max(wait, 30),
                  f"the draw of {room.name} at {room.typed_time}", poll=2)
         for later in state["rooms"]:
             if later.draw_epoch > time.time() + 5:
                 assert not results_of(later), f"{later.name} drew before its time"
-        report[room.name] = _check_the_draw(room)
-        relayed += _anonymous_chat(room)
-        report[room.name]["delivery"] = room.delivery
-    assert sql("select count(*) from users_messages") == [[str(relayed)]]
-    state["report"]["anonymous_messages"] = relayed
+        report[room.name] = {"kind": room.kind, "delivery": room.delivery, "draw": room.typed_time,
+                             **CHECKS[room.kind](room)}
+    assert sql("select count(*) from users_messages") == [[str(state["relayed"])]]
+    state["report"]["anonymous_messages"] = state["relayed"]
 
 
-def test_the_admin_broadcast_reaches_every_user():
+@pytest.mark.xfail(strict=True, reason=(
+    "checking_user_is_active (app/bot/communication/users_checker.py) retries 429 and network errors, "
+    "but a 5xx answer of Telegram ends in `except TelegramAPIError` and the player is left out of the draw"))
+def test_a_telegram_server_error_on_the_check_does_not_leave_a_player_out():
+    assert "server_error_dropped" in state, "the room check_errors was not checked"
+    assert not state["server_error_dropped"], "a single 500 on the check left the player out of the draw"
+
+
+def test_the_admin_broadcast_reaches_every_active_user():
+    """The users who blocked the bot are counted as such and marked inactive."""
     admin = state["admin"]
-    everyone = [*state["users"].values(), admin]
+    everyone = {u.id: u for u in [*state["users"].values(), admin]}
+    active = {int(r[0]) for r in sql("select user_id from users where is_active is not false")}
+    blocked = active & state["blocked_now"]
+    reachable = active - blocked
     text = "Merry Christmas to every room!"
     admin.send("/broadcast")
     confirm = admin.send(text)[-1].text
-    assert str(len(everyone)) in confirm, confirm
+    assert str(len(active)) in confirm, confirm
     since = last_seq()
     admin.click(data="admin_broadcast_send")
     report = wait_for(lambda: "Broadcast finished" in admin.last().text and admin.last().text,
                       120, "the broadcast report")
-    assert f"Delivered: {len(everyone)}" in report and "Blocked the bot: 0" in report, report
+    assert f"Delivered: {len(reachable)}" in report and f"Blocked the bot: {len(blocked)}" in report, report
+    assert "Not delivered for other reasons: 0" in report, report
 
     sent = [e for e in status(since)["events"] if e["kind"] == "send" and text in e["text"]]
-    got = sorted(e["chat_id"] for e in sent)
-    assert got == sorted(u.id for u in everyone), "each user gets the broadcast exactly once"
+    assert sorted(e["chat_id"] for e in sent) == sorted(reachable), "each reachable user gets it exactly once"
+    for user_id in blocked:
+        assert not is_active(everyone[user_id]), "a user who blocked the bot is marked inactive"
     times = sorted(e["time"] for e in sent)
     busiest = max(sum(1 for t in times if start <= t < start + 1) for start in times)
     assert busiest < 30, f"{busiest} messages in one second"
-    state["report"]["broadcast"] = {"delivered": len(sent), "busiest_second": busiest,
-                                    "took_s": round(times[-1] - times[0], 1)}
+    state["report"]["broadcast"] = {"active": len(active), "delivered": len(sent), "blocked": len(blocked),
+                                    "busiest_second": busiest, "took_s": round(times[-1] - times[0], 1)}
 
 
-def test_no_unexpected_telegram_errors():
+def test_telegram_errors_only_for_the_unreachable_users():
     current = status()
-    assert not current["errors"], current["errors"]
+    troubled = {str(user_id) for user_id in state["troubled"]}
+    # "<method> to <chat id>: <description>"
+    unexpected = [e for e in current["errors"] if e.split(" to ", 1)[1].split(":", 1)[0] not in troubled]
+    assert not unexpected, unexpected
     assert not current["violations"], current["violations"]
     assert not current["throttled"], current["throttled"]
+    assert not [f for f in current["failures"] if f["times"] > 0], "every planned Telegram error was met"
     unanswered = [c for c in current["callbacks"].values() if not c["answered"]]
     assert not unanswered, unanswered
+    state["report"]["telegram_errors"] = current["errors"]
     state["report"]["calls"] = current["calls"]
     (Path(__file__).parents[1] / "load_last_run.json").write_text(
         json.dumps(state["report"], indent=2, ensure_ascii=False), encoding="utf-8")

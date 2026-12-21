@@ -34,10 +34,11 @@ the bot container, so the tests do not wait for the draw time.
 
 ## Many rooms at once
 
-`e2e/load/test_rooms_load.py` plays several games at the same time: 5 rooms
-of 3 to 10 players (by post and in person, some players in two rooms), each
-owner types a different draw time, and the bot's own scheduler runs the draws
-when their time comes; the test does not start them. It checks that:
+`e2e/load/test_rooms_load.py` plays several games at the same time: 5 ordinary
+rooms of 3 to 10 players (by post and in person, some players in two rooms) and
+5 rooms where Telegram does not let every message through. Each owner types a
+different draw time, and the bot's own scheduler runs the draws when their time
+comes; the test does not start them. In every ordinary room it checks that:
 
 - the members get the draw day when it is set, and the job is stored for the typed minute;
 - no room draws before its time, two rooms with the same minute draw both;
@@ -45,19 +46,36 @@ when their time comes; the test does not start them. It checks that:
 - every Santa gets exactly one result for the room, with the recipient's name and wish,
   within 90 seconds of the draw time;
 - after each draw every recipient writes to the Santa and the Santa answers with
-  the Reply button: the text arrives in the right room, the sender's name is not shown;
-- the administrator's broadcast reaches every user exactly once, under 30 messages a second;
-- Telegram answered no call with an error.
+  the Reply button: the text arrives in the right room, the sender's name is not shown.
+
+The problem rooms (the troubles are set after the draw notices, before the draws):
+
+| Room            | What happens                                                    | Expected                                                                                  |
+|-----------------|-----------------------------------------------------------------|-------------------------------------------------------------------------------------------|
+| `blocked`       | 2 of 6 players blocked the bot, 1 deleted the account (403)     | the other 3 draw; the 3 are marked inactive; the owner gets their names; one of them comes back with /start and sees that the draw was without them |
+| `too_few`       | 2 of 4 players blocked the bot                                  | no draw, the room is closed, the owner is told                                            |
+| `owner_blocked` | the owner blocked the bot; after the draw a Santa blocks it too | the 4 players draw; the recipient's message to that Santa is reported as not delivered   |
+| `send_errors`   | the results meet 429, 502 twice, 403, 400 "chat not found"      | 429 and 502 are retried and delivered; the other two find the recipient in the room menu |
+| `check_errors`  | the check before the draw meets 429 and 500                     | both players stay in the draw                                                             |
+
+The 500 on the check is a known gap: `checking_user_is_active` leaves the
+player out. Its test is marked `xfail(strict=True)`: once the bot retries a 5xx,
+the test passes, the run reports it, and the mark is to be removed.
+
+At the end the administrator's broadcast reaches every active user exactly once,
+under 30 messages a second; a user who blocked the bot is counted and marked
+inactive. Telegram errors are allowed only for the users the test made unreachable.
 
 ```bash
-python scripts/e2e.py load                            # a clean stack, the draws within ~15 min
+python scripts/e2e.py load                            # a clean stack, the draws within ~20 min
 E2E_LOAD_SPREAD_MIN=720 python scripts/e2e.py load    # the draws spread over 12 hours
 ```
 
-Settings: `E2E_LOAD_ROOMS` (5), `E2E_LOAD_FIRST_MIN` (3: minutes to the first draw),
-`E2E_LOAD_SPREAD_MIN` (12), `E2E_LOAD_SEED` (2026: the sizes and times). The run is
-written to `e2e/load_last_run.json`: the room sizes, the draw times, how many seconds
-after its time each draw's results arrived, the broadcast rate. The scenario needs a
+Settings: `E2E_LOAD_ROOMS` (5 ordinary rooms), `E2E_LOAD_FIRST_MIN` (4: minutes to
+the first draw), `E2E_LOAD_SPREAD_MIN` (15), `E2E_LOAD_SEED` (2026: the sizes and
+times). The run is written to `e2e/load_last_run.json`: the room sizes, the draw
+times, how many seconds after its time each draw's results arrived, what happened
+in the problem rooms, the broadcast, the Telegram errors. The scenario needs a
 stack of its own, so `test` and `run` leave it out.
 
 ## Before a release: a smoke test in the real Telegram
