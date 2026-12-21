@@ -6,6 +6,7 @@ Telegram emulated (see e2e/README.md).
     python scripts/e2e.py up             build and start the e2e stack, wait until healthy
     python scripts/e2e.py test [args]    run the e2e tests (pytest arguments may follow)
     python scripts/e2e.py run [args]     a clean stack (its data deleted), then test
+    python scripts/e2e.py load [args]    a clean stack, then the scenario of many rooms (e2e/load)
     python scripts/e2e.py logs           the bot log
     python scripts/e2e.py down [-v]      stop the stack (-v: delete its data too)
 """
@@ -60,7 +61,14 @@ def up() -> int:
 
 def test(args: list[str]) -> int:
     require_env()
-    return run([PYTHON, "-m", "pytest", "-c", str(ROOT / "e2e" / "pytest.ini"), str(ROOT / "e2e"), *args])
+    # the scenario of many rooms needs a stack of its own: `load`
+    return run([PYTHON, "-m", "pytest", "-c", str(ROOT / "e2e" / "pytest.ini"), str(ROOT / "e2e"),
+                "--ignore", str(ROOT / "e2e" / "load"), *args])
+
+
+def load(args: list[str]) -> int:
+    require_env()
+    return run([PYTHON, "-m", "pytest", "-c", str(ROOT / "e2e" / "pytest.ini"), str(ROOT / "e2e" / "load"), *args])
 
 
 def main() -> int:
@@ -77,6 +85,9 @@ def main() -> int:
     if command == "run":
         run(COMPOSE + ["down", "-v"])
         return up() or test(args)
+    if command == "load":
+        run(COMPOSE + ["down", "-v"])
+        return up() or load(args)
     if command == "logs":
         return run(COMPOSE + ["logs", "--tail", "100", "backend"])
     if command == "down":

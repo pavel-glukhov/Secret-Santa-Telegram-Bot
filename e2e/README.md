@@ -32,6 +32,34 @@ data, in any shown message, as a person can scroll up), and access to the
 database, Redis and the bot container. `run_job` runs a scheduler job now in
 the bot container, so the tests do not wait for the draw time.
 
+## Many rooms at once
+
+`e2e/load/test_rooms_load.py` plays several games at the same time: 5 rooms
+of 3 to 10 players (by post and in person, some players in two rooms), each
+owner types a different draw time, and the bot's own scheduler runs the draws
+when their time comes; the test does not start them. It checks that:
+
+- the members get the draw day when it is set, and the job is stored for the typed minute;
+- no room draws before its time, two rooms with the same minute draw both;
+- each draw is one circle of all the members, nobody draws themselves;
+- every Santa gets exactly one result for the room, with the recipient's name and wish,
+  within 90 seconds of the draw time;
+- after each draw every recipient writes to the Santa and the Santa answers with
+  the Reply button: the text arrives in the right room, the sender's name is not shown;
+- the administrator's broadcast reaches every user exactly once, under 30 messages a second;
+- Telegram answered no call with an error.
+
+```bash
+python scripts/e2e.py load                            # a clean stack, the draws within ~15 min
+E2E_LOAD_SPREAD_MIN=720 python scripts/e2e.py load    # the draws spread over 12 hours
+```
+
+Settings: `E2E_LOAD_ROOMS` (5), `E2E_LOAD_FIRST_MIN` (3: minutes to the first draw),
+`E2E_LOAD_SPREAD_MIN` (12), `E2E_LOAD_SEED` (2026: the sizes and times). The run is
+written to `e2e/load_last_run.json`: the room sizes, the draw times, how many seconds
+after its time each draw's results arrived, the broadcast rate. The scenario needs a
+stack of its own, so `test` and `run` leave it out.
+
 ## Before a release: a smoke test in the real Telegram
 
 The emulator cannot prove that Telegram itself accepts everything. Telegram no

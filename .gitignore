@@ -115,6 +115,7 @@ venv.bak/
 .env.test
 .env.e2e
 e2e/last_run.json
+e2e/load_last_run.json
 e2e/REPORT.md
 # Spyder project settings
 .spyderproject
