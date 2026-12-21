@@ -336,6 +336,7 @@
     },
     "result_mailing": {
       "separator": "———",
+      "left_out": "ℹ️ <b>The draw in “{room_name}” took place without: {names}</b>\n\nThe bot couldn't reach them at the draw time: they blocked the bot or deleted the chat with it. In this game they have no Santa and give no gift.",
       "message_text": "😔 <b>The draw in “{room_name}” didn't happen</b>\n\nAt the scheduled time, fewer than three players in the room could be reached by the bot.\n\nInvite more friends, reopen the room and pick a new date 🎄"
     }
   }

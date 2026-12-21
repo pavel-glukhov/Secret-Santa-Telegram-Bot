@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
 import pytest
+from aiogram.exceptions import TelegramNetworkError
 
 import app.core.app_init as app_init
 import app.runtimes.polling as polling
@@ -85,3 +86,12 @@ async def test_main_frees_the_lock_after_a_failure_past_the_startup(started, mon
     monkeypatch.setattr(polling.bot, "delete_webhook", AsyncMock(side_effect=RuntimeError("boom")))
     assert await asyncio.wait_for(polling.main(), timeout=1) == 1
     started.scheduler.assert_called_once()
+
+
+@pytest.mark.parametrize("error", [RuntimeError("boom"), TelegramNetworkError(method=Mock(), message="down")])
+async def test_main_closes_the_connections_after_a_failure_past_the_startup(started, monkeypatch, error):
+    """Otherwise aiohttp warns about an unclosed client session on exit."""
+    monkeypatch.setattr(polling.bot, "delete_webhook", AsyncMock(side_effect=error))
+    assert await asyncio.wait_for(polling.main(), timeout=1) == 1
+    started.storage.assert_awaited_once()
+    started.session.assert_awaited_once()

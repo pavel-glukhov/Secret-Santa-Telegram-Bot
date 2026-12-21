@@ -237,12 +237,19 @@ class TgClient:
         update["update_id"] = next(self._update_ids)
         return await self.dp.feed_update(self.bot, Update.model_validate(update, context={"bot": self.bot}))
 
-    async def send(self, user_id: int, text: str | None = None, **content) -> Any:
+    @staticmethod
+    def _chat(user: TgUser, group_id: int | None) -> dict:
+        if group_id is None:
+            return user.chat_json()
+        return {"id": group_id, "type": "supergroup", "title": "Friends"}
+
+    async def send(self, user_id: int, text: str | None = None, group_id: int | None = None, **content) -> Any:
+        """A message from the user; with group_id, in that group chat."""
         user = self._get_user(user_id)
         message = {
             "message_id": next(self._user_msg_ids),
             "date": int(time.time()),
-            "chat": user.chat_json(),
+            "chat": self._chat(user, group_id),
             "from": user.as_json(),
             **content,
         }
@@ -256,7 +263,8 @@ class TgClient:
             "width": 512, "height": 512, "is_animated": False, "is_video": False,
         })
 
-    async def click(self, user_id: int, data: str, message_id: int | None = None) -> Any:
+    async def click(self, user_id: int, data: str, message_id: int | None = None,
+                    group_id: int | None = None) -> Any:
         user = self._get_user(user_id)
         if message_id is None:
             last = self.last_message(user_id)
@@ -270,7 +278,7 @@ class TgClient:
             "message": {
                 "message_id": message_id,
                 "date": int(time.time()),
-                "chat": user.chat_json(),
+                "chat": self._chat(user, group_id),
                 "from": {"id": self.api.bot_user_id, "is_bot": True, "first_name": "Santa"},
                 "text": text,
             },

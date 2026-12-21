@@ -2,6 +2,7 @@
 The draw: when the scheduled time comes, every reachable member of the room
 becomes the Secret Santa of the next one in a random cycle and gets the
 recipient's details. Pairs the owner excluded do not draw each other.
+The owner is told who took no part because the bot could not reach them.
 """
 import logging
 from dataclasses import dataclass
@@ -53,7 +54,7 @@ async def send_result_of_game(room_number: int, semaphore=None) -> None:
             logger.warning(f'The draw for the room [{room_number}] was skipped: it already took place.')
             return
 
-        players = await _active_players(room, session)
+        players, left_out = await _active_players(room, session)
         if len(players) < MIN_PLAYERS:
             await _insufficient_number_players(room, session)
             return
@@ -61,6 +62,7 @@ async def send_result_of_game(room_number: int, semaphore=None) -> None:
         excluded = {frozenset(pair) for pair in await ExclusionRepo(session).pairs(room_number)}
         pairs = draw_pairs(players, excluded)
         room_name, budget, gifts_are_sent = room.name, room.budget, room.gifts_are_sent
+        owner_id = room.owner_id
         exchange_date = room.exchange_date
         await GameResultRepo(session).save_draw(
             room, [(santa.user.user_id, recipient.user.user_id) for santa, recipient in pairs])
@@ -74,6 +76,9 @@ async def send_result_of_game(room_number: int, semaphore=None) -> None:
         }
         for santa, recipient in pairs
     ])
+    owner = next((player for player in players if player.user.user_id == owner_id), None)
+    if left_out and owner is not None:
+        await _tell_owner_who_was_left_out(owner, room_name, left_out)
 
 
 def draw_pairs(players: list[Player], excluded: Exclusions = frozenset()) -> list[tuple[Player, Player]]:
@@ -91,17 +96,32 @@ def draw_pairs(players: list[Player], excluded: Exclusions = frozenset()) -> lis
     return [(santa, order[(index + 1) % len(order)]) for index, santa in enumerate(order)]
 
 
-async def _active_players(room: Room, session) -> list[Player]:
-    """Members the bot can reach right now; the others take no part in the draw."""
+async def _active_players(room: Room, session) -> tuple[list[Player], list[User]]:
+    """
+    Members the bot can reach right now, and the others: they blocked the
+    bot or deleted the chat, and take no part in the draw.
+    """
     redis_client = get_redis_client()
     wishes = await WishRepo(session).get_room_wishes(room.number)
-    players = []
+    players, left_out = [], []
     for member in await RoomRepo(session).get_list_members(room.number):
         if await checking_user_is_active(member.user_id, session):
             players.append(Player(user=member,
                                   wish=wishes.get(member.user_id),
                                   lang=await language_return_dataclass(redis_client, member.language)))
-    return players
+        else:
+            left_out.append(member)
+    return players, left_out
+
+
+async def _tell_owner_who_was_left_out(owner: Player, room_name: str, left_out: list[User]) -> None:
+    lang = owner.lang
+    names = ', '.join(get_full_name(user) or lang.formatter.name_is_not_specified for user in left_out)
+    await safe_send_message(
+        user_id=owner.user.user_id,
+        text=format_html(lang.result_mailing.left_out, room_name=room_name, names=names),
+        reply_markup=generate_inline_keyboard({lang.buttons.menu: 'start_menu'}),
+    )
 
 
 def _result_text(santa: Player, recipient: Player, room_name: str, budget: str,

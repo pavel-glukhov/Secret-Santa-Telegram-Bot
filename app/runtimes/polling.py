@@ -67,6 +67,16 @@ class PollingApp:
         self._stop_event.set()
 
 
+async def release_after_failure() -> None:
+    """
+    After a failure past the startup checks the scheduler runs, the lock is
+    held and the FSM storage and the bot session are open.
+    """
+    stop_scheduler()
+    await close_storage()
+    await bot.session.close()
+
+
 async def main() -> int:
     """Run the bot; returns the process exit code."""
     app = PollingApp()
@@ -87,12 +97,11 @@ async def main() -> int:
         return 1
     except TelegramAPIError:
         logger.exception("Telegram API error")
-        # after the startup checks: the scheduler runs and the lock is held
-        stop_scheduler()
+        await release_after_failure()
         return 1
     except Exception:
         logger.exception("Unexpected polling error")
-        stop_scheduler()
+        await release_after_failure()
         return 1
     finally:
         logger.info("Exiting application")

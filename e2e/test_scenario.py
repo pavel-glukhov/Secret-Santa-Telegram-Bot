@@ -200,8 +200,13 @@ def test_the_draw_with_a_blocked_player_and_a_flood_limit(users):
     assert not {(int(s), int(r)) for s, r in pairs} & {(alice, boris), (boris, alice)}, "the exclusion holds"
     game["santa_of"] = {int(r): int(s) for s, r in pairs}
     with_address = {users[n].id for n in ("olga", "alice", "boris")}
+    olga = users["olga"]
+    notice = olga.last().text
+    assert "took place without: Dan Admin" in notice, notice
+    results = {users[n].id: users[n].last().text for n in ("alice", "boris", "chloe")}
+    results[olga.id] = olga.messages()[-2].text
     for santa, recipient in ((int(s), int(r)) for s, r in pairs):
-        result = users[_name_of(users, santa)].last().text
+        result = results[santa]
         name = _name_of(users, recipient)
         assert ("A good book" if name == "olga" else f"A gift for {name}") in result, result
         assert (ADDRESS in result) == (recipient in with_address), result
@@ -302,11 +307,12 @@ def test_broadcast_to_many_users_stays_within_the_flood_limit(users):
     assert sql(f"select is_active from users where user_id = {crowd[0].id}") == [["f"]]
 
 
-def test_a_message_in_a_group_chat(users):
+def test_the_bot_is_silent_in_a_group_chat(users):
+    """In a group its menu would show the member's rooms to everybody."""
     events_before = max(e["seq"] for e in status()["events"])
     users["boris"].send("/start", expect_reply=False, group_id=-1001234)
-    game["group_answer"] = [e for e in status(events_before)["events"] if e["chat_id"] == -1001234 and
-                            e["kind"] == "send"]
+    users["boris"].send(f"/start room_{game['room']}", expect_reply=False, group_id=-1001234)
+    assert [e for e in status(events_before)["events"] if e["chat_id"] == -1001234 and e["kind"] != "user_message"] == []
     assert not [e for e in status()["errors"] if "-1001234" in e]
 
 

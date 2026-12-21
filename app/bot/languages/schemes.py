@@ -391,6 +391,7 @@ class MessageFormatter(BaseModel):
 
 class ResultMailing(BaseModel):
     message_text: str
+    left_out: str
     separator: str
 
 
