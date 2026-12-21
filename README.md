@@ -8,7 +8,7 @@ and exchange gifts — by post or in person. Santas and recipients can chat anon
 
 Languages: Russian, English, Kazakh, Ukrainian.
 
-**Current version: 0.6.1**
+**Current version: 0.7.0**
 
 ## Contents
 
@@ -40,6 +40,9 @@ Languages: Russian, English, Kazakh, Ukrainian.
 ---
 
 ## Features
+
+The bot works in private chats only: in a group it stays silent, so that nobody's rooms
+are shown to everybody.
 
 ### Rooms
 
@@ -101,6 +104,8 @@ After a draw the room is closed for good: it cannot be activated or scheduled ag
 ### After the draw
 
 - Every Santa gets the recipient's name and wishes and, when gifts are sent by post, the address and phone.
+- Players the bot cannot reach at the draw time (they blocked it or deleted the chat) take no part;
+  the owner gets their names.
 - Players mark the gift as **sent** (or handed over) and **received**; the other side is told.
 - **Thank you, Santa!** — once the gift is received (or the Santas are revealed) the recipient can thank
   their Santa with one button.
@@ -364,6 +369,22 @@ python scripts/e2e.py setup && python scripts/e2e.py run
 ---
 
 ## Changelog
+
+**v 0.7.0**
+* Exclusions: the owner marks pairs of players who won't draw each other (couples, for example).
+* "Remind those not ready": the owner reminds the ⚠️ players what their Santa lacks,
+  at most once in 6 hours.
+* "Thank you, Santa!": the recipient thanks their Santa with one button.
+* Finished games do not count toward the room limit.
+* After the draw the owner learns which players took no part because the bot could not reach them.
+* The bot works in private chats only; in a group it stays silent.
+* Healthcheck of the backend in docker compose (`GET /health` in webhook mode); only one bot instance
+  works with a Redis database.
+* `docker compose stop` shuts the bot down gracefully and frees the lock.
+* One limiter for all mass sending; `pip-audit` in the checks.
+* End-to-end tests: the bot in its container against a Telegram emulator
+  (`TELEGRAM_API_SERVER`, `TELEGRAM_TEST_SERVER`).
+* The About text mentions exclusions and thanks.
 
 **v 0.6.1**
 * The About text describes the reminders, the gift day and "Play again";
