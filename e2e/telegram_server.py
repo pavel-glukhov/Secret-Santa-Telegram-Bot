@@ -13,7 +13,9 @@ It reproduces the Telegram behaviours the bot depends on:
   message shown to the user has it;
 * flood limits: more than GLOBAL_PER_SECOND messages a second in all, or more
   than CHAT_BURST to one chat in a second, are answered 429 with retry_after;
-* a test can make the next calls of a method fail (429, 403, 400...).
+* a test can make the next calls of a method fail (429, 403, 400...);
+* payments in Telegram Stars: an invoice, the pre-checkout query the bot must
+  answer, the successful payment after an "ok", a refund of a known charge once.
 
     python -m e2e.telegram_server        (port 8081)
 """
@@ -73,6 +75,10 @@ class Emulator:
         self.sent_times: list[tuple[float, int]] = []
         self.throttled: list[str] = []
         self.groups: dict[int, str] = {}
+        self.invoices: dict[int, dict] = {}
+        self.checkouts: dict[str, dict] = {}
+        self.charges: dict[str, dict] = {}
+        self.checkout_ids = itertools.count(1)
         self.new_update = asyncio.Event()
 
     def event(self, kind: str, chat_id: int, **data) -> dict:
@@ -230,6 +236,70 @@ class Emulator:
                         answered_after=time.time() - callback["time"])
         return True
 
+    async def api_sendinvoice(self, params: dict) -> dict:
+        chat_id = int(params["chat_id"])
+        self.check_recipient(chat_id)
+        prices = params["prices"] if isinstance(params["prices"], list) else json.loads(params["prices"])
+        if params.get("currency") == "XTR" and (len(prices) != 1 or params.get("provider_token")):
+            raise FakeApiError(400, "Bad Request: invoices in Telegram Stars take one price and no provider")
+        amount = sum(int(p["amount"]) for p in prices)
+        message_id = next(self.message_ids)
+        self.invoices[chat_id] = {"payload": params["payload"], "currency": params["currency"], "amount": amount,
+                                  "title": params["title"]}
+        self.messages[(chat_id, message_id)] = {"text": params["title"], "reply_markup": None, "from_bot": True}
+        self.event("invoice", chat_id, message_id=message_id, title=params["title"], payload=params["payload"],
+                   currency=params["currency"], amount=amount)
+        message = self.message_json(chat_id, message_id, params["title"])
+        del message["text"]
+        message["invoice"] = {"title": params["title"], "description": params["description"],
+                              "start_parameter": "", "currency": params["currency"], "total_amount": amount}
+        return message
+
+    def user_pays(self, user_id: int) -> dict:
+        """The user presses "Pay" under the last invoice: Telegram asks the bot first."""
+        invoice = self.invoices.get(user_id)
+        if invoice is None:
+            raise web.HTTPBadRequest(text=json.dumps({"error": f"no invoice shown to {user_id}"}))
+        query_id = f"pcq{next(self.checkout_ids)}"
+        self.checkouts[query_id] = {"user_id": user_id, **invoice, "answered": None}
+        self.event("user_pay", user_id, query_id=query_id, amount=invoice["amount"])
+        update_id = self.add_update({"pre_checkout_query": {
+            "id": query_id, "from": self.users[user_id], "currency": invoice["currency"],
+            "total_amount": invoice["amount"], "invoice_payload": invoice["payload"]}})
+        return {"update_id": update_id, "query_id": query_id, "seq": len(self.events)}
+
+    async def api_answerprecheckoutquery(self, params: dict) -> bool:
+        checkout = self.checkouts.get(params["pre_checkout_query_id"])
+        if checkout is None or checkout["answered"] is not None:
+            raise FakeApiError(400, "Bad Request: query is too old and response timeout expired "
+                                    "or query ID is invalid")
+        ok = params.get("ok") in (True, "true", "True")
+        checkout["answered"] = ok
+        user_id = checkout["user_id"]
+        self.event("checkout", user_id, ok=ok, error=params.get("error_message"))
+        if ok:
+            charge = f"stxE2E{params['pre_checkout_query_id']}"
+            self.charges[charge] = {"user_id": user_id, "amount": checkout["amount"], "refunded": False}
+            message_id = next(self.message_ids)
+            message = self.message_json(user_id, message_id, "", from_bot=False, sender=user_id)
+            del message["text"]
+            message["successful_payment"] = {
+                "currency": checkout["currency"], "total_amount": checkout["amount"],
+                "invoice_payload": checkout["payload"], "telegram_payment_charge_id": charge,
+                "provider_payment_charge_id": ""}
+            self.add_update({"message": message})
+        return True
+
+    async def api_refundstarpayment(self, params: dict) -> bool:
+        charge = self.charges.get(params["telegram_payment_charge_id"])
+        if charge is None or charge["user_id"] != int(params["user_id"]):
+            raise FakeApiError(400, "Bad Request: CHARGE_NOT_FOUND")
+        if charge["refunded"]:
+            raise FakeApiError(400, "Bad Request: CHARGE_ALREADY_REFUNDED")
+        charge["refunded"] = True
+        self.event("refund", int(params["user_id"]), charge=params["telegram_payment_charge_id"])
+        return True
+
     async def api_sendchataction(self, params: dict) -> bool:
         self.check_recipient(int(params["chat_id"]))
         return True
@@ -336,6 +406,8 @@ async def control(request: web.Request) -> web.Response:
     if action == "click":
         return web.json_response(e.user_clicks(int(body["user_id"]), body.get("message_id"),
                                                body.get("text"), body.get("data")))
+    if action == "pay":
+        return web.json_response(e.user_pays(int(body["user_id"])))
     if action == "block":
         (e.blocked.add if body.get("blocked", True) else e.blocked.discard)(int(body["user_id"]))
         return web.json_response({"ok": True})

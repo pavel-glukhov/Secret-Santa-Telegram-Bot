@@ -19,6 +19,7 @@ async def about_game(data: types.Message | types.CallbackQuery,
                      lang: TranslationMainSchema):
     keyboard_inline = generate_inline_keyboard(
         {
+            lang.buttons.support: "menu_donate",
             lang.buttons.return_back_button: "root_menu",
         }
     )

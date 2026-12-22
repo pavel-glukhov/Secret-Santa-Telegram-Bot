@@ -237,7 +237,7 @@
         }
       },
       "admin": {
-        "stats": "📊 <b>Statistics</b>\n\n👤 Users: <b>{users}</b> · active {active} · new in 7 days {new_users}\n🏠 Rooms: <b>{rooms}</b> · open {open_rooms} · with a draw {drawn_rooms}\n⏱ Draws scheduled: <b>{scheduled}</b>\n🎁 Players in draws: <b>{players}</b> · gifts sent {sent} · received {received}",
+        "stats": "📊 <b>Statistics</b>\n\n👤 Users: <b>{users}</b> · active {active} · new in 7 days {new_users}\n🏠 Rooms: <b>{rooms}</b> · open {open_rooms} · with a draw {drawn_rooms}\n⏱ Draws scheduled: <b>{scheduled}</b>\n🎁 Players in draws: <b>{players}</b> · gifts sent {sent} · received {received}\n⭐ Donations: <b>{stars}</b> Stars · payments {donations}",
         "status": "🩺 <b>Status</b> · version {version} · up {uptime}\n\nPostgreSQL {database} · Redis {redis}\n🔒 Instance: {lock}\n\n⏱ <b>Jobs</b>: draws {draws} · reminders before the draw {reminders} · gift day {exchanges} · other {other_jobs}\nNext draws:\n{next_draws}\n\n📣 Broadcast: {broadcast}\n📬 Santas waiting for their result: {waiting}",
         "panel": "🛠 <b>Admin panel</b>\n\nStatistics, the state of the bot, users and rooms, the broadcast.",
         "panel_button": "🛠 Open the panel",
@@ -256,6 +256,23 @@
         "broadcast_not_running": "No broadcast is in progress.",
         "broadcast_stopped": "⏹ Stopped by the administrator, not sent: {left}",
         "broadcast_resumed": "🔄 The bot restarted in the middle of the broadcast — it goes on: {left} of {count} recipients left."
+      },
+      "donate": {
+        "choose": "⭐ <b>Support the project</b>\n\nThe bot is free and has no ads. If you like it, you can support it with Telegram Stars — choose an amount. A donation gives no extra features: it's just a thank-you 🤍",
+        "amount_button": "⭐ {amount}",
+        "invoice_title": "Support Secret Santa",
+        "invoice_description": "A donation of {amount} Stars to the Secret Santa bot. Thank you! 🎄",
+        "invoice_label": "Donation",
+        "checkout_error": "This payment can't be accepted. Open /donate and choose the amount again.",
+        "thanks": "🎁 <b>Thank you!</b> Your {amount} ⭐ help keep the bot running.",
+        "paysupport": "💬 <b>Payments</b>\n\nDonations in Telegram Stars are voluntary and give no extra features. If you paid by mistake or have a question about a payment, write to @{support_account} with the date and the amount: a mistaken payment will be refunded.",
+        "admin_notice": "⭐ <b>Donation</b>: {amount} Stars from {name} (ID {user_id})\n\nCharge: <code>{charge_id}</code>\nTo refund: <code>/refund {charge_id}</code>",
+        "refund_usage": "Usage: <code>/refund charge_id</code> — the charge id is in the donation notice.",
+        "refund_not_found": "No payment with this charge id.",
+        "refund_already": "This payment has been refunded already.",
+        "refund_done": "↩️ Refunded: {amount} Stars to {name}.",
+        "refund_failed": "Telegram refused the refund: {error}",
+        "refunded_notice": "↩️ Your donation of {amount} Stars has been refunded."
       }
     },
     "buttons": {
@@ -264,6 +281,7 @@
       "cancel_button": "Cancel",
       "continue_button": "Continue",
       "menu": "◀️ Menu",
+      "support": "⭐ Support the project",
       "reply": "↩️ Reply",
       "confirm_button": "Yes, delete",
       "delivery_mail": "📦 Send gifts by post",

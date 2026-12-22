@@ -237,7 +237,7 @@
         }
       },
       "admin": {
-        "stats": "📊 <b>Статистика</b>\n\n👤 Користувачі: <b>{users}</b> · активних {active} · нових за 7 днів {new_users}\n🏠 Кімнати: <b>{rooms}</b> · відкритих {open_rooms} · із жеребкуванням {drawn_rooms}\n⏱ Заплановано жеребкувань: <b>{scheduled}</b>\n🎁 Гравців у жеребкуваннях: <b>{players}</b> · подарунків надіслано {sent} · отримано {received}",
+        "stats": "📊 <b>Статистика</b>\n\n👤 Користувачі: <b>{users}</b> · активних {active} · нових за 7 днів {new_users}\n🏠 Кімнати: <b>{rooms}</b> · відкритих {open_rooms} · із жеребкуванням {drawn_rooms}\n⏱ Заплановано жеребкувань: <b>{scheduled}</b>\n🎁 Гравців у жеребкуваннях: <b>{players}</b> · подарунків надіслано {sent} · отримано {received}\n⭐ Донати: <b>{stars}</b> Stars · платежів {donations}",
         "status": "🩺 <b>Стан</b> · версія {version} · працює {uptime}\n\nPostgreSQL {database} · Redis {redis}\n🔒 Екземпляр: {lock}\n\n⏱ <b>Завдання</b>: жеребкування {draws} · нагадування перед жеребкуванням {reminders} · день вручення {exchanges} · інші {other_jobs}\nНайближчі жеребкування:\n{next_draws}\n\n📣 Розсилка: {broadcast}\n📬 Сант чекають на результат: {waiting}",
         "panel": "🛠 <b>Адмінка</b>\n\nСтатистика, стан бота, користувачі й кімнати, розсилка.",
         "panel_button": "🛠 Відкрити адмінку",
@@ -256,6 +256,23 @@
         "broadcast_not_running": "Розсилка зараз не триває.",
         "broadcast_stopped": "⏹ Зупинено адміністратором, не надіслано: {left}",
         "broadcast_resumed": "🔄 Бот перезапустився посеред розсилки — продовжую: залишилося {left} з {count} отримувачів."
+      },
+      "donate": {
+        "choose": "⭐ <b>Підтримати проєкт</b>\n\nБот безкоштовний і без реклами. Якщо він вам подобається, можна підтримати його зірками Telegram — оберіть суму. Донат не дає додаткових можливостей: це просто «дякую» 🤍",
+        "amount_button": "⭐ {amount}",
+        "invoice_title": "Підтримати Таємного Санту",
+        "invoice_description": "Донат {amount} Stars боту «Таємний Санта». Дякуємо! 🎄",
+        "invoice_label": "Донат",
+        "checkout_error": "Цей платіж прийняти не можна. Відкрийте /donate і оберіть суму знову.",
+        "thanks": "🎁 <b>Дякуємо!</b> Ваші {amount} ⭐ допомагають боту працювати.",
+        "paysupport": "💬 <b>Платежі</b>\n\nДонати в Telegram Stars добровільні й не дають додаткових можливостей. Якщо ви заплатили помилково або маєте питання щодо платежу, напишіть @{support_account}, вказавши дату й суму: помилковий платіж повернемо.",
+        "admin_notice": "⭐ <b>Донат</b>: {amount} Stars від {name} (ID {user_id})\n\nПлатіж: <code>{charge_id}</code>\nПовернути: <code>/refund {charge_id}</code>",
+        "refund_usage": "Використання: <code>/refund charge_id</code> — id платежу є в сповіщенні про донат.",
+        "refund_not_found": "Платежу з таким id немає.",
+        "refund_already": "Цей платіж уже повернено.",
+        "refund_done": "↩️ Повернено: {amount} Stars — {name}.",
+        "refund_failed": "Telegram не виконав повернення: {error}",
+        "refunded_notice": "↩️ Ваш донат {amount} Stars повернено."
       }
     },
     "buttons": {
@@ -264,6 +281,7 @@
       "cancel_button": "Скасувати",
       "continue_button": "Продовжити",
       "menu": "◀️ До меню",
+      "support": "⭐ Підтримати проєкт",
       "reply": "↩️ Відповісти",
       "confirm_button": "Так, видалити",
       "delivery_mail": "📦 Надсилати поштою",

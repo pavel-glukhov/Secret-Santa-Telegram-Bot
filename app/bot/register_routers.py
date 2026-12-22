@@ -1,4 +1,4 @@
-from app.bot.handlers import admin, errors, fallback
+from app.bot.handlers import admin, donate, errors, fallback
 from app.bot.handlers.communication import (message_to_recipient,
                                             message_to_sender)
 from app.bot.handlers.game import startgame_main
@@ -19,6 +19,7 @@ def register_start_handlers(dp) -> None:
     dp.include_router(start_handler.router)
     dp.include_router(language.router)
     dp.include_router(about.router)
+    dp.include_router(donate.router)
 
 
 def register_profile_handlers(dp) -> None:

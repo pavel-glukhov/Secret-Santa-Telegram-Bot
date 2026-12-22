@@ -368,6 +368,7 @@ class Buttons(BaseModel):
     cancel_button: str
     continue_button: str
     menu: str
+    support: str
     reply: str
     confirm_button: str
     delivery_mail: str
@@ -442,6 +443,24 @@ class Admin(BaseModel):
     broadcast_resumed: str
 
 
+class Donate(BaseModel):
+    choose: str
+    amount_button: str
+    invoice_title: str
+    invoice_description: str
+    invoice_label: str
+    checkout_error: str
+    thanks: str
+    paysupport: str
+    admin_notice: str
+    refund_usage: str
+    refund_not_found: str
+    refund_already: str
+    refund_done: str
+    refund_failed: str
+    refunded_notice: str
+
+
 class Messages(BaseModel):
     errors: Errors
     validation: Validation
@@ -453,6 +472,7 @@ class Messages(BaseModel):
     time_zone_menu: TimeZoneMenu
     communication_menu: CommunicationMenu
     admin: Admin
+    donate: Donate
 
 
 class TranslationMainSchema(BaseModel):

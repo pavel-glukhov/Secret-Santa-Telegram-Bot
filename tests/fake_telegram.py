@@ -39,7 +39,7 @@ PLACEHOLDER_RE = re.compile(r"\{[a-z_]+\}")
 
 TRUE_METHODS = {
     "DeleteMessage", "AnswerCallbackQuery", "SendChatAction",
-    "DeleteWebhook", "SetWebhook",
+    "DeleteWebhook", "SetWebhook", "AnswerPreCheckoutQuery", "RefundStarPayment",
 }
 
 
@@ -172,6 +172,11 @@ class FakeTelegramSession(BaseSession):
             self._check_text(bot, method)
             msg = SentMessage(int(method.chat_id), next(self._ids), method.text, method.reply_markup)
             self.bot_messages[(msg.chat_id, msg.message_id)] = msg
+            self.outbox.append(msg)
+            return self._message_json(msg.chat_id, msg.message_id, msg.text)
+
+        if name == "SendInvoice":
+            msg = SentMessage(int(method.chat_id), next(self._ids), method.title, method.reply_markup, "SendInvoice")
             self.outbox.append(msg)
             return self._message_json(msg.chat_id, msg.message_id, msg.text)
 

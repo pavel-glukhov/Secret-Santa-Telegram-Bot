@@ -237,7 +237,7 @@
         }
       },
       "admin": {
-        "stats": "📊 <b>Статистика</b>\n\n👤 Пайдаланушылар: <b>{users}</b> · белсенді {active} · 7 күндегі жаңалары {new_users}\n🏠 Бөлмелер: <b>{rooms}</b> · ашық {open_rooms} · жеребе өткен {drawn_rooms}\n⏱ Жоспарланған жеребелер: <b>{scheduled}</b>\n🎁 Жеребедегі ойыншылар: <b>{players}</b> · жіберілген сыйлықтар {sent} · алынғандары {received}",
+        "stats": "📊 <b>Статистика</b>\n\n👤 Пайдаланушылар: <b>{users}</b> · белсенді {active} · 7 күндегі жаңалары {new_users}\n🏠 Бөлмелер: <b>{rooms}</b> · ашық {open_rooms} · жеребе өткен {drawn_rooms}\n⏱ Жоспарланған жеребелер: <b>{scheduled}</b>\n🎁 Жеребедегі ойыншылар: <b>{players}</b> · жіберілген сыйлықтар {sent} · алынғандары {received}\n⭐ Донаттар: <b>{stars}</b> Stars · төлемдер {donations}",
         "status": "🩺 <b>Күйі</b> · нұсқа {version} · жұмыс уақыты {uptime}\n\nPostgreSQL {database} · Redis {redis}\n🔒 Дана: {lock}\n\n⏱ <b>Тапсырмалар</b>: жеребелер {draws} · жеребе алдындағы еске салулар {reminders} · сыйлық күні {exchanges} · басқа {other_jobs}\nЖақын жеребелер:\n{next_draws}\n\n📣 Тарату: {broadcast}\n📬 Нәтижесін күтетін Санталар: {waiting}",
         "panel": "🛠 <b>Әкімші панелі</b>\n\nСтатистика, бот күйі, пайдаланушылар мен бөлмелер, тарату.",
         "panel_button": "🛠 Панельді ашу",
@@ -256,6 +256,23 @@
         "broadcast_not_running": "Қазір тарату жүріп жатқан жоқ.",
         "broadcast_stopped": "⏹ Әкімші тоқтатты, жіберілмеді: {left}",
         "broadcast_resumed": "🔄 Бот тарату ортасында қайта іске қосылды — жалғастырамын: {count} алушының {left} қалды."
+      },
+      "donate": {
+        "choose": "⭐ <b>Жобаны қолдау</b>\n\nБот тегін әрі жарнамасыз. Ол сізге ұнаса, Telegram жұлдыздарымен қолдай аласыз — соманы таңдаңыз. Донат қосымша мүмкіндік бермейді: бұл жай ғана «рақмет» 🤍",
+        "amount_button": "⭐ {amount}",
+        "invoice_title": "Жасырын Сантаны қолдау",
+        "invoice_description": "«Жасырын Санта» ботына {amount} Stars донат. Рақмет! 🎄",
+        "invoice_label": "Донат",
+        "checkout_error": "Бұл төлемді қабылдау мүмкін емес. /donate ашып, соманы қайта таңдаңыз.",
+        "thanks": "🎁 <b>Рақмет!</b> Сіздің {amount} ⭐ боттың жұмысына көмектеседі.",
+        "paysupport": "💬 <b>Төлемдер</b>\n\nTelegram Stars донаттары ерікті және қосымша мүмкіндік бермейді. Қателесіп төлесеңіз немесе төлем туралы сұрағыңыз болса, күні мен сомасын көрсетіп, @{support_account} жазыңыз: қате төлем қайтарылады.",
+        "admin_notice": "⭐ <b>Донат</b>: {name} (ID {user_id}) — {amount} Stars\n\nТөлем: <code>{charge_id}</code>\nҚайтару: <code>/refund {charge_id}</code>",
+        "refund_usage": "Қолдану: <code>/refund charge_id</code> — төлем id-і донат хабарламасында бар.",
+        "refund_not_found": "Мұндай id-мен төлем жоқ.",
+        "refund_already": "Бұл төлем қайтарылып қойған.",
+        "refund_done": "↩️ Қайтарылды: {amount} Stars — {name}.",
+        "refund_failed": "Telegram қайтаруды орындамады: {error}",
+        "refunded_notice": "↩️ Сіздің {amount} Stars донатыңыз қайтарылды."
       }
     },
     "buttons": {
@@ -264,6 +281,7 @@
       "cancel_button": "Болдырмау",
       "continue_button": "Жалғастыру",
       "menu": "◀️ Мәзірге",
+      "support": "⭐ Жобаны қолдау",
       "reply": "↩️ Жауап беру",
       "confirm_button": "Иә, жою",
       "delivery_mail": "📦 Поштамен жіберу",

@@ -127,6 +127,14 @@ After a draw the room is closed for good: it cannot be activated or scheduled ag
 After the draw a player can write to their Santa and to their recipient through the bot without revealing
 who they are.
 
+### Support the project
+
+"Support the project" in About (or /donate): a donation of 50, 100, 250 or 500 Telegram Stars. It gives no
+extra features. The payment is stored, the administrator (`TELEGRAM_CHAT_ID`) gets a notice with the
+charge id, and the Stars are counted in `/stats` and the admin panel. `/paysupport` tells how to ask about a
+payment; an administrator refunds one with `/refund <charge id>` (the donor is told). Stars need no payment
+provider: nothing is to be set up in BotFather.
+
 ---
 
 ## Stack
@@ -355,6 +363,7 @@ Bot commands for administrators (for everyone else they do not exist):
   The panel opens only from the button of `/admin`: every request carries the init data Telegram signs
   with the bot token, and the server checks the signature, its age (24 hours) and that the user is an
   administrator.
+- `/refund <charge id>` — refund a donation in Stars (the id is in the donation notice).
 - `/broadcast` — a message to every active user: the bot shows a preview and sends it only after
   a confirmation. Sending runs in the background within the common sending rate, users who blocked the bot
   are marked inactive, the administrator gets a report at the end. The broadcast is kept in Redis:

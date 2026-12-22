@@ -57,4 +57,6 @@ class LanguageMiddleware(BaseMiddleware):
             return event.message.chat.id
         if event.callback_query and event.callback_query.from_user:
             return event.callback_query.from_user.id
+        if event.pre_checkout_query:
+            return event.pre_checkout_query.from_user.id
         return None

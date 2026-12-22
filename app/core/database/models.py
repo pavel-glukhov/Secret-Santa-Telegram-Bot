@@ -169,3 +169,18 @@ class UsersMessages(Base):
     room_id = Column(Integer, ForeignKey('rooms.id', ondelete='CASCADE'))
     message = Column(String(), nullable=True)
     sent_at = Column(DateTime(timezone=True), nullable=True)
+
+
+class Donation(Base):
+    """A donation in Telegram Stars (XTR) to support the bot."""
+    __tablename__ = 'donations'
+
+    id = Column(Integer, primary_key=True)
+    # kept when the user deletes the account: the payment itself happened
+    user_id = Column(BigInteger, ForeignKey('users.user_id', ondelete='SET NULL'), nullable=True)
+    amount = Column(Integer, nullable=False)
+    currency = Column(String(8), nullable=False, default='XTR', server_default='XTR')
+    # Telegram's id of the payment, needed to refund it
+    telegram_charge_id = Column(String(256), nullable=False, unique=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    refunded_at = Column(DateTime(timezone=True), nullable=True)

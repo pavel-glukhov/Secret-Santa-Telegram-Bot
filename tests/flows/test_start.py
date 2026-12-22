@@ -171,7 +171,7 @@ async def test_about_button(tg, session):
     await make_user(session, USER, language="eng")
     await tg.click(USER, "menu_about_game")
     assert "support_account" in tg.last_text(USER)
-    assert tg.callback_data(USER) == ["root_menu"]
+    assert tg.callback_data(USER) == ["menu_donate", "root_menu"]
 
 
 async def test_menu_button_from_results_message_opens_menu(tg, session):

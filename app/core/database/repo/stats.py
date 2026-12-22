@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import distinct, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.database.models import GameResult, Room, User
+from app.core.database.models import Donation, GameResult, Room, User
 
 
 class StatsRepo:
@@ -28,10 +28,14 @@ class StatsRepo:
             func.count(GameResult.sent_at),
             func.count(GameResult.received_at),
         ))).one()
+        donations = (await self.session.execute(select(
+            func.coalesce(func.sum(Donation.amount), 0), func.count(Donation.id),
+        ).where(Donation.refunded_at.is_(None)))).one()
         return {
             'users': users[0], 'active': users[1], 'new_users': users[2],
             'rooms': rooms[0], 'open_rooms': rooms[1],
             'drawn_rooms': results[0], 'players': results[1], 'sent': results[2], 'received': results[3],
+            'stars': int(donations[0]), 'donations': donations[1],
         }
 
     async def active_user_ids(self) -> list[int]:

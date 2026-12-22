@@ -25,7 +25,9 @@ It answers like Telegram where the bot depends on it:
 - a callback query answered twice, a button the shown message does not have: refused;
 - more than 30 messages a second in all, or a burst of 5 to one chat: 429 with `retry_after`;
 - a test can make the next calls of a method fail (`driver.fail_next`: 429, 403, 400...);
-- group chats (a message from a user in a group).
+- group chats (a message from a user in a group);
+- payments in Telegram Stars: an invoice, the pre-checkout query, the payment after
+  an "ok" (`User.pay`), a refund of a known charge once.
 
 `e2e/driver.py`: users that write and press buttons (by text or callback
 data, in any shown message, as a person can scroll up), and access to the
@@ -119,4 +121,6 @@ registered in the official apps), about 10 minutes.
 5. Every player gets the recipient; nobody of the excluded pair drew the other.
 6. A message to the Santa and the reply; gift sent, received, "Thank you, Santa!".
 7. The owner reveals the Santas (the name is under a spoiler), then "Play again".
-8. The administrator: /stats, /broadcast to the players.
+8. The administrator: /stats, /status, /broadcast to the players, /admin (in webhook mode).
+9. A donation (/donate) and its refund by the administrator (/refund): in Telegram's test environment
+   Stars cost nothing, with real accounts choose 50 and refund it.

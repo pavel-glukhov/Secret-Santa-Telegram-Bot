@@ -92,6 +92,12 @@ class User:
         sent = emulator("send", {"user_id": self.id, "text": text, "group_id": group_id})
         return self._received(wait_quiet(since, update_id=sent["update_id"], expect_reply=expect_reply))
 
+    def pay(self) -> list[Message]:
+        """Pay the last invoice: the bot answers the pre-checkout query, then gets the payment."""
+        since = last_seq()
+        paid = emulator("pay", {"user_id": self.id})
+        return self._received(wait_quiet(since, update_id=paid["update_id"], expect_reply=False))
+
     def click(self, text: str | None = None, data: str | None = None, message_id: int | None = None,
               expect_reply: bool = True) -> list[Message]:
         """Press a button of the last message with buttons (or of message_id)."""

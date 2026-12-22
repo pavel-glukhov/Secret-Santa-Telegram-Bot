@@ -306,6 +306,32 @@ def test_admin_status(users):
     assert "webhook mode only" in panel, "polling mode has no web server for the admin panel"
 
 
+def test_a_donation_in_stars_and_its_refund(users):
+    boris, dan = users["boris"], users["dan"]
+    boris.send("/donate")
+    boris.click(data="donate_100")
+    (invoice,) = [e for e in status()["events"] if e["kind"] == "invoice" and e["chat_id"] == boris.id]
+    assert (invoice["currency"], invoice["amount"], invoice["payload"]) == ("XTR", 100, "donate:100")
+
+    boris.pay()
+    thanks = wait_for(lambda: "Thank you!" in boris.last().text and boris.last().text, 15, "the thanks")
+    assert "100" in thanks
+    (checkout,) = [e for e in status()["events"] if e["kind"] == "checkout"]
+    assert checkout["ok"] is True
+    (charge,) = sql("select telegram_charge_id from donations where amount = 100 "
+                    f"and user_id = {boris.id} and refunded_at is null")[0]
+    notice = wait_for(lambda: "Donation" in dan.last().text and dan.last().text, 15, "the admin notice")
+    assert f"/refund {charge}" in notice, notice
+    assert "Donations: 100 Stars · payments 1" in dan.send("/stats")[-1].text
+
+    dan.send(f"/refund {charge}")
+    assert "Refunded: 100 Stars" in dan.last().text, dan.last().text
+    assert [e["charge"] for e in status()["events"] if e["kind"] == "refund"] == [charge]
+    wait_for(lambda: "has been refunded" in boris.last().text, 15, "the refund notice")
+    assert "Donations: 0 Stars · payments 0" in dan.send("/stats")[-1].text
+    assert "@santa_e2e_support" in boris.send("/paysupport")[-1].text
+
+
 def test_broadcast_to_many_users_stays_within_the_flood_limit(users):
     from e2e.driver import User
     crowd = [User(5100000 + i, f"Guest{i}") for i in range(40)]

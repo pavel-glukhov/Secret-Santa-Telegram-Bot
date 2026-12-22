@@ -7,6 +7,7 @@ const MAX_LENGTH = 4096;
 
 const TEXTS = {
   eng: {
+    stars: "Stars donated", payments: "payments",
     title: "Secret Santa · Admin", tab_overview: "Overview", tab_users: "Users", tab_rooms: "Rooms",
     tab_broadcast: "Broadcast", status: "Status", next_draws: "Next draws",
     users: "Users", active: "active", new_users: "new in 7 days", rooms: "Rooms", open_rooms: "open",
@@ -32,6 +33,7 @@ const TEXTS = {
     progress: "{done} of {total} · delivered {delivered} · blocked {blocked} · failed {failed}",
   },
   ru: {
+    stars: "Stars в донатах", payments: "платежей",
     title: "Тайный Санта · Админка", tab_overview: "Обзор", tab_users: "Пользователи", tab_rooms: "Комнаты",
     tab_broadcast: "Рассылка", status: "Состояние", next_draws: "Ближайшие жеребьёвки",
     users: "Пользователи", active: "активных", new_users: "новых за 7 дней", rooms: "Комнаты", open_rooms: "открытых",
@@ -59,6 +61,7 @@ const TEXTS = {
     progress: "{done} из {total} · доставлено {delivered} · заблокировали {blocked} · ошибки {failed}",
   },
   uk: {
+    stars: "Stars у донатах", payments: "платежів",
     title: "Таємний Санта · Адмінка", tab_overview: "Огляд", tab_users: "Користувачі", tab_rooms: "Кімнати",
     tab_broadcast: "Розсилка", status: "Стан", next_draws: "Найближчі жеребкування",
     users: "Користувачі", active: "активних", new_users: "нових за 7 днів", rooms: "Кімнати", open_rooms: "відкритих",
@@ -86,6 +89,7 @@ const TEXTS = {
     progress: "{done} з {total} · доставлено {delivered} · заблокували {blocked} · помилки {failed}",
   },
   kaz: {
+    stars: "Донат Stars", payments: "төлемдер",
     title: "Жасырын Санта · Әкімші", tab_overview: "Шолу", tab_users: "Пайдаланушылар", tab_rooms: "Бөлмелер",
     tab_broadcast: "Тарату", status: "Күйі", next_draws: "Жақын жеребелер",
     users: "Пайдаланушылар", active: "белсенді", new_users: "7 күнде жаңа", rooms: "Бөлмелер", open_rooms: "ашық",
@@ -208,6 +212,7 @@ async function loadOverview() {
     tile(s.rooms, t("rooms"), `${t("open_rooms")} ${s.open_rooms} · ${t("drawn_rooms")} ${s.drawn_rooms}`),
     tile(st.draws, t("scheduled")),
     tile(s.players, t("players"), `${t("sent")} ${s.sent} · ${t("received")} ${s.received}`),
+    tile(`⭐ ${s.stars}`, t("stars"), `${t("payments")} ${s.donations}`),
   );
   document.getElementById("status").replaceChildren(
     row("PostgreSQL", st.database), row("Redis", st.redis), row(t("instance"), st.lock),
