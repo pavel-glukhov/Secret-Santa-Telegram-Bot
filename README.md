@@ -8,7 +8,7 @@ and exchange gifts — by post or in person. Santas and recipients can chat anon
 
 Languages: Russian, English, Kazakh, Ukrainian.
 
-**Current version: 0.7.0**
+**Current version: 0.7.1**
 
 ## Contents
 
@@ -364,11 +364,21 @@ player, a restart, a Redis outage. See [e2e/README.md](e2e/README.md):
 
 ```bash
 python scripts/e2e.py setup && python scripts/e2e.py run
+python scripts/e2e.py load        # many rooms drawing at different times, Telegram errors
+python scripts/e2e.py broadcast   # a broadcast to 150 users, the limits of sending
 ```
 
 ---
 
 ## Changelog
+
+**v 0.7.1**
+* The check before the draw retries a server error of Telegram (5xx): a player is no longer
+  left out of the draw because of a single failed request.
+* End-to-end scenario of many rooms drawing at different times, run by the bot's own scheduler,
+  with rooms where Telegram does not let every message through (`python scripts/e2e.py load`).
+* End-to-end scenario of a broadcast to 150 users: the pace of sending, the pause after
+  "Too Many Requests", the retries (`python scripts/e2e.py broadcast`).
 
 **v 0.7.0**
 * Exclusions: the owner marks pairs of players who won't draw each other (couples, for example).
