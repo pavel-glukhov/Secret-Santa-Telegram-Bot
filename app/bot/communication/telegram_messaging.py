@@ -123,11 +123,15 @@ class SendStats:
     blocked: int = 0
     failed: int = 0
     blocked_ids: list[int] = field(default_factory=list)
+    # blocked or failed
+    undelivered_ids: list[int] = field(default_factory=list)
 
     def add(self, user_id: int, outcome: str) -> None:
         setattr(self, outcome, getattr(self, outcome) + 1)
         if outcome == BLOCKED:
             self.blocked_ids.append(user_id)
+        if outcome != DELIVERED:
+            self.undelivered_ids.append(user_id)
 
 
 async def send_many(messages: list[dict]) -> SendStats:

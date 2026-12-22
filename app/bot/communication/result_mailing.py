@@ -2,18 +2,20 @@
 The draw: when the scheduled time comes, every reachable member of the room
 becomes the Secret Santa of the next one in a random cycle and gets the
 recipient's details. Pairs the owner excluded do not draw each other.
-The owner is told who took no part because the bot could not reach them.
-An owner who only organizes the room takes no part and is told the draw
-took place.
+The owner is told who took no part because the bot could not reach them,
+and whose result did not arrive (it is sent again when they write to the
+bot, see result_delivery). An owner who only organizes the room takes no
+part and is told the draw took place.
 """
 import logging
 from dataclasses import dataclass
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 
-from app.bot.communication.telegram_messaging import broadcaster, safe_send_message
+from app.bot.communication.result_delivery import mark_pending, result_keyboard, result_text
+from app.bot.communication.telegram_messaging import safe_send_message, send_many
 from app.bot.communication.users_checker import checking_user_is_active
 from app.bot.formatting import format_html
-from app.bot.handlers.formatters import EXCHANGE_DATE_FORMAT, get_full_name
+from app.bot.handlers.formatters import get_full_name
 from app.bot.keyboards.common import generate_inline_keyboard
 from app.bot.languages.loader import language_return_dataclass
 from app.bot.languages.schemes import TranslationMainSchema
@@ -63,7 +65,7 @@ async def send_result_of_game(room_number: int, semaphore=None) -> None:
 
         excluded = {frozenset(pair) for pair in await ExclusionRepo(session).pairs(room_number)}
         pairs = draw_pairs(players, excluded)
-        room_name, budget, gifts_are_sent = room.name, room.budget, room.gifts_are_sent
+        room_name, budget, gifts_are_sent, room_db_id = room.name, room.budget, room.gifts_are_sent, room.id
         organizer = None if room.owner_plays or room.owner_id is None else await session.get(User, room.owner_id)
         owner_player = next((player for player in players if player.user.user_id == room.owner_id), None)
         exchange_date = room.exchange_date
@@ -71,14 +73,21 @@ async def send_result_of_game(room_number: int, semaphore=None) -> None:
             room, [(santa.user.user_id, recipient.user.user_id) for santa, recipient in pairs])
         logger.info(f'The draw for the room [{room_number}] took place: {len(pairs)} players.')
 
-    await broadcaster([
+    stats = await send_many([
         {
             'user_id': santa.user.user_id,
-            'text': _result_text(santa, recipient, room_name, budget, gifts_are_sent, exchange_date),
-            'reply_markup': generate_inline_keyboard({santa.lang.buttons.menu: 'start_menu'}),
+            'text': result_text(santa.lang, recipient.user, recipient.wish, room_name, budget, gifts_are_sent,
+                                exchange_date),
+            'reply_markup': result_keyboard(santa.lang),
         }
         for santa, recipient in pairs
     ])
+    undelivered = set(stats.undelivered_ids)
+    async with get_session() as session:
+        await GameResultRepo(session).mark_delivered(
+            room_db_id, [santa.user.user_id for santa, _ in pairs if santa.user.user_id not in undelivered])
+    mark_pending(list(undelivered))
+    not_reached = [santa.user for santa, _ in pairs if santa.user.user_id in undelivered]
     if organizer is not None:
         owner_lang = await language_return_dataclass(get_redis_client(), organizer.language)
         await safe_send_message(
@@ -93,6 +102,9 @@ async def send_result_of_game(room_number: int, semaphore=None) -> None:
         return
     if left_out:
         await _tell_owner_who_was_left_out(owner_id, owner_lang, room_name, left_out)
+    not_reached = [user for user in not_reached if user.user_id != owner_id]
+    if not_reached:
+        await _tell_owner(owner_id, owner_lang, owner_lang.result_mailing.not_delivered, room_name, not_reached)
 
 
 def draw_pairs(players: list[Player], excluded: Exclusions = frozenset()) -> list[tuple[Player, Player]]:
@@ -133,32 +145,17 @@ async def _active_players(room: Room, session) -> tuple[list[Player], list[User]
 
 async def _tell_owner_who_was_left_out(owner_id: int, lang: TranslationMainSchema, room_name: str,
                                        left_out: list[User]) -> None:
-    names = ', '.join(get_full_name(user) or lang.formatter.name_is_not_specified for user in left_out)
+    await _tell_owner(owner_id, lang, lang.result_mailing.left_out, room_name, left_out)
+
+
+async def _tell_owner(owner_id: int, lang: TranslationMainSchema, template: str, room_name: str,
+                      users: list[User]) -> None:
+    names = ', '.join(get_full_name(user) or lang.formatter.name_is_not_specified for user in users)
     await safe_send_message(
         user_id=owner_id,
-        text=format_html(lang.result_mailing.left_out, room_name=room_name, names=names),
+        text=format_html(template, room_name=room_name, names=names),
         reply_markup=generate_inline_keyboard({lang.buttons.menu: 'start_menu'}),
     )
-
-
-def _result_text(santa: Player, recipient: Player, room_name: str, budget: str,
-                 gifts_are_sent: bool, exchange_date: date | None = None) -> str:
-    lang = santa.lang
-    user = recipient.user
-    template = lang.message_formatter.message_text if gifts_are_sent else lang.message_formatter.message_text_in_person
-    text = format_html(
-        template,
-        room_name=room_name,
-        budget=budget,
-        full_name=get_full_name(user) or lang.formatter.name_is_not_specified,
-        address=user.get_address() or lang.message_formatter.address_is_not_specified,
-        number=user.get_number() or lang.message_formatter.number_is_not_specified,
-        receiver_wish=recipient.wish or lang.formatter.wish_is_not_specified,
-    )
-    if exchange_date:
-        text += '\n\n' + format_html(lang.messages.rooms_menu.exchange_date.line,
-                                     date=exchange_date.strftime(EXCHANGE_DATE_FORMAT))
-    return text
 
 
 async def _insufficient_number_players(room: Room, session) -> None:

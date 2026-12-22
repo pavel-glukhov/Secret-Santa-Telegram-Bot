@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -111,6 +111,45 @@ class GameResultRepo:
         room.is_closed = True
         room.closed_at = datetime.now(timezone.utc)
         await self.session.commit()
+
+    async def mark_delivered(self, room_db_id: int, sender_ids: list[int]) -> None:
+        """The Santas sender_ids of the room (rooms.id) got the result of the draw now."""
+        if not sender_ids:
+            return
+        await self.session.execute(
+            update(GameResult)
+            .where(GameResult.room_id == room_db_id, GameResult.sender_id.in_(sender_ids),
+                   GameResult.result_delivered_at.is_(None))
+            .values(result_delivered_at=datetime.now(timezone.utc))
+        )
+        await self.session.commit()
+
+    async def undelivered_of(self, santa_id: int) -> list[GameResult]:
+        """The results the Santa did not get, with the room and the recipient loaded."""
+        result = await self.session.execute(
+            select(GameResult)
+            .filter(GameResult.sender_id == santa_id, GameResult.result_delivered_at.is_(None))
+            .options(selectinload(GameResult.room), selectinload(GameResult.recipient))
+            .order_by(GameResult.id)
+        )
+        return list(result.scalars().all())
+
+    async def undelivered_santas(self) -> list[int]:
+        """The Santas waiting for the result of a draw."""
+        result = await self.session.execute(
+            select(GameResult.sender_id).distinct()
+            .filter(GameResult.result_delivered_at.is_(None), GameResult.sender_id.isnot(None))
+        )
+        return list(result.scalars().all())
+
+    async def undelivered_count(self, room_number: int) -> int:
+        """The Santas of the room who did not get their result."""
+        result = await self.session.execute(
+            select(func.count(GameResult.id)).join(Room)
+            .filter(Room.number == room_number, GameResult.result_delivered_at.is_(None),
+                    GameResult.sender_id.isnot(None))
+        )
+        return result.scalar_one()
 
     async def get_room_id_count(self, room_id: int) -> int:
         """The number of draw results of the room with the number room_id."""

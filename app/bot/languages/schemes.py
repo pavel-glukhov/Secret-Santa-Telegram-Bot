@@ -103,6 +103,7 @@ class GiftStatus(BaseModel):
     progress_in_person: str
     your_santa: str
     revealed_mark: str
+    results_waiting: str
     reveal_confirm: str
     reveal_done: str
     reveal_notice: str
@@ -404,6 +405,8 @@ class ResultMailing(BaseModel):
     message_text: str
     left_out: str
     organizer_draw_done: str
+    not_delivered: str
+    delivered_late: str
     separator: str
 
 

@@ -9,7 +9,8 @@ broken requests fail in tests the way they fail in production:
   with "can't parse entities".
 * ``callback_data`` longer than 64 bytes is rejected (BUTTON_DATA_INVALID).
 * A bot can edit only messages it sent itself.
-* Users listed in ``blocked`` answer with 403 "bot was blocked by the user".
+* Users listed in ``blocked`` answer with 403 "bot was blocked by the user";
+  a message to a user in ``unreachable`` fails with 400 "chat not found".
 * Outgoing texts that still contain ``{placeholder}`` markers are recorded as
   violations (the fixture fails the test on teardown).
 """
@@ -106,6 +107,8 @@ class FakeTelegramSession(BaseSession):
         self.outbox: list[SentMessage] = []
         self.bot_messages: dict[tuple[int, int], SentMessage] = {}
         self.blocked: set[int] = set()
+        # chats where only sendMessage fails (400 "chat not found"): the check before the draw passes
+        self.unreachable: set[int] = set()
         self.violations: list[str] = []
         self.errors: list[str] = []
         self._ids = itertools.count(1)
@@ -162,6 +165,8 @@ class FakeTelegramSession(BaseSession):
         name = type(method).__name__
         if name in ("SendMessage", "SendChatAction") and int(method.chat_id) in self.blocked:
             raise FakeApiError(403, "Forbidden: bot was blocked by the user")
+        if name == "SendMessage" and int(method.chat_id) in self.unreachable:
+            raise FakeApiError(400, "Bad Request: chat not found")
 
         if name == "SendMessage":
             self._check_text(bot, method)

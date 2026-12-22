@@ -15,8 +15,8 @@ message through, to see how the bot copes (PROBLEM_ROOMS):
                     after the draw a Santa blocks the bot and the recipient's
                     message to the Santa is reported as not delivered
     send_errors     the results meet 429, 502 twice, 403 and 400: the first two
-                    are retried and delivered, the other two players find the
-                    recipient in the room menu
+                    are retried and delivered; the owner is told whose result
+                    did not arrive, and it comes as soon as they open the bot
     check_errors    the check before the draw meets 429 and 500: both are
                     retried, both players stay in the draw
     organizer       the owner only organizes the room: the players draw without
@@ -505,18 +505,39 @@ def _owner_blocked(room: Room) -> dict:
 def _send_errors(room: Room) -> dict:
     """
     The results meet 429 and 502 twice (retried: delivered), 403 and 400
-    (given up): those two players find the recipient in the room menu.
+    (given up): the owner is told whose result did not arrive; when those
+    two open the bot, the result comes once and the owner learns it.
     """
-    missed = tuple(room.players[2:4])
+    owner, missed = room.owner, tuple(room.players[2:4])
     outcome = _check_the_draw(room, room.members, undelivered=missed)
     users = state["users"]
     recipient_of = {s: r for r, s in room.santa_of.items()}
+    notice = wait_for(lambda: [e["text"] for e in sent_to(owner)
+                               if phrase(owner, "result_mailing.not_delivered") in e["text"]],
+                      30, f"the owner of {room.name} to learn whose result did not arrive")
+    assert all(name_of(u) in notice[0] for u in missed), notice[0]
+    assert sql("select count(*) from game_results g join rooms r on r.id = g.room_id "
+               f"where r.number = {room.number} and g.result_delivered_at is null") == [[str(len(missed))]]
+    assert phrase(owner, "messages.rooms_menu.gift_status.results_waiting") in open_room(owner, room.number)[-1].html
+
+    def results_for(santa: User) -> list[dict]:
+        return [e for e in sent_to(santa) if "<tg-spoiler>" in e["text"] and room.name in e["text"]]
+
     for santa in missed:
         recipient = users[recipient_of[santa.id]]
         view = open_room(santa, room.number)[-1].html
         assert name_of(recipient) in view, f"{name_of(santa)} does not see the recipient in the room menu: {view}"
+        (late,) = wait_for(lambda: results_for(santa), 15, f"the result of {name_of(santa)} to come late")
+        assert name_of(recipient) in late["text"], late["text"]
+        wait_for(lambda: [e for e in sent_to(owner) if name_of(santa) in e["text"]
+                          and phrase(owner, "result_mailing.delivered_late") in e["text"]],
+                 15, f"the owner of {room.name} to learn {name_of(santa)} got the result")
+        santa.send("/start")
+        assert len(results_for(santa)) == 1, f"{name_of(santa)} got the result of {room.name} twice"
+    assert sql("select count(*) from game_results g join rooms r on r.id = g.room_id "
+               f"where r.number = {room.number} and g.result_delivered_at is null") == [["0"]]
     _anonymous_chat(room)
-    return {**outcome, "results_not_delivered": [name_of(u) for u in missed]}
+    return {**outcome, "results_delivered_late": [name_of(u) for u in missed]}
 
 
 def _check_errors(room: Room) -> dict:

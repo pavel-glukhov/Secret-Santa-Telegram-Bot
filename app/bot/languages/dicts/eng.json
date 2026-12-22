@@ -100,6 +100,7 @@
           "progress_in_person": "📊 <b>Gifts:</b> {sent} of {total} handed over · {received} of {total} received",
           "your_santa": "🎅 Your Secret Santa is <b>{name}</b>",
           "revealed_mark": "🎭 The Santas have been revealed.",
+          "results_waiting": "⚠️ Santas without their result: {count}. It will come as soon as they open the bot.",
           "reveal_confirm": "🎭 <b>Reveal the Santas?</b>\n\nEvery player in room <b>{room_name}</b> will learn who their Secret Santa was. This can't be undone.",
           "reveal_done": "🎭 Done! The players of room <b>{room_name}</b> now know their Santas.",
           "reveal_notice": "🎭 <b>The Santas are revealed!</b>\n\nIn room <b>{room_name}</b> your Secret Santa is <tg-spoiler><b>{name}</b></tg-spoiler> 🎅\n\nTime to say thank you!",
@@ -355,6 +356,8 @@
       "separator": "———",
       "left_out": "ℹ️ <b>The draw in “{room_name}” took place without: {names}</b>\n\nThe bot couldn't reach them at the draw time: they blocked the bot or deleted the chat with it. In this game they have no Santa and give no gift.",
       "organizer_draw_done": "🎄 <b>The draw in “{room_name}” has taken place!</b>\n\nPlayers who got their recipients: {count}. You'll see in the room how the gifts are going.",
+      "not_delivered": "⚠️ <b>The result of the draw in “{room_name}” did not reach: {names}</b>\n\nTelegram did not deliver it: they may have blocked the bot or deleted the chat with it. Ask them to open the bot and press /start: the result will come at once, and you'll be told.",
+      "delivered_late": "✅ {name} has got the result of the draw in “{room_name}”.",
       "message_text": "😔 <b>The draw in “{room_name}” didn't happen</b>\n\nAt the scheduled time, fewer than three players in the room could be reached by the bot.\n\nInvite more friends, reopen the room and pick a new date 🎄"
     }
   }

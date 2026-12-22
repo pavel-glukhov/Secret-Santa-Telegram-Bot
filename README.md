@@ -109,6 +109,9 @@ After a draw the room is closed for good: it cannot be activated or scheduled ag
 - Every Santa gets the recipient's name and wishes and, when gifts are sent by post, the address and phone.
 - Players the bot cannot reach at the draw time (they blocked it or deleted the chat) take no part;
   the owner gets their names.
+- A result Telegram did not deliver (the player blocked the bot right after the check, 400 "chat not found")
+  is not lost: the owner learns whose result did not arrive and sees in the room how many are waiting;
+  as soon as the player writes to the bot or presses a button, the result comes, and the owner is told.
 - Players mark the gift as **sent** (or handed over) and **received**; the other side is told.
 - **Thank you, Santa!** — once the gift is received (or the Santas are revealed) the recipient can thank
   their Santa with one button.

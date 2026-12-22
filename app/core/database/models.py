@@ -149,6 +149,8 @@ class GameResult(Base):
     received_at = Column(DateTime(timezone=True), nullable=True)
     # the recipient said "Thank you, Santa!"
     thanked_at = Column(DateTime(timezone=True), nullable=True)
+    # the Santa got the message with the recipient; empty: it is waiting to be sent again
+    result_delivered_at = Column(DateTime(timezone=True), nullable=True)
 
     room = relationship("Room", back_populates="results_of_rooms")
     recipient = relationship("User", foreign_keys=[recipient_id], back_populates="recipients")

@@ -164,6 +164,8 @@ async def closed_room_view(room: Room,
         total, sent, got = await results.gift_progress(room.number)
         text += '\n\n' + format_html(status.progress_mail if room.gifts_are_sent else status.progress_in_person,
                                      total=total, sent=sent, received=got)
+        if waiting := await results.undelivered_count(room.number):
+            text += '\n' + format_html(status.results_waiting, count=waiting)
         if room.revealed_at:
             text += '\n' + status.revealed_mark
         else:

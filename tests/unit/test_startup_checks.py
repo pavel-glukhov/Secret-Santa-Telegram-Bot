@@ -51,13 +51,15 @@ def healthy(monkeypatch):
     monkeypatch.setattr(app_init, "bot", _bot(AsyncMock(return_value=SimpleNamespace(username="santa"))))
     monkeypatch.setattr(app_init, "load_languages_to_redis", AsyncMock(return_value=True))
     wiring = SimpleNamespace(routers=Mock(), middlewares=Mock(), scheduler=Mock(), monitor=Mock(),
-                             lock=Mock(acquire=AsyncMock(return_value=None)), resume_broadcast=Mock())
+                             lock=Mock(acquire=AsyncMock(return_value=None)), resume_broadcast=Mock(),
+                             find_waiting_santas=AsyncMock())
     monkeypatch.setattr(app_init, "register_routers", wiring.routers)
     monkeypatch.setattr(app_init, "register_middlewares", wiring.middlewares)
     monkeypatch.setattr(app_init, "scheduler", wiring.scheduler)
     monkeypatch.setattr(app_init, "monitor", wiring.monitor)
     monkeypatch.setattr(app_init, "instance_lock", wiring.lock)
     monkeypatch.setattr(app_init, "resume_broadcast", wiring.resume_broadcast)
+    monkeypatch.setattr(app_init, "find_waiting_santas", wiring.find_waiting_santas)
     return wiring
 
 
@@ -116,6 +118,7 @@ async def test_bot_is_wired_when_all_services_are_up(healthy):
     healthy.scheduler.start.assert_called_once()
     healthy.monitor.start.assert_called_once()
     healthy.resume_broadcast.assert_called_once()
+    healthy.find_waiting_santas.assert_awaited_once()
 
 
 async def test_second_instance_does_not_start(healthy):

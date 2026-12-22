@@ -55,7 +55,7 @@ The problem rooms (the troubles are set after the draw notices, before the draws
 | `blocked`       | 2 of 6 players blocked the bot, 1 deleted the account (403)     | the other 3 draw; the 3 are marked inactive; the owner gets their names; one of them comes back with /start and sees that the draw was without them |
 | `too_few`       | 2 of 4 players blocked the bot                                  | no draw, the room is closed, the owner is told                                            |
 | `owner_blocked` | the owner blocked the bot; after the draw a Santa blocks it too | the 4 players draw; the recipient's message to that Santa is reported as not delivered   |
-| `send_errors`   | the results meet 429, 502 twice, 403, 400 "chat not found"      | 429 and 502 are retried and delivered; the other two find the recipient in the room menu |
+| `send_errors`   | the results meet 429, 502 twice, 403, 400 "chat not found"      | 429 and 502 are retried and delivered; the owner is told whose result did not arrive, it comes once they open the bot, and the owner learns it |
 | `check_errors`  | the check before the draw meets 429 and 500                     | both players stay in the draw                                                             |
 | `organizer`     | the owner only organizes the room, 3 players                    | the players draw without the owner; the owner is told the draw took place and sees the room as its organizer |
 
