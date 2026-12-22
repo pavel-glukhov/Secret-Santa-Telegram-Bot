@@ -57,6 +57,8 @@ class RoomsMenuMain(BaseModel):
     room_closed_uns_for_own: str
     room_closed_suc: str
     room_closed_not_participant: str
+    room_closed_organizer: str
+    organizer_line: str
     delivery_mail_line: str
     delivery_in_person_line: str
 
@@ -76,6 +78,7 @@ class ChangeOwner(BaseModel):
     error: str
     change_owner_room_first_msg: str
     change_owner_room_second_msg: str
+    organizer_left: str
 
 
 class ChangeDelivery(BaseModel):
@@ -121,6 +124,8 @@ class ExchangeDate(BaseModel):
 
 class SettingsMenu(BaseModel):
     main_menu: str
+    owner_now_plays: str
+    owner_now_organizes: str
 
 
 class CreateNewRoom(BaseModel):
@@ -134,6 +139,8 @@ class CreateNewRoom(BaseModel):
     create_new_room_forth_msg: str
     create_new_room_additional_msg: str
     create_new_room_additional_msg_in_person: str
+    create_new_room_additional_msg_organizer: str
+    choose_owner_plays: str
     join_room_url: str
 
 
@@ -323,6 +330,8 @@ class ConfigMenu(BaseModel):
     room_exchange_date: str
     room_exchange_date_remove: str
     room_delete: str
+    owner_plays_on: str
+    owner_plays_off: str
 
 
 class SubscribeButtons(BaseModel):
@@ -362,6 +371,8 @@ class Buttons(BaseModel):
     confirm_button: str
     delivery_mail: str
     delivery_in_person: str
+    owner_plays_yes: str
+    owner_plays_no: str
     profile_menu: ButtonsProfileMenu
     room_menu: RoomMenuButtons
     game_menu: GameMenuButtons
@@ -392,6 +403,7 @@ class MessageFormatter(BaseModel):
 class ResultMailing(BaseModel):
     message_text: str
     left_out: str
+    organizer_draw_done: str
     separator: str
 
 

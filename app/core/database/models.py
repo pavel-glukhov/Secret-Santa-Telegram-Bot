@@ -2,7 +2,7 @@ from sqlalchemy import (BigInteger, Boolean, CheckConstraint, Column, Date,
                         DateTime, ForeignKey, Integer, LargeBinary, String,
                         Table, UniqueConstraint)
 from sqlalchemy.orm import DeclarativeBase, relationship
-from sqlalchemy.sql import func
+from sqlalchemy.sql import func, true
 
 from app.core.config.app_config import load_config
 from app.core.encryption import CryptData
@@ -84,6 +84,8 @@ class Room(Base):
     exchange_date = Column(Date, nullable=True)
     # set when the owner revealed the Santas to their recipients
     revealed_at = Column(DateTime(timezone=True), nullable=True)
+    # False: the owner organizes the room and takes no part in the draw
+    owner_plays = Column(Boolean, nullable=False, default=True, server_default=true())
 
     owner = relationship("User", back_populates="room_owner")
     members = relationship("User", secondary=rooms_users, back_populates="members", lazy="selectin")
@@ -91,6 +93,14 @@ class Room(Base):
                           cascade="all, delete-orphan", passive_deletes=True)
     # draw results of a deleted room are removed by ON DELETE CASCADE
     results_of_rooms = relationship("GameResult", back_populates="room", passive_deletes=True)
+
+    def is_player(self, user_id: int) -> bool:
+        """A member who takes part in the draw: everyone but an owner who only organizes."""
+        return self.owner_plays is not False or user_id != self.owner_id
+
+    @property
+    def players(self) -> list["User"]:
+        return [member for member in self.members if self.is_player(member.user_id)]
 
     @property
     def gifts_are_sent(self) -> bool:

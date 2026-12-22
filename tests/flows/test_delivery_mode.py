@@ -47,6 +47,7 @@ async def _until_delivery_step(tg, session):
 async def test_room_created_for_gifts_handed_over_in_person(tg, session):
     await _until_delivery_step(tg, session)
     await tg.click(OWNER, "create_delivery_in_person")
+    await tg.click(OWNER, "create_owner_plays")
     await tg.send(OWNER, "Tea")
 
     rooms = await _rooms(session)
@@ -58,6 +59,7 @@ async def test_room_created_for_gifts_handed_over_in_person(tg, session):
 async def test_room_created_for_gifts_by_post(tg, session):
     await _until_delivery_step(tg, session)
     await tg.click(OWNER, "create_delivery_mail")
+    await tg.click(OWNER, "create_owner_plays")
     await tg.send(OWNER, "Tea")
     assert (await _rooms(session))[0].delivery_mode == DELIVERY_MAIL
 

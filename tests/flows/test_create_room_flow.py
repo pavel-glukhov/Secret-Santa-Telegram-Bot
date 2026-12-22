@@ -44,6 +44,7 @@ async def test_room_limit_is_checked_again_when_the_room_is_created(tg, session)
     await tg.send(OWNER, "Family")
     await tg.send(OWNER, "100")
     await tg.click(OWNER, "create_delivery_mail")
+    await tg.click(OWNER, "create_owner_plays")
     await make_room(session, owner_id=OWNER, number=100003)  # e.g. received by an owner transfer
 
     await tg.send(OWNER, "Socks")

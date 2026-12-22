@@ -16,7 +16,7 @@ from app.bot.communication.exchange_reminder import remove_exchange_reminder
 from app.bot.communication.telegram_messaging import broadcaster
 from app.bot.formatting import format_html
 from app.bot.filters.rooms import RoomAccess, room_action
-from app.bot.communication.result_mailing import send_result_of_game
+from app.bot.communication.result_mailing import MIN_PLAYERS, send_result_of_game
 from app.bot.handlers.formatters import EXCHANGE_DATE_FORMAT, exchange_date_line
 from app.bot.handlers.rooms.rooms_general_menu import closed_room_view, show_room_menu
 from app.bot.keyboards.common import generate_inline_keyboard
@@ -64,7 +64,6 @@ async def start_game(callback: types.CallbackQuery,
         return
 
     task = TaskScheduler().get_task(task_id=room_number)
-    room_members = room.members
     user = await UserRepo(session).get_user_or_none(callback.from_user.id)
     timezone = user.timezone or lang.messages.game_menu.start_game.time_zone_inf
 
@@ -78,7 +77,7 @@ async def start_game(callback: types.CallbackQuery,
         return_back_button: f"room_menu_{room_number}"
     }
 
-    if len(room_members) < 3:
+    if len(room.players) < MIN_PLAYERS:
         message_text = lang.messages.game_menu.start_game.count_players
         keyboard.pop(lang.buttons.game_menu.change_time_zone)
     else:

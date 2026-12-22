@@ -63,9 +63,12 @@ async def play_again(callback: types.CallbackQuery,
     old_room = await rooms.get(room_number)
     former_members = [member for member in old_room.members if member.user_id != owner_id]
     owner = await UserRepo(session).get_user_or_none(owner_id)
-    wish = await WishRepo(session).get(owner_id, room_number) or lang.formatter.wish_is_not_specified
+    # an owner who only organized the game organizes the new one too
+    wish = (await WishRepo(session).get(owner_id, room_number) or lang.formatter.wish_is_not_specified
+            if old_room.owner_plays else None)
     room = await rooms.create(name=old_room.name, owner_id=owner_id, budget=old_room.budget,
-                              user_wish=wish, delivery_mode=old_room.delivery_mode)
+                              user_wish=wish, delivery_mode=old_room.delivery_mode,
+                              owner_plays=old_room.owner_plays)
     logger.info(f'The room [{room.number}] has been created by {owner_id} to play room [{room_number}] again')
 
     redis_client = get_redis_client()

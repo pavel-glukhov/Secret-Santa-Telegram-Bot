@@ -3,6 +3,8 @@ The draw: when the scheduled time comes, every reachable member of the room
 becomes the Secret Santa of the next one in a random cycle and gets the
 recipient's details. Pairs the owner excluded do not draw each other.
 The owner is told who took no part because the bot could not reach them.
+An owner who only organizes the room takes no part and is told the draw
+took place.
 """
 import logging
 from dataclasses import dataclass
@@ -62,7 +64,8 @@ async def send_result_of_game(room_number: int, semaphore=None) -> None:
         excluded = {frozenset(pair) for pair in await ExclusionRepo(session).pairs(room_number)}
         pairs = draw_pairs(players, excluded)
         room_name, budget, gifts_are_sent = room.name, room.budget, room.gifts_are_sent
-        owner_id = room.owner_id
+        organizer = None if room.owner_plays or room.owner_id is None else await session.get(User, room.owner_id)
+        owner_player = next((player for player in players if player.user.user_id == room.owner_id), None)
         exchange_date = room.exchange_date
         await GameResultRepo(session).save_draw(
             room, [(santa.user.user_id, recipient.user.user_id) for santa, recipient in pairs])
@@ -76,9 +79,20 @@ async def send_result_of_game(room_number: int, semaphore=None) -> None:
         }
         for santa, recipient in pairs
     ])
-    owner = next((player for player in players if player.user.user_id == owner_id), None)
-    if left_out and owner is not None:
-        await _tell_owner_who_was_left_out(owner, room_name, left_out)
+    if organizer is not None:
+        owner_lang = await language_return_dataclass(get_redis_client(), organizer.language)
+        await safe_send_message(
+            user_id=organizer.user_id,
+            text=format_html(owner_lang.result_mailing.organizer_draw_done, room_name=room_name, count=len(pairs)),
+            reply_markup=generate_inline_keyboard({owner_lang.buttons.menu: 'start_menu'}),
+        )
+        owner_id = organizer.user_id
+    elif owner_player is not None:
+        owner_id, owner_lang = owner_player.user.user_id, owner_player.lang
+    else:
+        return
+    if left_out:
+        await _tell_owner_who_was_left_out(owner_id, owner_lang, room_name, left_out)
 
 
 def draw_pairs(players: list[Player], excluded: Exclusions = frozenset()) -> list[tuple[Player, Player]]:
@@ -99,12 +113,15 @@ def draw_pairs(players: list[Player], excluded: Exclusions = frozenset()) -> lis
 async def _active_players(room: Room, session) -> tuple[list[Player], list[User]]:
     """
     Members the bot can reach right now, and the others: they blocked the
-    bot or deleted the chat, and take no part in the draw.
+    bot or deleted the chat, and take no part in the draw. An owner who only
+    organizes is neither.
     """
     redis_client = get_redis_client()
     wishes = await WishRepo(session).get_room_wishes(room.number)
     players, left_out = [], []
     for member in await RoomRepo(session).get_list_members(room.number):
+        if not room.is_player(member.user_id):
+            continue
         if await checking_user_is_active(member.user_id, session):
             players.append(Player(user=member,
                                   wish=wishes.get(member.user_id),
@@ -114,11 +131,11 @@ async def _active_players(room: Room, session) -> tuple[list[Player], list[User]
     return players, left_out
 
 
-async def _tell_owner_who_was_left_out(owner: Player, room_name: str, left_out: list[User]) -> None:
-    lang = owner.lang
+async def _tell_owner_who_was_left_out(owner_id: int, lang: TranslationMainSchema, room_name: str,
+                                       left_out: list[User]) -> None:
     names = ', '.join(get_full_name(user) or lang.formatter.name_is_not_specified for user in left_out)
     await safe_send_message(
-        user_id=owner.user.user_id,
+        user_id=owner_id,
         text=format_html(lang.result_mailing.left_out, room_name=room_name, names=names),
         reply_markup=generate_inline_keyboard({lang.buttons.menu: 'start_menu'}),
     )

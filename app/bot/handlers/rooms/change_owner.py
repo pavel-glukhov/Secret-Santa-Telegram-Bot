@@ -42,6 +42,8 @@ async def process_changing_owner(message: types.Message,
     texts = lang.messages.rooms_menu.change_owner
     rooms = RoomRepo(session)
 
+    organized = not (await rooms.get(room_number)).owner_plays
+    back = back_keyboard(lang, f"room_menu_{room_number}")
     user = await UserRepo(session).get_user_or_none(username)
     if not user:
         text = texts.user_is_not_exist
@@ -50,9 +52,13 @@ async def process_changing_owner(message: types.Message,
           or not await rooms.change_owner(username, room_number)):
         text = texts.error
     else:
-        text = format_html(texts.change_owner_room_second_msg, new_owner=f'@{user.username}')
+        # an organizer who did not play has left the room
+        text = format_html(texts.organizer_left if organized else texts.change_owner_room_second_msg,
+                           new_owner=f'@{user.username}')
         logger.info(f'The owner [{previous_owner}] of the room [{room_number}] '
                     f'has been changed to [{user.user_id}]')
+        if organized:
+            back = back_keyboard(lang, 'root_menu')
 
-    await edit_prompt(state, message, text, back_keyboard(lang, f"room_menu_{room_number}"))
+    await edit_prompt(state, message, text, back)
     await state.clear()

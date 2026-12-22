@@ -1,4 +1,7 @@
-"""CreateRoom flow: name -> budget -> delivery mode -> the owner's wish -> the room."""
+"""
+CreateRoom flow: name -> budget -> delivery mode -> does the owner play -> the owner's wish -> the room.
+An owner who only organizes is not asked for a wish.
+"""
 import logging
 
 from aiogram import F, Router, types
@@ -19,6 +22,8 @@ from app.core.database.repo.rooms import RoomRepo
 
 logger = logging.getLogger(__name__)
 router = Router()
+
+OWNER_PLAYS, OWNER_ORGANIZES = 'create_owner_plays', 'create_owner_organizes'
 
 
 @router.callback_query(F.data == 'menu_create_new_room')
@@ -81,15 +86,34 @@ async def process_delivery_mode(callback: types.CallbackQuery,
     if delivery_mode not in DELIVERY_MODES:
         return
     await state.update_data(delivery_mode=delivery_mode)
+    await state.set_state(CreateRoom.waiting_for_owner_plays)
+    await callback.message.edit_text(text=lang.messages.rooms_menu.create_new_room.choose_owner_plays,
+                                     reply_markup=generate_inline_keyboard({
+                                         lang.buttons.owner_plays_yes: OWNER_PLAYS,
+                                         lang.buttons.owner_plays_no: OWNER_ORGANIZES,
+                                         lang.buttons.cancel_button: 'cancel',
+                                     }))
+
+
+@router.callback_query(CreateRoom.waiting_for_owner_plays, F.data.in_({OWNER_PLAYS, OWNER_ORGANIZES}))
+async def process_owner_plays(callback: types.CallbackQuery,
+                              state: FSMContext,
+                              session: AsyncSession,
+                              lang: TranslationMainSchema):
+    if callback.data == OWNER_ORGANIZES:
+        await state.update_data(owner_plays=False)
+        return await _create(callback.message, callback.from_user.id, state, session, lang, wish=None)
+    await state.update_data(owner_plays=True)
     await state.set_state(CreateRoom.waiting_for_room_wishes)
     await callback.message.edit_text(text=lang.messages.rooms_menu.create_new_room.create_new_room_third_msg,
                                      reply_markup=cancel_keyboard(lang))
 
 
 @router.message(CreateRoom.waiting_for_delivery_mode)
-async def text_instead_of_delivery_mode(message: types.Message):
+@router.message(CreateRoom.waiting_for_owner_plays)
+async def text_instead_of_a_button(message: types.Message):
     """The answer is one of the buttons: anything typed is removed, the buttons stay."""
-    await safe_delete_message(message, log_prefix="text_instead_of_delivery_mode")
+    await safe_delete_message(message, log_prefix="text_instead_of_a_button")
 
 
 @router.message(CreateRoom.waiting_for_room_wishes, F.text)
@@ -101,8 +125,16 @@ async def process_wishes(message: types.Message,
     await safe_delete_message(message, log_prefix="process_wishes")
     if len(wish) > WISH_MAX_LENGTH:
         return await prompt_text_too_long(state, message, lang, WISH_MAX_LENGTH)
+    await _create(message, message.from_user.id, state, session, lang, wish=wish)
 
-    owner_id = message.from_user.id
+
+async def _create(message: types.Message,
+                  owner_id: int,
+                  state: FSMContext,
+                  session: AsyncSession,
+                  lang: TranslationMainSchema,
+                  wish: str | None) -> None:
+    """The room of the flow; message is the user's message or the prompt with the buttons."""
     if await limit_reached(session, owner_id):
         # the user may have received rooms (owner transfer) since the flow started
         await edit_prompt(state, message, limit_text(lang), back_keyboard(lang))
@@ -114,8 +146,10 @@ async def process_wishes(message: types.Message,
                                           name=state_data['room_name'],
                                           budget=state_data['room_budget'],
                                           # flows started before the mode existed
-                                          delivery_mode=state_data.get('delivery_mode', DELIVERY_MAIL))
-    logger.info(f'The new room "{room.number}" has been created by {owner_id}')
+                                          delivery_mode=state_data.get('delivery_mode', DELIVERY_MAIL),
+                                          owner_plays=state_data.get('owner_plays', True))
+    logger.info(f'The new room "{room.number}" has been created by {owner_id}'
+                + ('' if room.owner_plays else ', who only organizes it'))
 
     texts = lang.messages.rooms_menu.create_new_room
     await edit_prompt(state, message,
@@ -124,9 +158,14 @@ async def process_wishes(message: types.Message,
 
     invitation_url = f"https://t.me/{load_config().bot.telegram_login}?start=room_{room.number}"
     await message.answer(text=format_html(texts.join_room_url, url=invitation_url))
+    if not room.owner_plays:
+        next_step = texts.create_new_room_additional_msg_organizer
+    elif room.gifts_are_sent:
+        next_step = texts.create_new_room_additional_msg
+    else:
+        next_step = texts.create_new_room_additional_msg_in_person
     await message.answer(
-        text=(texts.create_new_room_additional_msg if room.gifts_are_sent
-              else texts.create_new_room_additional_msg_in_person),
+        text=next_step,
         reply_markup=generate_inline_keyboard({lang.buttons.room_menu.main_buttons.menu: 'root_menu'}),
     )
 

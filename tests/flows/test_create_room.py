@@ -30,6 +30,9 @@ async def test_full_creation_flow(tg, session):
     assert await tg.state(OWNER) == CreateRoom.waiting_for_delivery_mode.state
 
     await tg.click(OWNER, "create_delivery_mail")
+    assert await tg.state(OWNER) == CreateRoom.waiting_for_owner_plays.state
+
+    await tg.click(OWNER, "create_owner_plays")
     assert await tg.state(OWNER) == CreateRoom.waiting_for_room_wishes.state
 
     await tg.send(OWNER, "Board games")
@@ -54,6 +57,7 @@ async def test_creation_flow_in_every_language(tg, session, language):
     await tg.send(OWNER, "Room")
     await tg.send(OWNER, "100")
     await tg.click(OWNER, "create_delivery_mail")
+    await tg.click(OWNER, "create_owner_plays")
     await tg.send(OWNER, "Socks")
     rooms = await _rooms(session)
     assert len(rooms) == 1
@@ -84,6 +88,7 @@ async def test_too_long_wish_is_rejected_not_crashing(tg, session):
     await tg.send(OWNER, "Room")
     await tg.send(OWNER, "100")
     await tg.click(OWNER, "create_delivery_mail")
+    await tg.click(OWNER, "create_owner_plays")
     await tg.send(OWNER, "w" * 300)
     assert await _rooms(session) == []
     assert await tg.state(OWNER) == CreateRoom.waiting_for_room_wishes.state
@@ -108,6 +113,7 @@ async def test_room_name_with_html_special_chars(tg, session):
     await tg.send(OWNER, "<Team> & co")
     await tg.send(OWNER, "<100$")
     await tg.click(OWNER, "create_delivery_mail")
+    await tg.click(OWNER, "create_owner_plays")
     await tg.send(OWNER, "I <3 books")
     rooms = await _rooms(session)
     assert len(rooms) == 1 and rooms[0].name == "<Team> & co"

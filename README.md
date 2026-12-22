@@ -50,7 +50,9 @@ are shown to everybody.
   - **a name**
   - **a budget**
   - **a delivery mode**: gifts are sent by post or handed over in person
-  - **the owner's gift wishes**
+  - **whether the owner plays**: the owner can only organize the game: they take no part in the draw,
+    give and get no gift and write no wishes
+  - **the owner's gift wishes** (when the owner plays)
 - Players join with the room number or an invitation link and write their wishes.
 - `USER_ROOMS_LIMIT` limits the number of open rooms one user can own (finished games do not count);
   `ROOM_NUMBER_LENGTH` sets the length of the random room number.
@@ -84,6 +86,7 @@ Address and phone number are encrypted in the database with Fernet.
     - **Room name**
     - **Budget**
     - **Delivery mode** — until the draw
+    - **Take part in the draw / Only organize** — until the draw
     - **Gift day** — the day the gifts are given, not before the draw
     - **Hand the room over** to another player
     - **Delete the room**
@@ -109,6 +112,8 @@ After a draw the room is closed for good: it cannot be activated or scheduled ag
 - Players mark the gift as **sent** (or handed over) and **received**; the other side is told.
 - **Thank you, Santa!** — once the gift is received (or the Santas are revealed) the recipient can thank
   their Santa with one button.
+- An owner who only organizes is told the draw is over and how many pairs there are; they do not see
+  who drew whom. Handing the room over to a player takes the organizer out of it.
 - The owner sees the progress and can **reveal the Santas**: once, after a confirmation,
   every player learns who their Secret Santa was.
 - **Play again**: the owner creates a new room with the same name, budget and delivery mode;

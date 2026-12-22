@@ -48,8 +48,9 @@ async def members_list(callback: types.CallbackQuery,
     room = await RoomRepo(session).get(room_number)
     members = room.members
     wishes = await WishRepo(session).get_room_wishes(room_number)
+    # an owner who only organizes has no readiness mark, only the crown
     marks = {member.user_id: NOT_READY if missing_details(member, wishes.get(member.user_id), room.gifts_are_sent)
-             else READY for member in members}
+             else READY for member in room.players}
 
     texts = lang.messages.rooms_menu.members
     message_text = format_html(texts.menu_msg,
@@ -63,7 +64,7 @@ async def members_list(callback: types.CallbackQuery,
     keyboard = {}
     if not room.is_closed and any(mark == NOT_READY for user_id, mark in marks.items() if user_id != room.owner_id):
         keyboard[buttons.nudge] = f'room_nudge_{room_number}'
-    if not room.is_closed and len(members) >= 2:
+    if not room.is_closed and len(room.players) >= 2:
         keyboard[buttons.exclusions] = f'room_exclusions_{room_number}'
     if _can_remove_members(room):
         keyboard[buttons.remove_member] = f'room_remove-member_{room_number}'

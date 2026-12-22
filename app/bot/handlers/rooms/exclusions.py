@@ -56,14 +56,14 @@ async def choose_first(callback: types.CallbackQuery,
 
     texts = lang.messages.rooms_menu.members
     back = f'room_exclusions_{room_number}'
-    if len(room.members) < 2:
+    if len(room.players) < 2:
         return await callback.message.edit_text(text=texts.exclusions_nobody, reply_markup=back_keyboard(lang, back))
 
     page = int(ADD.match(callback.data).group(1) or 1)
     await callback.message.edit_text(
         text=texts.exclusions_choose_first,
         reply_markup=member_keyboard(
-            list(room.members), lang, page,
+            list(room.players), lang, page,
             label=lambda name: name,
             member_data=lambda member: f'room_excl-a-{member.user_id}_{room_number}',
             page_data=lambda target: f'room_excl-add-p{target}_{room_number}',
@@ -85,7 +85,7 @@ async def choose_second(callback: types.CallbackQuery,
         return await _show_exclusions(callback, session, room, lang)
 
     excluded = set(await ExclusionRepo(session).pairs(room_number))
-    candidates = [member for member in room.members
+    candidates = [member for member in room.players
                   if member.user_id != first.user_id
                   and ordered(first.user_id, member.user_id) not in excluded]
     if not candidates:
@@ -135,14 +135,14 @@ async def change_pair(callback: types.CallbackQuery,
 
 def draw_possible(room: Room, pairs: list[tuple[int, int]]) -> bool:
     """A room with fewer players than a draw needs is not checked yet: more may join."""
-    ids = [member.user_id for member in room.members]
+    ids = [member.user_id for member in room.players]
     if len(ids) < MIN_PLAYERS:
         return True
     return random_cycle(ids, {frozenset(pair) for pair in pairs}) is not None
 
 
 def _member(room: Room, user_id: int) -> User | None:
-    return next((member for member in room.members if member.user_id == user_id), None)
+    return next((member for member in room.players if member.user_id == user_id), None)
 
 
 async def _show_exclusions(callback: types.CallbackQuery, session: AsyncSession, room: Room,

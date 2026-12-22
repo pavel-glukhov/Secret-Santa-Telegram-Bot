@@ -19,14 +19,16 @@ class RoomRepo:
         self.session = session
 
     async def create(self, name: str, owner_id: int, budget: str,
-                     user_wish: str, delivery_mode: str = DELIVERY_MAIL) -> Room:
+                     user_wish: str | None, delivery_mode: str = DELIVERY_MAIL,
+                     owner_plays: bool = True) -> Room:
         """
         Create a new room for The Secret Santa Game
         :param name: Name of the new room
         :param owner_id: ID of the owner of the new room
         :param budget: Planned budget for the game
-        :param user_wish: The wishes of the creator of the room
+        :param user_wish: The wishes of the creator of the room (None: an owner who does not play)
         :param delivery_mode: DELIVERY_MAIL or DELIVERY_IN_PERSON
+        :param owner_plays: False: the owner organizes and takes no part in the draw
         :return: Room instance
         """
         result = await self.session.execute(
@@ -39,7 +41,7 @@ class RoomRepo:
         unique_number = await self._free_room_number()
 
         room = Room(name=name, budget=budget, owner_id=owner_id, number=unique_number,
-                    delivery_mode=delivery_mode)
+                    delivery_mode=delivery_mode, owner_plays=owner_plays)
         self.session.add(room)
         await self.session.flush()
 
@@ -47,8 +49,8 @@ class RoomRepo:
             insert(rooms_users).values(room_id=room.id, user_id=owner_id)
         )
 
-        wish_room = WishRoom(wish=user_wish, user_id=owner_id, room_id=room.id)
-        self.session.add(wish_room)
+        if user_wish is not None:
+            self.session.add(WishRoom(wish=user_wish, user_id=owner_id, room_id=room.id))
         await self.session.commit()
 
         return room
@@ -208,6 +210,9 @@ class RoomRepo:
         :param username: Telegram username of the new owner.
         :param room_number: Room number of the room.
         :return: User instance if owner changed successfully, else False.
+
+        The new owner is a member who plays. An owner who only organized the
+        room took no part in it and leaves it (wish and membership).
         """
         result = await self.session.execute(
             select(Room, User)
@@ -221,8 +226,12 @@ class RoomRepo:
             return False
 
         room, user = row
+        previous_owner_id, organized = room.owner_id, room.owner_plays is False
         room.owner_id = user.user_id
+        room.owner_plays = True
         await self.session.commit()
+        if organized and previous_owner_id is not None:
+            await self.remove_member(previous_owner_id, room_number)
         return user
 
     async def get_all_users_of_room(self, user_id: int) -> Sequence[Room]:

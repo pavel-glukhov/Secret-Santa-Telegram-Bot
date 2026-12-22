@@ -58,17 +58,19 @@ async def send_draw_reminder(room_number: int) -> None:
 
         members = await RoomRepo(session).get_list_members(room_number)
         wishes = await WishRepo(session).get_room_wishes(room_number)
+        # an owner who only organizes has nothing to fill in
         missing = {member.user_id: missing_details(member, wishes.get(member.user_id), room.gifts_are_sent)
-                   for member in members}
+                   if room.is_player(member.user_id) else [] for member in members}
         langs = {member.user_id: await language_return_dataclass(redis_client, member.language)
                  for member in members}
         owner = next((member for member in members if member.user_id == room.owner_id), None)
-        not_ready = [member for member in members if missing[member.user_id] and member is not owner]
+        players = [member for member in members if room.is_player(member.user_id)]
+        not_ready = [member for member in players if missing[member.user_id] and member is not owner]
         messages = [member_reminder(member.user_id, room, missing[member.user_id], langs[member.user_id])
                     for member in not_ready]
         if owner is not None:
-            messages.append(_owner_summary(room, owner.user_id, len(members),
-                                           sum(not items for items in missing.values()),
+            messages.append(_owner_summary(room, owner.user_id, len(players),
+                                           sum(not missing[member.user_id] for member in players),
                                            not_ready, missing[owner.user_id], langs[owner.user_id]))
 
     logger.info(f'The reminder for the room [{room_number}]: {len(not_ready)} players are not ready.')

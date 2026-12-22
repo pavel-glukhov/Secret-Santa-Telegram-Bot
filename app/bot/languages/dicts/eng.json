@@ -55,7 +55,9 @@
           "room_closed_uns": "😔 <b>The game in room {room_number} didn't happen</b>\n\nFewer than three players were in the room at the time of the draw.\n",
           "room_closed_uns_for_own": "\nTo try again, tap “Reopen room”, invite more friends and pick a new draw date.",
           "room_closed_suc": "🎄 <b>The draw is done!</b>\n\nYou're the Secret Santa for:\n{user_information}\nYou can message your recipient or your own Santa anonymously — use the buttons below 👇",
-          "room_closed_not_participant": "<b>The game in room {room_number} is over.</b>\n\nYou weren't part of the draw: the bot couldn't reach you at the time."
+          "room_closed_not_participant": "<b>The game in room {room_number} is over.</b>\n\nYou weren't part of the draw: the bot couldn't reach you at the time.",
+          "room_closed_organizer": "<b>The game in room {room_number} is over.</b>\n\nYou organized it and didn't take part in the draw: who gives to whom is a secret for you too.",
+          "organizer_line": "📋 You organize this room and don't take part in the draw.\n\n"
         },
         "activate": {
           "activate_msg": "✅ The room is open again. Invite your friends and pick a draw date."
@@ -69,7 +71,8 @@
           "user_is_not_exist": "Couldn't find that player. Check the username and try again.",
           "error": "This player can't become the owner: they must be in the room and within the room limit.",
           "change_owner_room_first_msg": "👑 Hand the room over to another player?\n\n⚠️ The new owner must be a member of this room.\n⚠️ You won't be able to manage the room anymore.\n\n<b>Send the new owner's username</b>, for example @santa_helper",
-          "change_owner_room_second_msg": "👑 Done! <b>{new_owner}</b> now runs the room, and you stay in it as a player."
+          "change_owner_room_second_msg": "👑 Done! <b>{new_owner}</b> now runs the room, and you stay in it as a player.",
+          "organizer_left": "👑 Done! <b>{new_owner}</b> now runs the room. You organized it without playing, so you have left it."
         },
         "change_delivery": {
           "menu": "📦 <b>How are gifts exchanged in “{room_name}”?</b>\n\nNow: {current}\n\nYou can change this until the draw.",
@@ -109,7 +112,9 @@
           "invitation": "🔄 <b>Let's play again!</b>\n\n{owner_name} invites you to the new room <b>{room_name}</b> · budget {budget}. Join if you're in 🎄"
         },
         "settings_menu": {
-          "main_menu": "⚙️ <b>Settings of “{room_name}”</b> ({room_number})\n\nHere you can rename the room, change the budget, the gift exchange or the gift day, hand it over to another player or delete it."
+          "main_menu": "⚙️ <b>Settings of “{room_name}”</b> ({room_number})\n\nHere you can rename the room, change the budget, the gift exchange or the gift day, hand it over to another player or delete it.",
+          "owner_now_plays": "🎁 You take part in the draw now. Don't forget to write your wish in the room.",
+          "owner_now_organizes": "📋 You only organize the room now: you won't get a recipient and nobody will draw you."
         },
         "create_new_room": {
           "limit": "😔 <b>You can't create another room</b>\n\nYou can own up to {maximal_count_rooms} open rooms at a time — finished games don't count.",
@@ -122,6 +127,8 @@
           "create_new_room_forth_msg": "🎅 Ho-ho-ho! Room <b>{room_name}</b> is ready!\n\nRoom number: <b>{room_number}</b>\nShare it with your friends so they can join the game.",
           "create_new_room_additional_msg": "Meanwhile, fill in your profile so Santa knows where to send your gift 📦",
           "create_new_room_additional_msg_in_person": "You'll hand gifts over in person — no address or phone needed 🤝 Now invite your friends!",
+          "create_new_room_additional_msg_organizer": "You organize the game and don't take part in the draw: nothing to fill in for you 📋 Now invite the players!",
+          "choose_owner_plays": "Will you take part in the draw yourself? 🎲\n\nIf you only organize the game (say, for your team or class), you won't get a recipient and nobody will draw you. You'll still see how things are going and can reveal the Santas at the end.",
           "join_room_url": "🔗 Or simply forward this link to your friends:\n\n{url}"
         },
         "delete_room": {
@@ -256,6 +263,8 @@
       "confirm_button": "Yes, delete",
       "delivery_mail": "📦 Send gifts by post",
       "delivery_in_person": "🤝 Hand gifts over in person",
+      "owner_plays_yes": "🎁 Yes, I play",
+      "owner_plays_no": "📋 No, I only organize",
       "profile_menu": {
         "change_profile": "✏️ Edit profile",
         "profile_edit_name": "👤 Change your name",
@@ -302,7 +311,9 @@
           "room_change_delivery": "📦 Change the gift exchange",
           "room_exchange_date": "🗓 Set the gift day",
           "room_exchange_date_remove": "🗑 Remove the gift day",
-          "room_delete": "🗑 Delete room"
+          "room_delete": "🗑 Delete room",
+          "owner_plays_on": "🎁 I'll take part in the draw",
+          "owner_plays_off": "📋 Only organize, don't play"
         },
         "subscribe": {
           "to_room": "➡️ To the room"
@@ -343,6 +354,7 @@
     "result_mailing": {
       "separator": "———",
       "left_out": "ℹ️ <b>The draw in “{room_name}” took place without: {names}</b>\n\nThe bot couldn't reach them at the draw time: they blocked the bot or deleted the chat with it. In this game they have no Santa and give no gift.",
+      "organizer_draw_done": "🎄 <b>The draw in “{room_name}” has taken place!</b>\n\nPlayers who got their recipients: {count}. You'll see in the room how the gifts are going.",
       "message_text": "😔 <b>The draw in “{room_name}” didn't happen</b>\n\nAt the scheduled time, fewer than three players in the room could be reached by the bot.\n\nInvite more friends, reopen the room and pick a new date 🎄"
     }
   }

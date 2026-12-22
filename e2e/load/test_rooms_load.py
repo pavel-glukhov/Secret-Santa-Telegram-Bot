@@ -19,6 +19,8 @@ message through, to see how the bot copes (PROBLEM_ROOMS):
                     recipient in the room menu
     check_errors    the check before the draw meets 429 and 500: both are
                     retried, both players stay in the draw
+    organizer       the owner only organizes the room: the players draw without
+                    the owner, who is told the draw took place
 
     python scripts/e2e.py load                       (a clean stack, then this scenario)
 
@@ -49,11 +51,13 @@ SPREAD_MIN = int(os.environ.get("E2E_LOAD_SPREAD_MIN", "15"))
 SEED = int(os.environ.get("E2E_LOAD_SEED", "2026"))
 MIN_SIZE, MAX_SIZE = 3, 10
 # kind of a problem room: its size
-PROBLEM_ROOMS = {"blocked": 6, "too_few": 4, "owner_blocked": 5, "send_errors": 6, "check_errors": 4}
+PROBLEM_ROOMS = {"blocked": 6, "too_few": 4, "owner_blocked": 5, "send_errors": 6, "check_errors": 4,
+                 "organizer": 4}
 # rooms.name holds 16 characters: the bot refuses a longer name
 ROOM_NAME_MAX = 16
 PROBLEM_NAMES = {"blocked": "Blocked room", "too_few": "Too few room", "owner_blocked": "No owner room",
-                 "send_errors": "Send errors room", "check_errors": "Check errors"}
+                 "send_errors": "Send errors room", "check_errors": "Check errors",
+                 "organizer": "Organizer room"}
 # a draw must start this soon after its time, and all its results be sent
 DRAW_LATENESS = 90
 ADMIN_ID = 5000005  # TELEGRAM_CHAT_ID of the e2e stack (e2e/setup.py)
@@ -249,7 +253,11 @@ def test_owners_create_the_rooms():
         owner.send(room.name)
         owner.send(f"{20 + 10 * room.index} USD")
         owner.click(data=f"create_delivery_{room.delivery}")
-        created = owner.send(f"Wish of {name_of(owner)}")
+        if room.kind == "organizer":
+            created = owner.click(data="create_owner_organizes")
+        else:
+            owner.click(data="create_owner_plays")
+            created = owner.send(f"Wish of {name_of(owner)}")
         text = "\n".join(m.html for m in created)
         room.number = int(re.search(r"start=room_(\d+)", text).group(1))
     rows = sql("select number, name, delivery_mode from rooms order by id")
@@ -523,8 +531,23 @@ def _check_errors(room: Room) -> dict:
     return {**outcome, "player_with_500_on_the_check_in_the_draw": unsure.id in in_draw}
 
 
+def _organizer(room: Room) -> dict:
+    """The owner only organizes: the players draw, the owner is told and sees the room as its organizer."""
+    owner = room.owner
+    outcome = _check_the_draw(room, room.players)
+    _no_result_for(room, [owner])
+    notice = wait_for(lambda: [e["text"] for e in sent_to(owner)
+                               if phrase(owner, "result_mailing.organizer_draw_done") in e["text"]],
+                      30, f"the organizer of {room.name} to learn the draw took place")
+    assert str(len(room.players)) in notice[0], notice[0]
+    view = open_room(owner, room.number)[-1].html
+    assert phrase(owner, "messages.rooms_menu.main.room_closed_organizer") in view, view
+    _anonymous_chat(room)
+    return {**outcome, "organizer_told": True}
+
+
 CHECKS = {"ordinary": _ordinary, "blocked": _blocked, "too_few": _too_few, "owner_blocked": _owner_blocked,
-          "send_errors": _send_errors, "check_errors": _check_errors}
+          "send_errors": _send_errors, "check_errors": _check_errors, "organizer": _organizer}
 
 
 def _draw_done(room: Room) -> bool:

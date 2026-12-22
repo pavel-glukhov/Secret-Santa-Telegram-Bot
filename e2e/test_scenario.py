@@ -39,6 +39,18 @@ def stored_job(job_id: str) -> str:
                   "print(job and f'{job.func_ref} {job.next_run_time.isoformat()}')").strip()
 
 
+def migration_head() -> str:
+    """The revision no other migration of migration/versions comes after."""
+    revisions, parents = set(), set()
+    for path in (Path(__file__).parents[1] / "migration" / "versions").glob("*.py"):
+        text = path.read_text(encoding="utf-8")
+        revisions.add(re.search(r"^revision\b.*?['\"](\w+)['\"]", text, re.M).group(1))
+        down = re.search(r"^down_revision\b.*?=(.*)$", text, re.M).group(1)
+        parents.update(re.findall(r"['\"](\w+)['\"]", down))
+    (head,) = revisions - parents
+    return head
+
+
 def open_room(user, number: int):
     user.send("/start")
     return user.click(data=f"room_menu_{number}")
@@ -46,7 +58,7 @@ def open_room(user, number: int):
 
 def test_the_bot_starts_with_its_services():
     assert "(healthy)" in compose("ps", "backend", "--format", "{{.Status}}")
-    assert sql("select version_num from alembic_version") == [["f6b8d2a4c7e9"]]
+    assert sql("select version_num from alembic_version") == [[migration_head()]]
     assert redis("get", "santa:instance"), "the instance lock is held"
     calls = status()["calls"]
     assert calls.get("getMe") and calls.get("deleteWebhook") and calls.get("getUpdates")
@@ -92,6 +104,7 @@ def test_owner_creates_a_room(users):
     olga.send("Family")
     olga.send("50 USD")
     olga.click("📦 Send gifts by post")
+    olga.click("🎁 Yes, I play")
     created = olga.send("A good book")
     text = "\n".join(m.text for m in created)
     game["room"] = int(re.search(r"Room number: (\d+)", text).group(1))

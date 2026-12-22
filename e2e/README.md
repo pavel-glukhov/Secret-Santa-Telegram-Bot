@@ -57,6 +57,7 @@ The problem rooms (the troubles are set after the draw notices, before the draws
 | `owner_blocked` | the owner blocked the bot; after the draw a Santa blocks it too | the 4 players draw; the recipient's message to that Santa is reported as not delivered   |
 | `send_errors`   | the results meet 429, 502 twice, 403, 400 "chat not found"      | 429 and 502 are retried and delivered; the other two find the recipient in the room menu |
 | `check_errors`  | the check before the draw meets 429 and 500                     | both players stay in the draw                                                             |
+| `organizer`     | the owner only organizes the room, 3 players                    | the players draw without the owner; the owner is told the draw took place and sees the room as its organizer |
 
 The check before the draw retries a 5xx answer of Telegram as it does a flood
 limit: a single 500 does not leave a player out.

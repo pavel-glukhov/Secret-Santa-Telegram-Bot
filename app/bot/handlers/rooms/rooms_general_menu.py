@@ -64,6 +64,9 @@ async def _open_room_view(room: Room,
                        delivery_mode=delivery_mode_line(room, lang))
     if is_owner:
         text += format_html(texts.text_control_room_url, room_url=invitation_url(room.number))
+    organizes = not room.is_player(user_id)
+    if organizes:
+        text += texts.organizer_line
     if draw_task:
         user = await UserRepo(session).get_user_or_none(user_id)
         draw_date = to_user_timezone(draw_task.next_run_time, user.timezone if user else None)
@@ -84,7 +87,8 @@ async def _open_room_view(room: Room,
             buttons.invite_friend: {'is_invite': True, 'query': invite_text},
             buttons.configuration: f'room_config_{room.number}',
         })
-    keyboard[buttons.room_show_wish] = f'room_show-wish_{room.number}'
+    if not organizes:
+        keyboard[buttons.room_show_wish] = f'room_show-wish_{room.number}'
     if not is_owner:
         keyboard[buttons.room_exit] = f'room_exit_{room.number}'
     keyboard[lang.buttons.return_back_button] = 'root_menu'
@@ -122,7 +126,9 @@ async def closed_room_view(room: Room,
     given = await results.get_given(room.number, user_id)
     received = await results.get_received(room.number, user_id)
     keyboard = {}
-    if given is None or given.recipient is None:
+    if not room.is_player(user_id):
+        text = format_html(texts.room_closed_organizer, room_number=room.number)
+    elif given is None or given.recipient is None:
         # A member the bot could not reach at the draw time took no part in it.
         text = format_html(texts.room_closed_not_participant, room_number=room.number)
     else:
