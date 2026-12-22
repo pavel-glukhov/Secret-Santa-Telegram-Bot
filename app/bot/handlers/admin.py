@@ -1,6 +1,6 @@
 """
 Commands of the administrators (TELEGRAM_CHAT_ID and the superusers):
-/stats and /broadcast. For everyone else the commands do not exist.
+/stats, /status and /broadcast. For everyone else the commands do not exist.
 """
 import logging
 
@@ -9,6 +9,7 @@ from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.bot import status as bot_status
 from app.bot.communication import broadcast
 from app.bot.filters.admin import IsAdmin
 from app.bot.formatting import format_html
@@ -39,6 +40,15 @@ async def stats(message: types.Message,
     # the draw jobs are the ones named by the room number alone
     scheduled = sum(task.id.isdigit() for task in TaskScheduler().get_all_tasks())
     await message.answer(text=format_html(lang.messages.admin.stats, scheduled=scheduled, **counts))
+
+
+@router.message(Command('status'))
+async def status(message: types.Message,
+                 state: FSMContext,
+                 session: AsyncSession,
+                 lang: TranslationMainSchema):
+    await state.clear()
+    await message.answer(text=format_html(lang.messages.admin.status, **await bot_status.collect(session)))
 
 
 @router.message(Command('broadcast'))

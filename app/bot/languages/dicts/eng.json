@@ -238,6 +238,7 @@
       },
       "admin": {
         "stats": "📊 <b>Statistics</b>\n\n👤 Users: <b>{users}</b> · active {active} · new in 7 days {new_users}\n🏠 Rooms: <b>{rooms}</b> · open {open_rooms} · with a draw {drawn_rooms}\n⏱ Draws scheduled: <b>{scheduled}</b>\n🎁 Players in draws: <b>{players}</b> · gifts sent {sent} · received {received}",
+        "status": "🩺 <b>Status</b> · version {version} · up {uptime}\n\nPostgreSQL {database} · Redis {redis}\n🔒 Instance: {lock}\n\n⏱ <b>Jobs</b>: draws {draws} · reminders before the draw {reminders} · gift day {exchanges} · other {other_jobs}\nNext draws:\n{next_draws}\n\n📣 Broadcast: {broadcast}\n📬 Santas waiting for their result: {waiting}",
         "broadcast_ask": "📣 <b>Broadcast</b>\n\nSend the message for all active users. Telegram formatting (bold, italic, links) is kept.",
         "broadcast_too_long": "The text is too long: {length} characters with markup, the limit is {max}. Send a shorter one.",
         "broadcast_preview": "👀 This is how users will see the message:",

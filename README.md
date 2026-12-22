@@ -346,6 +346,9 @@ Bot commands for administrators (for everyone else they do not exist):
 
 - `/stats` — users (active, new in 7 days), rooms (open, with a draw), scheduled draws,
   players in draws, gift marks.
+- `/status` — the state of the running bot: version and uptime, PostgreSQL and Redis, which instance holds
+  the lock, the scheduler's jobs by kind and the next draws, the broadcast in progress, the Santas
+  waiting for their result.
 - `/broadcast` — a message to every active user: the bot shows a preview and sends it only after
   a confirmation. Sending runs in the background within the common sending rate, users who blocked the bot
   are marked inactive, the administrator gets a report at the end. The broadcast is kept in Redis:

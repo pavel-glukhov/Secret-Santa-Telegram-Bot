@@ -297,6 +297,13 @@ def test_admin_statistics(users):
     game["stats_for_others"] = [m.text for m in answer]
 
 
+def test_admin_status(users):
+    text = users["dan"].send("/status")[-1].text
+    assert "PostgreSQL ✅ · Redis ✅" in text, text
+    assert f"Instance: ✅ {redis('get', 'santa:instance')}" in text, text
+    assert "Broadcast: —" in text and "waiting for their result: 0" in text, text
+
+
 def test_broadcast_to_many_users_stays_within_the_flood_limit(users):
     from e2e.driver import User
     crowd = [User(5100000 + i, f"Guest{i}") for i in range(40)]

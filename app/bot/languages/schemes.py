@@ -422,6 +422,7 @@ class Validation(BaseModel):
 
 class Admin(BaseModel):
     stats: str
+    status: str
     broadcast_ask: str
     broadcast_too_long: str
     broadcast_preview: str
