@@ -7,6 +7,7 @@ Telegram emulated (see e2e/README.md).
     python scripts/e2e.py test [args]    run the e2e tests (pytest arguments may follow)
     python scripts/e2e.py run [args]     a clean stack (its data deleted), then test
     python scripts/e2e.py load [args]    a clean stack, then the scenario of many rooms (e2e/load)
+    python scripts/e2e.py broadcast [args]  a clean stack, then a broadcast to 150 users (e2e/broadcast)
     python scripts/e2e.py logs           the bot log
     python scripts/e2e.py down [-v]      stop the stack (-v: delete its data too)
 """
@@ -21,6 +22,8 @@ PYTHON = sys.executable
 COMPOSE = ["docker", "compose", "-f", str(ROOT / "e2e" / "docker-compose.yaml"),
            "--env-file", str(ROOT / ".env.e2e")]
 HEALTHY_TIMEOUT = 180
+# scenarios that count every user of the database: each on a clean stack of its own
+OWN_STACK = ("load", "broadcast")
 
 
 def run(command: list[str]) -> int:
@@ -61,14 +64,14 @@ def up() -> int:
 
 def test(args: list[str]) -> int:
     require_env()
-    # the scenario of many rooms needs a stack of its own: `load`
+    # the scenarios of many rooms and of the big broadcast need a stack of their own: `load`, `broadcast`
     return run([PYTHON, "-m", "pytest", "-c", str(ROOT / "e2e" / "pytest.ini"), str(ROOT / "e2e"),
-                "--ignore", str(ROOT / "e2e" / "load"), *args])
+                *(arg for name in OWN_STACK for arg in ("--ignore", str(ROOT / "e2e" / name))), *args])
 
 
-def load(args: list[str]) -> int:
+def scenario(name: str, args: list[str]) -> int:
     require_env()
-    return run([PYTHON, "-m", "pytest", "-c", str(ROOT / "e2e" / "pytest.ini"), str(ROOT / "e2e" / "load"), *args])
+    return run([PYTHON, "-m", "pytest", "-c", str(ROOT / "e2e" / "pytest.ini"), str(ROOT / "e2e" / name), *args])
 
 
 def main() -> int:
@@ -85,9 +88,9 @@ def main() -> int:
     if command == "run":
         run(COMPOSE + ["down", "-v"])
         return up() or test(args)
-    if command == "load":
+    if command in OWN_STACK:
         run(COMPOSE + ["down", "-v"])
-        return up() or load(args)
+        return up() or scenario(command, args)
     if command == "logs":
         return run(COMPOSE + ["logs", "--tail", "100", "backend"])
     if command == "down":

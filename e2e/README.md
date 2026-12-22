@@ -58,9 +58,8 @@ The problem rooms (the troubles are set after the draw notices, before the draws
 | `send_errors`   | the results meet 429, 502 twice, 403, 400 "chat not found"      | 429 and 502 are retried and delivered; the other two find the recipient in the room menu |
 | `check_errors`  | the check before the draw meets 429 and 500                     | both players stay in the draw                                                             |
 
-The 500 on the check is a known gap: `checking_user_is_active` leaves the
-player out. Its test is marked `xfail(strict=True)`: once the bot retries a 5xx,
-the test passes, the run reports it, and the mark is to be removed.
+The check before the draw retries a 5xx answer of Telegram as it does a flood
+limit: a single 500 does not leave a player out.
 
 At the end the administrator's broadcast reaches every active user exactly once,
 under 30 messages a second; a user who blocked the bot is counted and marked
@@ -76,7 +75,31 @@ the first draw), `E2E_LOAD_SPREAD_MIN` (15), `E2E_LOAD_SEED` (2026: the sizes an
 times). The run is written to `e2e/load_last_run.json`: the room sizes, the draw
 times, how many seconds after its time each draw's results arrived, what happened
 in the problem rooms, the broadcast, the Telegram errors. The scenario needs a
-stack of its own, so `test` and `run` leave it out.
+stack of its own, so `test` and `run` leave it out (and `broadcast` too).
+
+## A broadcast to 150 users
+
+`e2e/broadcast/test_broadcast_limits.py` checks the limits of sending. The bot
+sends on its own through one limiter, 20 messages a second, so that the answers
+to the users' own actions still fit under Telegram's 30. 150 users start the
+bot, then the administrator sends a broadcast:
+
+- every active user gets it exactly once, the report counts them right;
+- never 30 messages in a second; the k-th message goes at least k intervals of
+  the limiter (50 ms) after the first;
+- "Too Many Requests: retry after 3" stops the sending for 3 seconds, then the
+  message is delivered; a 502 is retried after a pause and delivered;
+- 3 users who blocked the bot are counted and marked inactive; a "chat not
+  found" is counted as not delivered, the user stays active;
+- a user who presses /start during the broadcast is answered at once;
+- the emulator never answered 429 for its own limits.
+
+```bash
+python scripts/e2e.py broadcast                       # a clean stack, then the broadcast (~5 min)
+E2E_BROADCAST_USERS=500 python scripts/e2e.py broadcast
+```
+
+The run is written to `e2e/broadcast_last_run.json`.
 
 ## Before a release: a smoke test in the real Telegram
 
