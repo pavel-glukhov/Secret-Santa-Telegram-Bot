@@ -52,6 +52,10 @@ SEED = int(os.environ.get("E2E_LOAD_SEED", "2026"))
 MIN_SIZE, MAX_SIZE = 3, 10
 # kind of a problem room: its size
 PROBLEM_ROOMS = {"blocked": 6, "too_few": 4, "owner_blocked": 5, "send_errors": 6, "check_errors": 4}
+# rooms.name holds 16 characters: the bot refuses a longer name
+ROOM_NAME_MAX = 16
+PROBLEM_NAMES = {"blocked": "Blocked room", "too_few": "Too few room", "owner_blocked": "No owner room",
+                 "send_errors": "Send errors room", "check_errors": "Check errors"}
 # a draw must start this soon after its time, and all its results be sent
 DRAW_LATENESS = 90
 ADMIN_ID = 5000005  # TELEGRAM_CHAT_ID of the e2e stack (e2e/setup.py)
@@ -209,16 +213,19 @@ def test_plan_the_rooms():
         shared = [rooms[-1].players[0]] if rooms and size > MIN_SIZE else []
         players = [new_user() for _ in range(size - 1 - len(shared))] + shared
         delivery = "mail" if index % 2 else "in_person"
-        rooms.append(Room(index, f"Load room {index + 1}", owner, players, delivery))
+        # two digits: "Load room 1" is not a part of "Load room 10"
+        rooms.append(Room(index, f"Load room {index + 1:02d}", owner, players, delivery))
     for kind, size in PROBLEM_ROOMS.items():
         index = len(rooms)
         delivery = "mail" if kind == "send_errors" else "in_person"
-        rooms.append(Room(index, f"Problem room {kind}", new_user(), [new_user() for _ in range(size - 1)],
+        rooms.append(Room(index, PROBLEM_NAMES[kind], new_user(), [new_user() for _ in range(size - 1)],
                           delivery, kind))
     state["rooms"] = rooms
     state["users"] = {u.id: u for room in rooms for u in room.members}
     state["report"]["sizes"] = {r.name: len(r.members) for r in rooms}
     assert all(MIN_SIZE <= len(r.members) <= MAX_SIZE for r in rooms)
+    assert all(len(r.name) <= ROOM_NAME_MAX for r in rooms), [r.name for r in rooms]
+    assert len({r.name for r in rooms}) == len(rooms)
     assert len({u.id for r in rooms for u in r.members}) < sum(len(r.members) for r in rooms), \
         "some players are in two rooms"
 
