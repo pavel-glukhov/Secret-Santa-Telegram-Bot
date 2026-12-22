@@ -2,7 +2,8 @@ import asyncio
 import logging
 
 from aiogram.exceptions import (TelegramAPIError, TelegramBadRequest,
-                                TelegramForbiddenError, TelegramRetryAfter)
+                                TelegramForbiddenError, TelegramRetryAfter,
+                                TelegramServerError)
 from aiohttp import ClientError
 
 from app.bot.loader import bot
@@ -18,8 +19,9 @@ async def checking_user_is_active(user_id: int, session) -> bool:
     Whether the bot can write to the user: the user has not blocked it and
     the chat exists. A user who blocked the bot is disabled.
 
-    Flood limits and network errors are temporary: the check is repeated,
-    so that a member does not drop out of the draw because of them.
+    Flood limits, network errors and errors of Telegram's servers (5xx) are
+    temporary: the check is repeated, so that a member does not drop out of
+    the draw because of them.
     """
     for attempt in range(1, MAX_ATTEMPTS + 1):
         try:
@@ -39,8 +41,8 @@ async def checking_user_is_active(user_id: int, session) -> bool:
             logger.warning(f"Target [ID:{user_id}]: flood limit, retry in {e.retry_after} s")
             await asyncio.sleep(e.retry_after)
 
-        except ClientError:
-            logger.warning(f"Target [ID:{user_id}]: network error (attempt {attempt})")
+        except (TelegramServerError, ClientError) as e:
+            logger.warning(f"Target [ID:{user_id}]: {type(e).__name__} (attempt {attempt})")
             await asyncio.sleep(2 ** attempt)
 
         except TelegramAPIError:

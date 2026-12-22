@@ -17,8 +17,8 @@ message through, to see how the bot copes (PROBLEM_ROOMS):
     send_errors     the results meet 429, 502 twice, 403 and 400: the first two
                     are retried and delivered, the other two players find the
                     recipient in the room menu
-    check_errors    the check before the draw meets 429 and 500: both players
-                    must stay in the draw
+    check_errors    the check before the draw meets 429 and 500: both are
+                    retried, both players stay in the draw
 
     python scripts/e2e.py load                       (a clean stack, then this scenario)
 
@@ -40,8 +40,6 @@ import time
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
-
-import pytest
 
 from e2e.driver import User, fail_next, in_bot, last_seq, sql, status
 
@@ -514,7 +512,7 @@ def _send_errors(room: Room) -> dict:
 
 
 def _check_errors(room: Room) -> dict:
-    """The check before the draw meets 429 (retried) and 500 (see the xfail test below)."""
+    """The check before the draw meets 429 and 500: both are retried (see the test below)."""
     in_draw = {s for s, _ in results_of(room)}
     unsure = room.players[0]  # 500 on the check
     must = [u for u in room.members if u is not unsure]
@@ -556,10 +554,8 @@ def test_each_draw_runs_on_time_and_its_players_chat_anonymously():
     state["report"]["anonymous_messages"] = state["relayed"]
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "checking_user_is_active (app/bot/communication/users_checker.py) retries 429 and network errors, "
-    "but a 5xx answer of Telegram ends in `except TelegramAPIError` and the player is left out of the draw"))
 def test_a_telegram_server_error_on_the_check_does_not_leave_a_player_out():
+    """checking_user_is_active retries a 5xx answer as it does a flood limit."""
     assert "server_error_dropped" in state, "the room check_errors was not checked"
     assert not state["server_error_dropped"], "a single 500 on the check left the player out of the draw"
 
