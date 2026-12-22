@@ -340,7 +340,9 @@ Bot commands for administrators (for everyone else they do not exist):
   players in draws, gift marks.
 - `/broadcast` — a message to every active user: the bot shows a preview and sends it only after
   a confirmation. Sending runs in the background within the common sending rate, users who blocked the bot
-  are marked inactive, the administrator gets a report at the end.
+  are marked inactive, the administrator gets a report at the end. The broadcast is kept in Redis:
+  a restart or a deploy in the middle does not lose it, it goes on from the first user not yet sent to
+  (one user may get it twice, nobody is skipped). One broadcast at a time; "Stop the broadcast" ends it.
 
 ---
 

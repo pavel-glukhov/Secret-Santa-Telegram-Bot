@@ -2,7 +2,6 @@
 Commands of the administrators (TELEGRAM_CHAT_ID and the superusers):
 /stats and /broadcast. For everyone else the commands do not exist.
 """
-import asyncio
 import logging
 
 from aiogram import F, Router, types
@@ -10,14 +9,14 @@ from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.bot.communication.broadcast import send_broadcast
-from app.bot.communication.telegram_messaging import safe_send_message
+from app.bot.communication import broadcast
 from app.bot.filters.admin import IsAdmin
 from app.bot.formatting import format_html
 from app.bot.keyboards.common import generate_inline_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
 from app.bot.states.admin_states import Broadcast
 from app.core.database.repo.stats import StatsRepo
+from app.core.database.repo.users import UserRepo
 from app.core.scheduler.operations import TaskScheduler
 
 logger = logging.getLogger(__name__)
@@ -26,8 +25,8 @@ router.message.filter(IsAdmin())
 router.callback_query.filter(IsAdmin())
 
 MESSAGE_MAX_LENGTH = 4096
-# broadcasts in progress; a task without a reference may be garbage collected
-broadcast_tasks: set[asyncio.Task] = set()
+# the task of the running broadcast (app.bot.communication.broadcast)
+broadcast_tasks = broadcast.tasks
 
 
 @router.message(Command('stats'))
@@ -47,9 +46,17 @@ async def broadcast_start(message: types.Message,
                           state: FSMContext,
                           lang: TranslationMainSchema):
     await state.clear()
+    if running := broadcast.progress():
+        return await message.answer(**_in_progress_view(running, lang))
     await state.set_state(Broadcast.waiting_text)
     await message.answer(text=lang.messages.admin.broadcast_ask,
                          reply_markup=generate_inline_keyboard({lang.buttons.cancel_button: 'cancel'}))
+
+
+def _in_progress_view(running: dict, lang: TranslationMainSchema) -> dict:
+    done = running['total'] - running['left']
+    return {'text': format_html(lang.messages.admin.broadcast_in_progress, done=done, count=running['total']),
+            'reply_markup': broadcast.stop_keyboard(lang)}
 
 
 @router.message(Broadcast.waiting_text, F.text)
@@ -90,15 +97,18 @@ async def broadcast_send(callback: types.CallbackQuery,
     text = (await state.get_data())['text']
     await state.clear()
     user_ids = await StatsRepo(session).active_user_ids()
-    await callback.message.edit_text(text=format_html(lang.messages.admin.broadcast_started, count=len(user_ids)))
-    logger.info(f'The admin [{callback.from_user.id}] started a broadcast to {len(user_ids)} users')
+    language = await UserRepo(session).get_user_language(callback.from_user.id)
+    if not broadcast.start_broadcast(callback.from_user.id, language, user_ids, text):
+        # another administrator started one meanwhile
+        running = broadcast.progress()
+        view = _in_progress_view(running, lang) if running else {'text': lang.messages.admin.broadcast_not_running}
+        return await callback.message.edit_text(**view)
+    await callback.message.edit_text(text=format_html(lang.messages.admin.broadcast_started, count=len(user_ids)),
+                                     reply_markup=broadcast.stop_keyboard(lang))
 
-    task = asyncio.create_task(_broadcast(callback.from_user.id, user_ids, text, lang))
-    broadcast_tasks.add(task)
-    task.add_done_callback(broadcast_tasks.discard)
 
-
-async def _broadcast(admin_id: int, user_ids: list[int], text: str, lang: TranslationMainSchema) -> None:
-    """Sending takes minutes for thousands of users: it runs after the answer, then the admin gets a report."""
-    stats = await send_broadcast(user_ids, text)
-    await safe_send_message(user_id=admin_id, text=format_html(lang.messages.admin.broadcast_report, **stats))
+@router.callback_query(F.data == broadcast.STOP_CALLBACK)
+async def broadcast_stop(callback: types.CallbackQuery, lang: TranslationMainSchema):
+    texts = lang.messages.admin
+    stopping = broadcast.stop_broadcast()
+    await callback.message.edit_text(text=texts.broadcast_stopping if stopping else texts.broadcast_not_running)

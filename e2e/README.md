@@ -92,7 +92,10 @@ bot, then the administrator sends a broadcast:
 - 3 users who blocked the bot are counted and marked inactive; a "chat not
   found" is counted as not delivered, the user stays active;
 - a user who presses /start during the broadcast is answered at once;
-- the emulator never answered 429 for its own limits.
+- the emulator never answered 429 for its own limits;
+- a second broadcast is interrupted by `docker compose restart backend`: it goes on
+  after the restart, everyone gets it, at most one user twice, the report counts
+  every user once.
 
 ```bash
 python scripts/e2e.py broadcast                       # a clean stack, then the broadcast (~5 min)

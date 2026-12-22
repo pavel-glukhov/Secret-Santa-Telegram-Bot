@@ -415,6 +415,12 @@ class Admin(BaseModel):
     broadcast_nobody: str
     broadcast_started: str
     broadcast_report: str
+    broadcast_stop_button: str
+    broadcast_in_progress: str
+    broadcast_stopping: str
+    broadcast_not_running: str
+    broadcast_stopped: str
+    broadcast_resumed: str
 
 
 class Messages(BaseModel):

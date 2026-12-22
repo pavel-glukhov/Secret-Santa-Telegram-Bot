@@ -237,7 +237,13 @@
         "broadcast_send_button": "✅ Send",
         "broadcast_nobody": "There are no active users — nobody to send to.",
         "broadcast_started": "🚀 The broadcast has started, recipients: {count}. I'll send a report when it's done.",
-        "broadcast_report": "✅ <b>Broadcast finished</b>\n\nDelivered: {delivered}\nBlocked the bot: {blocked}\nNot delivered for other reasons: {failed}"
+        "broadcast_report": "✅ <b>Broadcast finished</b>\n\nDelivered: {delivered}\nBlocked the bot: {blocked}\nNot delivered for other reasons: {failed}",
+        "broadcast_stop_button": "⏹ Stop the broadcast",
+        "broadcast_in_progress": "📣 A broadcast is already in progress: sent {done} of {count}. A new one can start when it is over.",
+        "broadcast_stopping": "⏹ Stopping the broadcast after the current message. A report follows.",
+        "broadcast_not_running": "No broadcast is in progress.",
+        "broadcast_stopped": "⏹ Stopped by the administrator, not sent: {left}",
+        "broadcast_resumed": "🔄 The bot restarted in the middle of the broadcast — it goes on: {left} of {count} recipients left."
       }
     },
     "buttons": {

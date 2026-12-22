@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from aiogram.exceptions import TelegramAPIError
 from fastapi import FastAPI
 
+from app.bot.communication.broadcast import cancel_broadcast
 from app.bot.loader import bot
 from app.core.app_init import (StartupError, close_storage, init_application,
                                stop_scheduler, use_redis_storage)
@@ -46,11 +47,14 @@ async def on_startup():
 
 async def _close_after_failed_startup() -> None:
     # uvicorn does not run the shutdown handlers when the startup failed
+    await cancel_broadcast()
     stop_scheduler()
     await bot.session.close()
 
 
 async def on_shutdown():
+    # before the lock is freed: another instance may resume it at once
+    await cancel_broadcast()
     stop_scheduler()
     await close_storage()
     await bot.session.close()

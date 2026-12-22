@@ -10,6 +10,7 @@ from aiogram.fsm.storage.redis import RedisStorage
 from pydantic import ValidationError
 from redis.exceptions import RedisError
 
+from app.bot.communication.broadcast import resume_broadcast
 from app.bot.languages.loader import load_language_files_to_redis
 from app.bot.loader import bot, dp
 from app.bot.register_middlewares import register_middlewares
@@ -67,6 +68,8 @@ async def init_application(config: AppConfig) -> None:
     scheduler.start()
     allow_late_runs()
     monitor.start()
+    # a broadcast a restart interrupted goes on
+    resume_broadcast()
     logger.info("All services are available, the bot is initialized")
 
 

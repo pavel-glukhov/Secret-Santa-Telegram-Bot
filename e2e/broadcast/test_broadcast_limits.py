@@ -17,7 +17,10 @@ sends one message at a time. Checked here:
   found" is counted as not delivered and the user stays active;
 - a user who presses /start during the broadcast is answered at once, not
   after it;
-- the emulator never had to answer 429 for its own limits.
+- the emulator never had to answer 429 for its own limits;
+- a broadcast interrupted by a restart of the bot goes on after it: everyone
+  gets the message, at most one user twice (the one sent to at the moment of
+  the restart), the report counts every user once.
 
 Settings: E2E_BROADCAST_USERS (150).
 """
@@ -26,12 +29,15 @@ import os
 import time
 from pathlib import Path
 
-from e2e.driver import User, emulator, fail_next, last_seq, sql, status
+from e2e.driver import User, compose, emulator, fail_next, last_seq, sql, status
 
 USERS = int(os.environ.get("E2E_BROADCAST_USERS", "150"))
 ADMIN_ID = 5000005  # TELEGRAM_CHAT_ID of the e2e stack (e2e/setup.py)
 FIRST_ID = 7000000
 TEXT = "Happy New Year from the e2e broadcast!"
+AFTER_RESTART_TEXT = "The second broadcast goes on after a restart"
+# the restart comes when this many users got the second broadcast
+RESTART_AFTER = 40
 # app/bot/communication/telegram_messaging.py: limiter = RateLimiter(interval=0.05)
 INTERVAL = 0.05
 # a send is stamped when the emulator gets it: the network may bring two closer
@@ -189,6 +195,36 @@ def test_a_user_is_answered_during_the_broadcast():
     assert state["sent_meanwhile"] < USERS, "the broadcast was over before the answer: nothing measured"
     assert state["answer_after"] < ANSWER_WITHIN, f"answered {state['answer_after']:.1f} s after /start"
     state["report"]["answer_during_broadcast_s"] = round(state["answer_after"], 2)
+
+
+def test_a_broadcast_goes_on_after_a_restart_of_the_bot():
+    admin = state["admin"]
+    expected = sorted(int(r[0]) for r in sql("select user_id from users where is_active is not false"))
+    admin.send("/broadcast")
+    admin.send(AFTER_RESTART_TEXT)
+    since = last_seq()
+    emulator("click", {"user_id": admin.id, "data": "admin_broadcast_send"})
+
+    def received() -> list[int]:
+        return [e["chat_id"] for e in status(since)["events"]
+                if e["kind"] == "send" and AFTER_RESTART_TEXT in e["text"]]
+
+    wait_for(lambda: len(received()) >= RESTART_AFTER, 60, f"{RESTART_AFTER} messages before the restart")
+    compose("restart", "backend")
+    before_restart = len(received())
+    report = wait_for(lambda: [e["text"] for e in status(since)["events"]
+                               if e["chat_id"] == admin.id and "Broadcast finished" in e["text"]],
+                      240, "the report of the broadcast after the restart")[0]
+
+    got = received()
+    assert sorted(set(got)) == expected, "everyone gets the message after the restart"
+    twice = [user_id for user_id in set(got) if got.count(user_id) > 1]
+    assert len(twice) <= 1, f"sent twice to {twice}"
+    resumed = [e for e in status(since)["events"] if e["chat_id"] == admin.id and "restarted" in e["text"]]
+    assert resumed, "the admin is told the broadcast goes on"
+    assert f"Delivered: {len(expected)}" in report, report
+    state["report"]["restart"] = {"sent_before_restart": before_restart, "recipients": len(expected),
+                                  "sent_twice": len(twice), "resumed_notice": resumed[0]["text"]}
 
 
 def test_telegram_errors_only_for_the_troubled_users():

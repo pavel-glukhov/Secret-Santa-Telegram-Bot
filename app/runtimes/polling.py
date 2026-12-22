@@ -10,6 +10,7 @@ import sys
 from contextlib import suppress
 
 from aiogram.exceptions import TelegramAPIError
+from app.bot.communication.broadcast import cancel_broadcast
 from app.bot.loader import bot, dp
 from app.core.app_init import (StartupError, close_storage, init_application,
                                stop_scheduler, use_redis_storage)
@@ -54,6 +55,9 @@ class PollingApp:
             with suppress(asyncio.CancelledError):
                 await self._polling_task
 
+        logger.info("Pausing the broadcast in progress")
+        await cancel_broadcast()
+
         logger.info("Stopping scheduler")
         stop_scheduler()
 
@@ -72,6 +76,7 @@ async def release_after_failure() -> None:
     After a failure past the startup checks the scheduler runs, the lock is
     held and the FSM storage and the bot session are open.
     """
+    await cancel_broadcast()
     stop_scheduler()
     await close_storage()
     await bot.session.close()
