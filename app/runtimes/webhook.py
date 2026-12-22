@@ -8,6 +8,7 @@ from app.bot.communication.broadcast import cancel_broadcast
 from app.bot.loader import bot
 from app.core.app_init import (StartupError, close_storage, init_application,
                                stop_scheduler, use_redis_storage)
+from app.core import runtime
 from app.core.config.app_config import load_config, webhook_settings
 from app.web.register_routers import register_fastapi_routers
 
@@ -30,6 +31,7 @@ async def on_startup():
     instead of serving a webhook nobody handles.
     """
     config = load_config()
+    runtime.webhook = True
     try:
         await init_application(config)
         use_redis_storage(config)

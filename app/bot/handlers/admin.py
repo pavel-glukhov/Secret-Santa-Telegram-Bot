@@ -1,10 +1,12 @@
 """
 Commands of the administrators (TELEGRAM_CHAT_ID and the superusers):
-/stats, /status and /broadcast. For everyone else the commands do not exist.
+/stats, /status, /broadcast and /admin (the admin panel, a Mini App, in
+webhook mode). For everyone else the commands do not exist.
 """
 import logging
 
 from aiogram import F, Router, types
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,6 +18,8 @@ from app.bot.formatting import format_html
 from app.bot.keyboards.common import generate_inline_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
 from app.bot.states.admin_states import Broadcast
+from app.core import runtime
+from app.core.config.app_config import load_config
 from app.core.database.repo.stats import StatsRepo
 from app.core.database.repo.users import UserRepo
 from app.core.scheduler.operations import TaskScheduler
@@ -49,6 +53,19 @@ async def status(message: types.Message,
                  lang: TranslationMainSchema):
     await state.clear()
     await message.answer(text=format_html(lang.messages.admin.status, **await bot_status.collect(session)))
+
+
+@router.message(Command('admin'))
+async def admin_panel(message: types.Message,
+                      state: FSMContext,
+                      lang: TranslationMainSchema):
+    await state.clear()
+    texts = lang.messages.admin
+    if not runtime.webhook:
+        return await message.answer(text=texts.panel_webhook_only)
+    url = f'https://{load_config().web.domain_name}/admin'
+    await message.answer(text=texts.panel, reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text=texts.panel_button, web_app=WebAppInfo(url=url))]]))
 
 
 @router.message(Command('broadcast'))

@@ -423,6 +423,9 @@ class Validation(BaseModel):
 class Admin(BaseModel):
     stats: str
     status: str
+    panel: str
+    panel_button: str
+    panel_webhook_only: str
     broadcast_ask: str
     broadcast_too_long: str
     broadcast_preview: str

@@ -302,6 +302,8 @@ def test_admin_status(users):
     assert "PostgreSQL ✅ · Redis ✅" in text, text
     assert f"Instance: ✅ {redis('get', 'santa:instance')}" in text, text
     assert "Broadcast: —" in text and "waiting for their result: 0" in text, text
+    panel = users["dan"].send("/admin")[-1].text
+    assert "webhook mode only" in panel, "polling mode has no web server for the admin panel"
 
 
 def test_broadcast_to_many_users_stays_within_the_flood_limit(users):

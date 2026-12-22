@@ -349,6 +349,12 @@ Bot commands for administrators (for everyone else they do not exist):
 - `/status` — the state of the running bot: version and uptime, PostgreSQL and Redis, which instance holds
   the lock, the scheduler's jobs by kind and the next draws, the broadcast in progress, the Santas
   waiting for their result.
+- `/admin` — the admin panel, a Telegram Mini App (webhook mode only: it is served by the bot's web server
+  at `https://DOMAIN_NAME/admin`). Statistics and the state of the bot, users and rooms found by id,
+  username, number or name (without addresses, phones, wishes or pairs), a broadcast with its progress.
+  The panel opens only from the button of `/admin`: every request carries the init data Telegram signs
+  with the bot token, and the server checks the signature, its age (24 hours) and that the user is an
+  administrator.
 - `/broadcast` — a message to every active user: the bot shows a preview and sends it only after
   a confirmation. Sending runs in the background within the common sending rate, users who blocked the bot
   are marked inactive, the administrator gets a report at the end. The broadcast is kept in Redis:

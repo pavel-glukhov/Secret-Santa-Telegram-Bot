@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Secret Santa · Admin</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-bg-color, #ffffff);
+    --bg2: var(--tg-theme-secondary-bg-color, #f2f2f7);
+    --text: var(--tg-theme-text-color, #1c1c1e);
+    --hint: var(--tg-theme-hint-color, #8e8e93);
+    --link: var(--tg-theme-link-color, #2481cc);
+    --button: var(--tg-theme-button-color, #2481cc);
+    --button-text: var(--tg-theme-button-text-color, #ffffff);
+    --danger: var(--tg-theme-destructive-text-color, #e53935);
+    --section: var(--tg-theme-section-bg-color, var(--bg));
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg2); color: var(--text);
+    font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-text-size-adjust: 100%;
+  }
+  header { padding: 14px 16px 6px; display: flex; align-items: baseline; justify-content: space-between; }
+  header h1 { font-size: 18px; margin: 0; }
+  header small { color: var(--hint); }
+  nav {
+    position: sticky; top: 0; z-index: 2; display: flex; gap: 4px; padding: 8px 12px;
+    background: var(--bg2); overflow-x: auto;
+  }
+  nav button {
+    flex: 1 0 auto; border: 0; border-radius: 10px; padding: 8px 12px; background: var(--section);
+    color: var(--text); font: inherit; cursor: pointer;
+  }
+  nav button[aria-selected="true"] { background: var(--button); color: var(--button-text); }
+  main { padding: 4px 12px 24px; }
+  section[hidden] { display: none; }
+  .card { background: var(--section); border-radius: 12px; padding: 12px 14px; margin: 0 0 10px; }
+  .card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--hint); margin: 0 0 8px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin-bottom: 10px; }
+  .tile { background: var(--section); border-radius: 12px; padding: 10px 12px; }
+  .tile .value { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .tile .label { color: var(--hint); font-size: 13px; }
+  .tile .sub { font-size: 13px; margin-top: 2px; }
+  .row { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-top: 1px solid var(--bg2); }
+  .row:first-of-type { border-top: 0; }
+  .row span:last-child { text-align: right; font-variant-numeric: tabular-nums; word-break: break-all; }
+  .muted { color: var(--hint); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .chip { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--bg2); }
+  .chip.warn { color: var(--danger); }
+  input[type="search"], textarea {
+    width: 100%; border: 0; border-radius: 10px; padding: 10px 12px; background: var(--section);
+    color: var(--text); font: inherit; margin-bottom: 10px;
+  }
+  textarea { min-height: 160px; resize: vertical; }
+  .primary, .secondary {
+    width: 100%; border: 0; border-radius: 10px; padding: 12px; font: inherit; font-weight: 600; cursor: pointer;
+  }
+  .primary { background: var(--button); color: var(--button-text); }
+  .secondary { background: var(--section); color: var(--danger); margin-top: 8px; }
+  button:disabled { opacity: .5; cursor: default; }
+  .item-title { font-weight: 600; }
+  .item-title .muted { font-weight: 400; }
+  .bar { height: 6px; border-radius: 3px; background: var(--bg2); overflow: hidden; margin: 8px 0 4px; }
+  .bar > div { height: 100%; background: var(--button); width: 0; transition: width .3s; }
+  .notice { text-align: center; padding: 40px 16px; color: var(--hint); }
+  .counter { text-align: right; color: var(--hint); font-size: 13px; margin: -6px 0 10px; }
+  .counter.over { color: var(--danger); }
+  pre { margin: 0; font: inherit; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<header>
+  <h1 data-t="title">Secret Santa · Admin</h1>
+  <small id="version"></small>
+</header>
+<nav role="tablist">
+  <button role="tab" data-tab="overview" aria-selected="true" data-t="tab_overview">Overview</button>
+  <button role="tab" data-tab="users" aria-selected="false" data-t="tab_users">Users</button>
+  <button role="tab" data-tab="rooms" aria-selected="false" data-t="tab_rooms">Rooms</button>
+  <button role="tab" data-tab="broadcast" aria-selected="false" data-t="tab_broadcast">Broadcast</button>
+</nav>
+<main>
+  <div id="fatal" class="notice" hidden></div>
+
+  <section id="overview">
+    <div class="grid" id="tiles"></div>
+    <div class="card"><h2 data-t="status">Status</h2><div id="status"></div></div>
+    <div class="card"><h2 data-t="next_draws">Next draws</h2><pre id="next-draws" class="muted"></pre></div>
+  </section>
+
+  <section id="users" hidden>
+    <input type="search" id="users-q" data-tp="search_users" autocomplete="off">
+    <div id="users-list"></div>
+  </section>
+
+  <section id="rooms" hidden>
+    <input type="search" id="rooms-q" data-tp="search_rooms" autocomplete="off">
+    <div id="rooms-list"></div>
+  </section>
+
+  <section id="broadcast" hidden>
+    <div class="card" id="broadcast-progress" hidden>
+      <h2 data-t="broadcast_running">Broadcast in progress</h2>
+      <div class="bar"><div id="broadcast-bar"></div></div>
+      <div id="broadcast-counts" class="muted"></div>
+      <button class="secondary" id="broadcast-stop" data-t="stop">Stop the broadcast</button>
+    </div>
+    <div id="broadcast-form">
+      <textarea id="broadcast-text" maxlength="4096" data-tp="broadcast_placeholder"></textarea>
+      <div class="counter" id="broadcast-counter">0 / 4096</div>
+      <button class="primary" id="broadcast-send" data-t="send" disabled>Send to every active user</button>
+      <p class="muted" data-t="broadcast_hint"></p>
+    </div>
+  </section>
+</main>
+<script src="/admin/app.js"></script>
+</body>
+</html>
