@@ -46,9 +46,7 @@ async def members_list(callback: types.CallbackQuery,
                        lang: TranslationMainSchema,
                        room_number: int):
     room = await RoomRepo(session).get(room_number)
-    members = room.members
     wishes = await WishRepo(session).get_room_wishes(room_number)
-    # an owner who only organizes has no readiness mark, only the crown
     marks = {member.user_id: NOT_READY if missing_details(member, wishes.get(member.user_id), room.gifts_are_sent)
              else READY for member in room.players}
 
@@ -57,8 +55,16 @@ async def members_list(callback: types.CallbackQuery,
                                room_name=room.name,
                                room_number=room_number,
                                member_string=_generate_user_name_list(
-                                   members, lang.formatter.name_is_not_specified, marks, room.owner_id))
-    message_text += texts.legend_mail if room.gifts_are_sent else texts.legend_in_person
+                                   room.players, lang.formatter.name_is_not_specified, marks, room.owner_id)
+                               if room.players else texts.no_players)
+    # an owner who only organizes is not among the numbered players
+    playing = {member.user_id for member in room.players}
+    for member in room.members:
+        if member.user_id not in playing:
+            message_text += format_html(texts.organizer,
+                                        name=_member_name(member, lang.formatter.name_is_not_specified))
+    if room.players:
+        message_text += texts.legend_mail if room.gifts_are_sent else texts.legend_in_person
 
     buttons = lang.buttons.room_menu.user_room_buttons
     keyboard = {}
@@ -215,39 +221,22 @@ async def _tell_removed_member(member: User, room: Room) -> None:
     )
 
 
+def _member_name(member: User, unnamed: str) -> SafeHtml:
+    """@username - First Last, of what is known; unnamed for a member with neither a first name nor a username."""
+    username = f'@{escape(member.username)}' if member.username else ''
+    name = ''
+    if member.first_name:
+        name = ' '.join(escape(part) for part in (member.first_name, member.last_name) if part)
+    return SafeHtml(' - '.join(part for part in (username, name) if part) or escape(unnamed))
+
+
 def _generate_user_name_list(members, unnamed: str = '?', marks: dict[int, str] | None = None,
                              owner_id: int | None = None) -> SafeHtml:
-    """
-    One numbered line per member. unnamed is shown for a member with neither
-    a first name nor a username; marks are put before the names, the owner
-    is marked with a crown.
-    """
-    member_string = ''
+    """One numbered line per member; marks are put before the names, the owner is marked with a crown."""
+    lines = []
     for number, member in enumerate(members, start=1):
-        username = escape(member.username)
-        first_name = escape(member.first_name)
-        last_name = escape(member.last_name)
-        if first_name:
-            if username and last_name:
-                user_name = (f'@{username} - '
-                             f'{first_name} {last_name}')
-            elif username and not last_name:
-                user_name = f'@{username} - {first_name}'
-            elif not username and last_name:
-                user_name = f'{first_name} {last_name}'
-
-            else:
-                user_name = first_name
-        elif username:
-            user_name = f'@{username}'
-        else:
-            user_name = escape(unnamed)
-
-        prefix = ''
-        if marks or owner_id is not None:
-            prefix = ''.join(f'{mark} ' for mark in (
-                (marks or {}).get(member.user_id),
-                OWNER_MARK if member.user_id == owner_id else None,
-            ) if mark)
-        member_string += f'{number}) {prefix}{user_name}\n'
-    return SafeHtml(member_string)
+        signs = (marks.get(member.user_id) if marks else None,
+                 OWNER_MARK if owner_id is not None and member.user_id == owner_id else None)
+        prefix = ''.join(f'{sign} ' for sign in signs if sign)
+        lines.append(f'{number}) {prefix}{_member_name(member, unnamed)}\n')
+    return SafeHtml(''.join(lines))

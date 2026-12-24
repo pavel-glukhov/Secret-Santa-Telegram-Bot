@@ -765,7 +765,7 @@ function roomDetails(r) {
   if (!r.drawn && !r.closed) {
     nodes.push(el("div", { className: "card" }, el("h2", {}, t("draw")), drawForm(r)));
   }
-  nodes.push(el("div", { className: "card" }, el("h2", {}, t("people")), el("div", {}, r.people.length)));
+  nodes.push(el("div", { className: "card" }, el("h2", {}, t("people")), el("div", {}, r.people.filter((m) => m.plays).length)));
   nodes.push(...r.people.map(memberCard));
   if (!r.drawn) {
     nodes.push(r.closed

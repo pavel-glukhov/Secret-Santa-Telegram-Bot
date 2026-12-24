@@ -1,7 +1,7 @@
 import random
 from collections.abc import Sequence
 
-from sqlalchemy import delete, func, insert, select
+from sqlalchemy import delete, func, insert, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql import exists
 
@@ -111,12 +111,13 @@ class RoomRepo:
         await self.session.commit()
         return True
 
-    async def count_members(self, room_number: int) -> int:
-        """The number of members of the room, the owner included."""
+    async def count_players(self, room_number: int) -> int:
+        """How many members of the room take part in the draw: an owner who only organizes is not counted."""
         result = await self.session.execute(
             select(func.count()).select_from(rooms_users)
             .join(Room, Room.id == rooms_users.c.room_id)
-            .where(Room.number == room_number)
+            .where(Room.number == room_number,
+                   or_(Room.owner_plays.isnot(False), Room.owner_id.is_(None), rooms_users.c.user_id != Room.owner_id))
         )
         return result.scalar_one()
 

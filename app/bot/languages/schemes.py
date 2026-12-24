@@ -167,6 +167,8 @@ class DeleteRoom(BaseModel):
 
 class Members(BaseModel):
     menu_msg: str
+    no_players: str
+    organizer: str
     legend_mail: str
     legend_in_person: str
     joined_notice: str

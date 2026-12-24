@@ -31,7 +31,7 @@ async def test_owner_hears_that_a_member_joined(tg, session):
     await tg.send(GUEST, "Tea")
 
     notice = tg.last_text(OWNER)
-    assert "New player" in notice and "Gleb" in notice and "4 of you" in notice
+    assert "New player" in notice and "Gleb" in notice and "Players now: 4." in notice
     assert f"room_menu_{ROOM}" in tg.callback_data(OWNER)
 
 
@@ -39,7 +39,7 @@ async def test_owner_hears_that_a_member_left(tg, session):
     await _room(session)
     await tg.click(B, f"room_exit_{ROOM}")
     notice = tg.last_text(OWNER)
-    assert "Boris" in notice and "has left" in notice and "2 of you" in notice
+    assert "Boris" in notice and "has left" in notice and "Players now: 2." in notice
 
 
 async def test_joining_a_room_whose_owner_deleted_the_account(tg, session):

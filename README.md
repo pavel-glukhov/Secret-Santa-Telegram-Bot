@@ -424,6 +424,9 @@ python scripts/e2e.py broadcast   # a broadcast to 150 users, the limits of send
 ## Changelog
 
 **Unreleased**
+* An owner who only organizes is shown apart from the players in the list of members and is not counted among
+  them in the notices and the admin panel.
+* The reminder before the draw warns the owner when fewer than 3 players are left.
 * The marks "sent" and "received" can be taken back.
 * The tracking number of a parcel, passed to the recipient anonymously.
 * The day after the gift day the bot asks about the gifts not marked as received.

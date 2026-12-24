@@ -139,7 +139,7 @@ async def test_rooms_show_their_state_without_the_pairs(client, users, session):
     TaskScheduler().add_task(job, draw_at, str(ROOM))
 
     (office,) = (await client.get("/admin/api/rooms", params={"q": "off"}, headers=auth())).json()
-    assert office["number"] == ROOM and office["members"] == 3 and office["owner_plays"] is False
+    assert office["number"] == ROOM and office["members"] == 2 and office["owner_plays"] is False
     assert office["owner"]["name"] == "Alice Smith" and office["drawn"] is False
     assert abs(datetime.fromisoformat(office["draw_at"]) - draw_at) < timedelta(seconds=1)
     assert "secret wish" not in json.dumps(office)

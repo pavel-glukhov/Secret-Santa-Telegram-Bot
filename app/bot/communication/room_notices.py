@@ -26,6 +26,6 @@ async def tell_owner_about_member(session: AsyncSession, room: Room, member: Use
         text=format_html(texts.joined_notice if joined else texts.left_notice,
                          room_name=room.name,
                          name=get_full_name(member) or lang.formatter.name_is_not_specified,
-                         count=await RoomRepo(session).count_members(room.number)),
+                         count=await RoomRepo(session).count_players(room.number)),
         reply_markup=generate_inline_keyboard({lang.buttons.room_menu.subscribe.to_room: f'room_menu_{room.number}'}),
     )

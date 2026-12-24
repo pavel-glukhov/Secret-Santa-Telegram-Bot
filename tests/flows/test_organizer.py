@@ -5,8 +5,10 @@ from sqlalchemy import select
 
 from app.bot.communication.draw_reminder import send_draw_reminder
 from app.bot.communication.result_mailing import send_result_of_game
+from app.bot.communication.room_notices import tell_owner_about_member
 from app.bot.states.rooms_states import CreateRoom
-from app.core.database.models import DELIVERY_IN_PERSON, Room
+from app.core.database.models import DELIVERY_IN_PERSON, Room, User
+from app.core.database.repo.rooms import RoomRepo
 from app.core.scheduler.operations import TaskScheduler, room_task_id
 from tests.factories import game_results, make_room, make_user, member_ids, wish_of
 
@@ -123,14 +125,70 @@ async def test_the_reminder_counts_only_the_players(tg, session):
     assert "you" not in summary.lower().split("player3003")[-1], "nothing is asked of the organizer"
 
 
-async def test_the_members_list_marks_the_organizer_with_the_crown_only(tg, session):
+async def test_the_members_list_shows_the_organizer_apart_from_the_players(tg, session):
     await _room(session)
 
     await tg.click(OWNER, f"room_member-list_{ROOM}")
 
+    lines = tg.last_text(OWNER).splitlines()
+    organizer_line = next(line for line in lines if "Olga" in line)
+    assert "👑" in organizer_line and "not in the draw" in organizer_line
+    assert "✅" not in organizer_line and "⚠️" not in organizer_line
+    numbered = [line for line in lines if line[:1].isdigit()]
+    assert len(numbered) == 3 and "Olga" not in "".join(numbered), "only the players are numbered"
+    assert lines.index(organizer_line) > lines.index(numbered[-1])
+
+
+async def test_an_owner_who_plays_stays_in_the_list_of_the_players(tg, session):
+    await _room(session)
+    room = await _get(session)
+    room.owner_plays = True
+    await session.commit()
+
+    await tg.click(OWNER, f"room_member-list_{ROOM}")
+
     text = tg.last_text(OWNER)
-    organizer_line = next(line for line in text.splitlines() if "Olga" in line)
-    assert "👑" in organizer_line and "✅" not in organizer_line and "⚠️" not in organizer_line
+    owner_line = next(line for line in text.splitlines() if "Olga" in line)
+    assert owner_line[0].isdigit() and "👑" in owner_line and "not in the draw" not in text
+
+
+async def test_a_room_with_the_organizer_alone_has_no_players(tg, session):
+    await _room(session, players=())
+
+    await tg.click(OWNER, f"room_member-list_{ROOM}")
+
+    text = tg.last_text(OWNER)
+    assert "Nobody yet" in text and "✅" not in text, text
+    assert any("Olga" in line and "not in the draw" in line for line in text.splitlines())
+    assert not {f"room_nudge_{ROOM}", f"room_exclusions_{ROOM}", f"room_remove-member_{ROOM}"} & set(
+        tg.callback_data(OWNER))
+    assert await RoomRepo(session).count_players(ROOM) == 0
+
+    await tg.click(OWNER, f"room_start-game_{ROOM}")
+    assert "at least 3" in tg.last_text(OWNER)
+
+
+async def test_the_notices_count_the_players_only(tg, session):
+    room = await _room(session)
+    player = await session.get(User, U2)
+
+    await tell_owner_about_member(session, room, player, joined=True)
+    assert "Players now: 3." in tg.last_text(OWNER)
+
+    room.owner_plays = True
+    await session.commit()
+    await tell_owner_about_member(session, room, player, joined=True)
+    assert "Players now: 4." in tg.last_text(OWNER)
+
+
+async def test_the_reminder_warns_when_too_few_players_are_left(tg, session):
+    await _room(session, players=())
+    TaskScheduler().add_task(job, datetime.now() + timedelta(hours=20), room_task_id(ROOM))
+
+    await send_draw_reminder(ROOM)
+
+    text = tg.last_text(OWNER)
+    assert "at least 3" in text and "everyone" not in text.lower(), text
 
 
 async def test_the_organizer_cannot_be_excluded(tg, session):

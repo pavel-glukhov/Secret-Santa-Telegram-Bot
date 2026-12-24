@@ -111,7 +111,11 @@ class AdminSearchRepo:
 
     async def _rooms(self, conditions: list, limit: int, offset: int) -> list[dict]:
         """Rooms matching any of the conditions, all of them without conditions."""
+        # the players: an owner who only organizes is not counted
         members = (select(rooms_users.c.room_id, func.count().label('members'))
+                   .join(Room, Room.id == rooms_users.c.room_id)
+                   .where(or_(Room.owner_plays.isnot(False), Room.owner_id.is_(None),
+                              rooms_users.c.user_id != Room.owner_id))
                    .group_by(rooms_users.c.room_id).subquery())
         results = (select(GameResult.room_id, func.count(GameResult.id).label('pairs'),
                           func.count(GameResult.sent_at).label('sent'),

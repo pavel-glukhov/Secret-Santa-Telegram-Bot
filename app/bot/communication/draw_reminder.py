@@ -5,6 +5,7 @@ Santa needs are reminded, and the owner learns how many players are ready.
 import logging
 from datetime import datetime, timedelta, timezone
 
+from app.bot.communication.result_mailing import MIN_PLAYERS
 from app.bot.communication.telegram_messaging import broadcaster
 from app.bot.formatting import format_html
 from app.bot.handlers.formatters import get_full_name
@@ -107,7 +108,7 @@ def _owner_summary(room, owner_id: int, total: int, ready: int, not_ready: list,
                    owner_missing: list[str], lang: TranslationMainSchema) -> dict:
     """The owner is not reminded separately: the summary says what the owner lacks."""
     texts = lang.messages.game_menu.draw_reminder
-    if ready == total:
+    if ready == total and total >= MIN_PLAYERS:
         text = format_html(texts.owner_all_ready, room_name=room.name, total=total)
     else:
         parts = [format_html(texts.owner_summary, room_name=room.name, ready=ready, total=total)]
@@ -117,6 +118,8 @@ def _owner_summary(room, owner_id: int, total: int, ready: int, not_ready: list,
                 f'• {get_full_name(member) or unnamed}' for member in not_ready)))
         if owner_missing:
             parts.append(format_html(texts.owner_self_missing, missing=_missing_lines(owner_missing, lang)))
+        if total < MIN_PLAYERS:
+            parts.append(lang.messages.game_menu.start_game.count_players)
         text = '\n\n'.join(parts)
     return {
         'user_id': owner_id,
