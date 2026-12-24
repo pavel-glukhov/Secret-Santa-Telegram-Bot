@@ -113,6 +113,32 @@ def test_owner_creates_a_room(users):
         ["Family", "50 USD", "mail"]]
 
 
+def test_owner_gets_the_qr_code_of_the_invitation(users):
+    olga, room = users["olga"], game["room"]
+    open_room(olga, room)
+    olga.click(data=f"room_qr_{room}")
+    (photo,) = [e for e in status()["events"] if e["kind"] == "photo"]
+    assert photo["chat_id"] == olga.id and photo["size"] > 100
+    assert f"https://t.me/santa_e2e_bot?start=room_{room}" in photo["caption"]
+
+
+def test_the_organizer_is_not_counted_among_the_players(users):
+    """Olga only organizes for a while: the list and the notices count the players without her."""
+    olga, room = users["olga"], game["room"]
+    open_room(olga, room)
+    olga.click(data=f"room_config_{room}")
+    olga.click(data=f"room_owner-plays_{room}")
+    open_room(olga, room)
+    alone = olga.click(data=f"room_member-list_{room}")[-1].text
+    assert "Nobody yet" in alone and "not in the draw" in alone, alone
+    open_room(olga, room)
+    olga.click(data=f"room_config_{room}")
+    olga.click(data=f"room_owner-plays_{room}")
+    open_room(olga, room)
+    playing = olga.click(data=f"room_member-list_{room}")[-1].text
+    assert "1) " in playing and "not in the draw" not in playing, playing
+
+
 def test_players_join_by_the_invitation_link(users):
     room = game["room"]
     for count, name in enumerate(("alice", "boris", "chloe", "dan"), start=2):
@@ -177,6 +203,11 @@ def test_owner_schedules_the_draw(users):
     job = stored_job(str(room))
     assert job.startswith("app.bot.communication.result_mailing:send_result_of_game"), job
     assert tomorrow.isoformat() in job
+
+
+def test_the_nightly_deletion_of_old_contacts_is_scheduled():
+    job = stored_job("contacts-cleanup")
+    assert job.startswith("app.bot.communication.contacts_cleanup:delete_old_contacts"), job
 
 
 def test_a_restart_keeps_the_draw_and_the_dialogs(users):
@@ -249,12 +280,46 @@ def test_anonymous_chat_with_the_santa(users):
 
 
 def test_gift_sent_received_and_thanks(users):
+    """With the marks taken back, a tracking number and the question after the gift day."""
     room, alice = game["room"], users["alice"]
+
+    def marks() -> list[str]:
+        """sent, received, the tracking number of the gift for Alice"""
+        (row,) = sql("select g.sent_at is not null, g.received_at is not null, coalesce(g.tracking, '') "
+                     "from game_results g join rooms r on r.id = g.room_id "
+                     f"where r.number = {room} and g.recipient_id = {alice.id}")
+        return row
+
     santa = users[_name_of(users, game["santa_of"][alice.id])]
     open_room(santa, room)
     santa.click(data=f"room_gift-sent_{room}")
     assert "Санта" in alice.last().text
+
+    santa.click(data=f"room_gift-sent-undo_{room}")
+    assert "по ошибке" in alice.last().text
+    assert marks() == ["f", "f", ""]
+
+    santa.click(data=f"room_track_{room}")
+    santa.send("???")
+    saved = santa.send("RB 123 456 789 KZ")[-1].text
+    assert "Tracking number saved" in saved, saved
+    notice = alice.last().text
+    tracking = marks()[2]
+    assert tracking and tracking in notice and santa.first_name not in notice, notice
+    assert marks()[:2] == ["t", "f"], "a tracking number means the gift is sent"
+
+    # the day after the gift day
+    sql(f"update rooms set exchange_date = current_date - 1 where number = {room}")
+    ((day,),) = sql(f"select exchange_date from rooms where number = {room}")
+    run_job("app.bot.communication.exchange_reminder.send_exchange_followup", room_number=room, exchange_date=day)
+    assert "Подарок дошёл?" in alice.last().text
+    summary = users["olga"].last().text
+    assert "Not marked as received yet" in summary and "Alice" in summary, summary
+
     open_room(alice, room)
+    alice.click(data=f"room_gift-received_{room}")
+    alice.click(data=f"room_gift-received-undo_{room}")
+    assert "by mistake" in santa.last().text and marks()[:2] == ["t", "f"]
     alice.click(data=f"room_gift-received_{room}")
     alice.click(data=f"room_thank-santa_{room}")
     thanks = santa.last().text

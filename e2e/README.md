@@ -25,6 +25,7 @@ It answers like Telegram where the bot depends on it:
 - a callback query answered twice, a button the shown message does not have: refused;
 - more than 30 messages a second in all, or a burst of 5 to one chat: 429 with `retry_after`;
 - a test can make the next calls of a method fail (`driver.fail_next`: 429, 403, 400...);
+- a photo that is not a PNG, a caption over 1024 characters: 400;
 - group chats (a message from a user in a group);
 - payments in Telegram Stars: an invoice, the pre-checkout query, the payment after
   an "ok" (`User.pay`), a refund of a known charge once.
@@ -119,7 +120,8 @@ registered in the official apps), about 10 minutes.
 3. The owner: members list (✅/⚠️), "Remind those not ready", an exclusion.
 4. The owner schedules the draw for the nearest time range and waits for it.
 5. Every player gets the recipient; nobody of the excluded pair drew the other.
-6. A message to the Santa and the reply; gift sent, received, "Thank you, Santa!".
+6. A message to the Santa and the reply; a tracking number, gift sent (and taken back), received,
+   "Thank you, Santa!". The QR code of an invitation opens the bot.
 7. The owner reveals the Santas (the name is under a spoiler), then "Play again".
 8. The administrator: /stats, /status, /broadcast to the players, /admin (in webhook mode).
 9. A donation (/donate) and its refund by the administrator (/refund): in Telegram's test environment

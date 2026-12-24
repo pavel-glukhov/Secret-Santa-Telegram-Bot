@@ -236,6 +236,31 @@ class Emulator:
                         answered_after=time.time() - callback["time"])
         return True
 
+    async def api_sendphoto(self, params: dict) -> dict:
+        chat_id = int(params["chat_id"])
+        self.check_recipient(chat_id)
+        picture = params["photo"]
+        if isinstance(picture, str) and picture.startswith("attach://"):
+            picture = params.get(picture.removeprefix("attach://"))
+        content = picture.file.read() if hasattr(picture, "file") else b""
+        if not content.startswith(b"\x89PNG"):
+            raise FakeApiError(400, "Bad Request: IMAGE_PROCESS_FAILED")
+        caption = params.get("caption", "")
+        self.check_text("sendPhoto", {**params, "text": caption})
+        if len(caption) > 1024:
+            raise FakeApiError(400, "Bad Request: message caption is too long")
+        self.check_flood(chat_id)
+        message_id = next(self.message_ids)
+        self.messages[(chat_id, message_id)] = {"text": caption, "reply_markup": params.get("reply_markup"),
+                                                "from_bot": True}
+        self.event("photo", chat_id, message_id=message_id, caption=caption, size=len(content))
+        message = self.message_json(chat_id, message_id, caption, params.get("reply_markup"))
+        del message["text"]
+        message["caption"] = caption
+        message["photo"] = [{"file_id": f"photo{message_id}", "file_unique_id": f"p{message_id}",
+                             "width": 400, "height": 400, "file_size": len(content)}]
+        return message
+
     async def api_sendinvoice(self, params: dict) -> dict:
         chat_id = int(params["chat_id"])
         self.check_recipient(chat_id)
