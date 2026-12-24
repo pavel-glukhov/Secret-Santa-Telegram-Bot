@@ -1,4 +1,4 @@
-from typing import Callable
+from collections.abc import Callable
 
 from aiogram import BaseMiddleware
 from aiogram.types import Update

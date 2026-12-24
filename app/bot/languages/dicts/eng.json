@@ -41,7 +41,8 @@
         "delete_information": {
           "delete_information_first_msg": "⚠️ Delete all your data? This can't be undone.",
           "delete_information_second_msg": "Done: all your data has been deleted.",
-          "cancel_message": "Deletion cancelled — all your data is still in place 👌"
+          "cancel_message": "Deletion cancelled — all your data is still in place 👌",
+          "auto_deleted": "🔒 <b>Your address and phone have been deleted</b>\n\nThe games are over, so the bot no longer keeps them. For the next game fill them in again in your profile 🎄"
         }
       },
       "rooms_menu": {
@@ -57,7 +58,8 @@
           "room_closed_suc": "🎄 <b>The draw is done!</b>\n\nYou're the Secret Santa for:\n{user_information}\nYou can message your recipient or your own Santa anonymously — use the buttons below 👇",
           "room_closed_not_participant": "<b>The game in room {room_number} is over.</b>\n\nYou weren't part of the draw: the bot couldn't reach you at the time.",
           "room_closed_organizer": "<b>The game in room {room_number} is over.</b>\n\nYou organized it and didn't take part in the draw: who gives to whom is a secret for you too.",
-          "organizer_line": "📋 You organize this room and don't take part in the draw.\n\n"
+          "organizer_line": "📋 You organize this room and don't take part in the draw.\n\n",
+          "qr_caption": "📱 Invitation to the room <b>{room_name}</b>\n\nPoint a phone camera at the code or open the link:\n{url}"
         },
         "activate": {
           "activate_msg": "✅ The room is open again. Invite your friends and pick a draw date."
@@ -88,7 +90,9 @@
           "locked": "🔒 The draw has already taken place — the gift day can't be changed anymore.",
           "reset_by_draw": "⚠️ The gift day ({date}) was before the draw, so it has been cleared — pick a new one in the room settings.",
           "reminder_mail": "📦 <b>Gift day is coming!</b>\n\nIn room <b>{room_name}</b> gifts are exchanged on <b>{date}</b>. If your gift for <tg-spoiler><b>{full_name}</b></tg-spoiler> hasn't been sent yet — now's the time 🎁",
-          "reminder_in_person": "🎁 <b>Gift day is coming!</b>\n\nIn room <b>{room_name}</b> gifts are exchanged on <b>{date}</b>. Don't forget to bring your gift for <tg-spoiler><b>{full_name}</b></tg-spoiler> 🤫"
+          "reminder_in_person": "🎁 <b>Gift day is coming!</b>\n\nIn room <b>{room_name}</b> gifts are exchanged on <b>{date}</b>. Don't forget to bring your gift for <tg-spoiler><b>{full_name}</b></tg-spoiler> 🤫",
+          "followup_recipient": "🎁 <b>Has your gift come?</b>\n\nThe gift day in the room <b>{room_name}</b> has passed. If you have the gift, mark it: your Santa will be glad. If not, you can write to your Santa from the room menu, your Santa stays anonymous.",
+          "followup_owner": "📊 The gift day in the room <b>{room_name}</b> has passed. Not marked as received yet:\n\n{names}\n\nI've asked them about it."
         },
         "gift_status": {
           "sent_mark_mail": "✅ Marked: gift sent",
@@ -105,7 +109,16 @@
           "reveal_done": "🎭 Done! The players of room <b>{room_name}</b> now know their Santas.",
           "reveal_notice": "🎭 <b>The Santas are revealed!</b>\n\nIn room <b>{room_name}</b> your Secret Santa is <tg-spoiler><b>{name}</b></tg-spoiler> 🎅\n\nTime to say thank you!",
           "thanks_notice": "💌 <b>Thank you, Santa!</b>\n\n<b>{name}</b> from room <b>{room_name}</b> thanks you for the gift 🎄",
-          "thanked_mark": "💌 Thanks sent to your Santa"
+          "thanked_mark": "💌 Thanks sent to your Santa",
+          "track_ask": "📮 <b>Tracking number</b>\n\nSend the tracking number of the parcel: your recipient will see it, your name stays secret.\n\n⚠️ The postal service may show the sender or the city by this number.",
+          "track_error": "That doesn't look like a tracking number: Latin letters, digits, spaces and dashes, 4 to 64 characters. Try again.",
+          "track_late": "The gift has already been received: no tracking number is needed any more 🎉",
+          "track_saved": "✅ Tracking number saved: <code>{tracking}</code>. The gift is marked as sent, your recipient has been told.",
+          "track_line": "📮 Tracking number: <code>{tracking}</code>",
+          "track_line_to_you": "📮 Your gift is on its way: <code>{tracking}</code>",
+          "track_notice": "📮 <b>Your gift is on its way!</b>\n\nYour Secret Santa in the room <b>{room_name}</b> gave the tracking number: <code>{tracking}</code>\n\nWhen it comes, mark it in the room menu 🎁",
+          "sent_undone_notice": "↩️ Your Secret Santa in the room <b>{room_name}</b> marked the gift as sent by mistake: it is not on its way yet.",
+          "received_undone_notice": "↩️ Your recipient in the room <b>{room_name}</b> marked the gift as received by mistake: it has not come yet."
         },
         "play_again": {
           "confirm": "🔄 <b>Play again?</b>\n\nThe bot will create a new room “{room_name}” with the same budget ({budget}) and gift exchange, and invite everyone from this game. Your wishes carry over — you can change them later.",
@@ -191,7 +204,15 @@
           "choose_date": "📅 When shall we hold the draw?\n\nPick a day in the calendar or send a date and time as <code>YYYY-MM-DD HH:MM</code>.",
           "invalid_datetime": "Couldn't read that date 🤔 Pick a day in the calendar or send a date and time as <code>YYYY-MM-DD HH:MM</code>, for example <code>{example}</code>.",
           "choose_time": "📅 Draw date: <b>{date}</b>\n\nNow pick a time window — the bot will choose the exact moment at random 🎲",
-          "days_short": ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"],
+          "days_short": [
+            "Mo",
+            "Tu",
+            "We",
+            "Th",
+            "Fr",
+            "Sa",
+            "Su"
+          ],
           "between": "{start} – {end}",
           "draw_scheduled_notice": "📅 <b>The draw is scheduled!</b>\n\nIn room <b>{room_name}</b> it takes place on <b>{date}</b> — that day the bot will tell you who you're giving a gift to 🎁\n\nMeanwhile, check that your profile has your address and phone number, and the room has your wishes.",
           "draw_scheduled_notice_in_person": "📅 <b>The draw is scheduled!</b>\n\nIn room <b>{room_name}</b> it takes place on <b>{date}</b> — that day the bot will tell you who you're giving a gift to 🎁\n\nMeanwhile, check that the room has your wishes.",
@@ -330,7 +351,13 @@
           "reveal_yes": "✅ Yes, reveal",
           "play_again": "🔄 Play again",
           "play_again_yes": "✅ Yes, create the room",
-          "invite_friend": "➕ Invite a friend"
+          "invite_friend": "➕ Invite a friend",
+          "track_add": "📮 Add a tracking number",
+          "track_change": "📮 Change the tracking number",
+          "gift_sent_undo_mail": "↩️ Not sent yet",
+          "gift_sent_undo_in_person": "↩️ Not handed over yet",
+          "gift_received_undo": "↩️ Not received yet",
+          "invite_qr": "📱 Invitation QR code"
         },
         "config_menu": {
           "room_change_name": "✏️ Rename the room",

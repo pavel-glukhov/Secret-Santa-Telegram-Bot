@@ -157,7 +157,7 @@ def webhook_settings(config: AppConfig) -> dict:
 def setup_logging(config: AppConfig) -> None:
     configuration_file = os.path.join(ROOT_PATH, config.log.config_file)
 
-    with open(configuration_file, 'r') as stream:
+    with open(configuration_file) as stream:
         logging_cfg = yaml.load(stream, Loader=yaml.FullLoader)
 
     logging.config.dictConfig(logging_cfg)

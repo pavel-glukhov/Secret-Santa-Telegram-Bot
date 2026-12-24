@@ -11,6 +11,8 @@ from pydantic import ValidationError
 from redis.exceptions import RedisError
 
 from app.bot.communication.broadcast import resume_broadcast
+from app.bot.communication.contacts_cleanup import schedule_contacts_cleanup
+from app.bot.communication.exchange_reminder import schedule_missing_followups
 from app.bot.communication.result_delivery import find_waiting_santas
 from app.bot.languages.loader import load_language_files_to_redis
 from app.bot.loader import bot, dp
@@ -57,7 +59,8 @@ async def init_application(config: AppConfig) -> None:
         raise StartupError(failures)
 
     if not await load_languages_to_redis(config):
-        raise StartupError(["Languages: the language files could not be loaded (Redis is unavailable or a file is invalid, see the log above)"])
+        raise StartupError(["Languages: the language files could not be loaded "
+                            "(Redis is unavailable or a file is invalid, see the log above)"])
 
     holder = await instance_lock.acquire()
     if holder:
@@ -68,6 +71,8 @@ async def init_application(config: AppConfig) -> None:
     register_middlewares(dp)
     scheduler.start()
     allow_late_runs()
+    schedule_contacts_cleanup()
+    await schedule_missing_followups()
     monitor.start()
     # a broadcast a restart interrupted goes on
     resume_broadcast()
@@ -90,7 +95,7 @@ async def _database_failure(config: AppConfig) -> str | None:
     db = config.db
     try:
         ok = await asyncio.wait_for(check_database(), SERVICE_CHECK_TIMEOUT)
-    except asyncio.TimeoutError:
+    except TimeoutError:
         ok = False
     if ok:
         return None
@@ -126,7 +131,7 @@ async def telegram_failure(telegram_bot: Bot) -> str | None:
 async def _within_timeout(check, service: str) -> str | None:
     try:
         return await asyncio.wait_for(check, SERVICE_CHECK_TIMEOUT)
-    except asyncio.TimeoutError:
+    except TimeoutError:
         return f"{service}: no answer within {SERVICE_CHECK_TIMEOUT} seconds"
 
 

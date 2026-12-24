@@ -1,5 +1,5 @@
 import random
-from typing import List, Optional, Sequence
+from collections.abc import Sequence
 
 from sqlalchemy import delete, func, insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -120,7 +120,7 @@ class RoomRepo:
         )
         return result.scalar_one()
 
-    async def get_list_members(self, room_number: int) -> Optional[List[User]]:
+    async def get_list_members(self, room_number: int) -> list[User] | None:
         """
         Get all members of room
         :param room_number: Number of game room
@@ -193,7 +193,7 @@ class RoomRepo:
         )
         return result.scalar()
 
-    async def get(self, room_number: int) -> Optional[Room]:
+    async def get(self, room_number: int) -> Room | None:
         """
         Get Room instance
         :param room_number: Number of game room.

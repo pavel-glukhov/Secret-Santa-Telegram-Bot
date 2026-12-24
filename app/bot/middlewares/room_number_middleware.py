@@ -1,4 +1,5 @@
-from typing import Any, Awaitable, Callable, Dict
+from typing import Any
+from collections.abc import Awaitable, Callable
 
 from aiogram import BaseMiddleware
 from aiogram.types import CallbackQuery
@@ -11,9 +12,9 @@ class RoomNumberMiddleware(BaseMiddleware):
 
     async def __call__(
         self,
-        handler: Callable[[CallbackQuery, Dict[str, Any]], Awaitable[Any]],
+        handler: Callable[[CallbackQuery, dict[str, Any]], Awaitable[Any]],
         event: CallbackQuery,
-        data: Dict[str, Any]
+        data: dict[str, Any]
     ) -> Any:
         data["room_number"] = parse_room_number(event.data)
         return await handler(event, data)

@@ -16,7 +16,10 @@
     --button-text: var(--tg-theme-button-text-color, #ffffff);
     --danger: var(--tg-theme-destructive-text-color, #e53935);
     --section: var(--tg-theme-section-bg-color, var(--bg));
+    --series: #257de0;
+    --axis: #c2c2c2;
   }
+  :root[data-scheme="dark"] { --series: #338ced; --axis: #474747; }
   * { box-sizing: border-box; }
   body {
     margin: 0; background: var(--bg2); color: var(--text);
@@ -30,6 +33,8 @@
     position: sticky; top: 0; z-index: 2; display: flex; gap: 4px; padding: 8px 12px;
     background: var(--bg2); overflow-x: auto;
   }
+  nav { scrollbar-width: none; }
+  nav::-webkit-scrollbar { display: none; }
   nav button {
     flex: 1 0 auto; border: 0; border-radius: 10px; padding: 8px 12px; background: var(--section);
     color: var(--text); font: inherit; cursor: pointer;
@@ -78,9 +83,27 @@
   }
   .more { width: 100%; }
   .card .secondary, .card input { background: var(--bg2); }
-  input[type="datetime-local"] {
+  input[type="datetime-local"], input[type="number"] {
     width: 100%; border: 0; border-radius: 10px; padding: 10px 12px; color: var(--text); font: inherit;
   }
+  .chart { position: relative; }
+  .chart svg { display: block; width: 100%; height: 84px; overflow: visible; }
+  .chart .bar-mark { fill: var(--series); }
+  .chart g:hover .bar-mark, .chart g:focus .bar-mark { opacity: .7; }
+  .chart g { outline: none; }
+  .chart .hit { fill: transparent; }
+  .chart line { stroke: var(--axis); stroke-width: 1; }
+  .chart-head { display: flex; justify-content: space-between; align-items: baseline; }
+  .chart-head b { font-size: 20px; }
+  .chart-axis { display: flex; justify-content: space-between; color: var(--hint); font-size: 12px; margin-top: 4px; }
+  .tip {
+    position: absolute; top: -8px; transform: translateX(-50%); pointer-events: none; white-space: nowrap;
+    background: var(--text); color: var(--bg); border-radius: 6px; padding: 3px 8px; font-size: 12px;
+  }
+  details summary { cursor: pointer; color: var(--link); }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 3px 0; font-size: 13px; }
+  th:first-child, td:first-child { text-align: left; }
   pre { margin: 0; font: inherit; white-space: pre-wrap; }
 </style>
 </head>
@@ -95,12 +118,15 @@
   <button role="tab" data-tab="rooms" aria-selected="false" data-t="tab_rooms">Rooms</button>
   <button role="tab" data-tab="broadcast" aria-selected="false" data-t="tab_broadcast">Broadcast</button>
   <button role="tab" data-tab="donations" aria-selected="false" data-t="tab_donations">Donations</button>
+  <button role="tab" data-tab="log" aria-selected="false" data-t="tab_log">Log</button>
+  <button role="tab" data-tab="settings" aria-selected="false" data-t="tab_settings">Settings</button>
 </nav>
 <main>
   <div id="fatal" class="notice" hidden></div>
 
   <section id="overview">
     <div class="grid" id="tiles"></div>
+    <div id="charts"></div>
     <div class="card"><h2 data-t="status">Status</h2><div id="status"></div></div>
     <div class="card"><h2 data-t="next_draws">Next draws</h2><pre id="next-draws" class="muted"></pre></div>
   </section>
@@ -132,6 +158,21 @@
 
   <section id="donations" hidden>
     <div id="donations-list"></div>
+  </section>
+
+  <section id="log" hidden>
+    <div id="log-list"></div>
+  </section>
+
+  <section id="settings" hidden>
+    <div class="card">
+      <h2 data-t="contacts_title">Old addresses and phones</h2>
+      <p data-t="contacts_text"></p>
+      <label for="contacts-days" data-t="contacts_label">Days after the last game (0: never)</label>
+      <input type="number" id="contacts-days" min="0" max="3650" step="1" inputmode="numeric">
+      <p class="muted" id="contacts-state"></p>
+      <button class="primary" id="contacts-save" data-t="save">Save</button>
+    </div>
   </section>
 
   <section id="details" hidden>

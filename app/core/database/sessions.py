@@ -1,6 +1,6 @@
 from contextlib import asynccontextmanager
 from functools import lru_cache
-from typing import AsyncGenerator, Optional
+from collections.abc import AsyncGenerator
 
 from sqlalchemy.ext.asyncio import (AsyncEngine, AsyncSession,
                                     async_scoped_session, create_async_engine)
@@ -14,7 +14,7 @@ config = load_config().db
 
 def create_db_engine(postgres_url: str,
                      pool_size: int = 5,
-                     max_overflow: int = 10) -> Optional[AsyncEngine]:
+                     max_overflow: int = 10) -> AsyncEngine | None:
     try:
         return create_async_engine(
             postgres_url,
@@ -26,7 +26,7 @@ def create_db_engine(postgres_url: str,
     except Exception as ex:
         raise DatabaseConfigError(
             f"Couldn't create database engine: {str(ex)}"
-        )
+        ) from ex
 
 
 try:

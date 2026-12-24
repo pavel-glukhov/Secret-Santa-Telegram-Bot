@@ -14,7 +14,7 @@ class Base(DeclarativeBase):
 
 rooms_users = Table('rooms_users', Base.metadata,
                     Column('room_id', Integer, ForeignKey('rooms.id', ondelete='CASCADE'), primary_key=True),
-                    Column('user_id', BigInteger, ForeignKey('users.user_id', ondelete='CASCADE'), primary_key=True)                    )
+                    Column('user_id', BigInteger, ForeignKey('users.user_id', ondelete='CASCADE'), primary_key=True))
 
 
 class User(Base):
@@ -27,6 +27,8 @@ class User(Base):
     email = Column(String(64), nullable=True)
     encrypted_address = Column(LargeBinary, nullable=True)
     encrypted_number = Column(LargeBinary, nullable=True)
+    # when the address or the phone was entered, for their automatic deletion
+    contacts_updated_at = Column(DateTime(timezone=True), nullable=True)
     registered_at = Column(DateTime(timezone=True), server_default=func.now())
     is_active = Column(Boolean, default=True)
     is_superuser = Column(Boolean, default=False)
@@ -149,6 +151,8 @@ class GameResult(Base):
     # marked by the Santa (gift sent or handed over) and by the recipient
     sent_at = Column(DateTime(timezone=True), nullable=True)
     received_at = Column(DateTime(timezone=True), nullable=True)
+    # the tracking number of the parcel, given by the Santa
+    tracking = Column(String(64), nullable=True)
     # the recipient said "Thank you, Santa!"
     thanked_at = Column(DateTime(timezone=True), nullable=True)
     # the Santa got the message with the recipient; empty: it is waiting to be sent again
@@ -186,3 +190,25 @@ class Donation(Base):
     telegram_charge_id = Column(String(256), nullable=False, unique=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     refunded_at = Column(DateTime(timezone=True), nullable=True)
+
+
+class AdminAction(Base):
+    """What was done in the admin panel or by an administrator's command, and to what."""
+    __tablename__ = 'admin_actions'
+
+    id = Column(Integer, primary_key=True)
+    # not a foreign key: the log outlives the account; empty: the bot did it itself
+    admin_id = Column(BigInteger, nullable=True)
+    action = Column(String(32), nullable=False)
+    # a room number, a user id or a payment
+    target = Column(String(256), nullable=True)
+    details = Column(String(256), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+
+class Setting(Base):
+    """A setting the administrator changes in the panel, without a restart."""
+    __tablename__ = 'settings'
+
+    key = Column(String(64), primary_key=True)
+    value = Column(String(256), nullable=False)

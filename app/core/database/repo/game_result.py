@@ -99,6 +99,18 @@ class GameResultRepo:
         setattr(result, field, datetime.now(timezone.utc))
         await self.session.commit()
 
+    async def unmark(self, result: GameResult, *fields: str) -> None:
+        """Take a mark back: it was made by mistake."""
+        for field in fields:
+            setattr(result, field, None)
+        await self.session.commit()
+
+    async def set_tracking(self, result: GameResult, tracking: str) -> None:
+        """A parcel with a tracking number is sent: the gift is marked too."""
+        result.tracking = tracking
+        result.sent_at = result.sent_at or datetime.now(timezone.utc)
+        await self.session.commit()
+
     async def save_draw(self, room: Room, pairs: list[tuple[int, int]]) -> None:
         """
         Store the (sender_id, recipient_id) pairs of a draw and close the

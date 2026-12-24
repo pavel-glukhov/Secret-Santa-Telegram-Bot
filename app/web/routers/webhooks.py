@@ -24,9 +24,9 @@ async def webhook_endpoint(
 
     try:
         update = types.Update.model_validate(await request.json(), context={"bot": bot})
-    except (ValueError, ValidationError):
+    except (ValueError, ValidationError) as e:
         logger.warning("Webhook request with a malformed update")
-        raise HTTPException(status_code=400, detail="Malformed update")
+        raise HTTPException(status_code=400, detail="Malformed update") from e
 
     await dp.feed_webhook_update(bot, update)
     return Response(status_code=200)

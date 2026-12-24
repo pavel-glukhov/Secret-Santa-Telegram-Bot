@@ -41,7 +41,7 @@ async def services_ok(timeout: float = CHECK_TIMEOUT) -> bool:
         await asyncio.wait_for(
             asyncio.gather(_ping_database(), asyncio.to_thread(lambda: get_redis_client().ping())),
             timeout)
-    except (asyncio.TimeoutError, RedisError, SQLAlchemyError, OSError) as e:
+    except (TimeoutError, RedisError, SQLAlchemyError, OSError) as e:
         logger.debug("Health check failed", exc_info=e)
         return False
     return True
@@ -133,7 +133,7 @@ class Monitor:
     async def check(self) -> bool:
         try:
             healthy = await services_ok() and await asyncio.wait_for(self.lock.refresh(), CHECK_TIMEOUT)
-        except (asyncio.TimeoutError, RedisError, OSError) as e:
+        except (TimeoutError, RedisError, OSError) as e:
             logger.debug("Instance lock refresh failed", exc_info=e)
             healthy = False
         if healthy != self.healthy:

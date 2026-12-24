@@ -1,4 +1,5 @@
 import logging
+from datetime import datetime, timezone
 
 from aiogram import F, Router, types
 from aiogram.fsm.context import FSMContext
@@ -43,7 +44,8 @@ async def process_changing_address(message: types.Message,
 
     user_id = message.from_user.id
     encrypted = CryptData(key=load_config().encryption.key).encrypt(data=address)
-    await UserRepo(session).update_user(user_id, encrypted_address=encrypted)
+    await UserRepo(session).update_user(user_id, encrypted_address=encrypted,
+                                        contacts_updated_at=datetime.now(timezone.utc))
     logger.info(f'The user [{user_id}] updated an address.')
 
     await edit_prompt(state, message, texts.change_address_second_msg, back_keyboard(lang, 'profile_edit'))

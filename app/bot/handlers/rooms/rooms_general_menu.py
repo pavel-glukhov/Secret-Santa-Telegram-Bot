@@ -1,5 +1,7 @@
+import io
 import logging
 
+import segno
 from aiogram import Router, types
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -44,6 +46,28 @@ async def show_room_menu(callback: types.CallbackQuery,
     await callback.message.edit_text(text=text, reply_markup=keyboard)
 
 
+@router.callback_query(room_action('qr'), RoomAccess('owner'))
+async def invitation_qr(callback: types.CallbackQuery,
+                        session: AsyncSession,
+                        lang: TranslationMainSchema,
+                        room_number: int):
+    """The invitation link as a picture to print or show; the room menu stays as it is."""
+    room = await RoomRepo(session).get(room_number)
+    if room.is_closed:
+        return await show_room_menu(callback, session, lang, room_number)
+    url = invitation_url(room_number)
+    await callback.message.answer_photo(
+        photo=types.BufferedInputFile(qr_png(url), filename=f'room_{room_number}.png'),
+        caption=format_html(lang.messages.rooms_menu.main.qr_caption, room_name=room.name, url=url))
+
+
+def qr_png(text: str) -> bytes:
+    picture = io.BytesIO()
+    # quiet zone of 4 modules, as the standard asks; "m" survives a slightly damaged print
+    segno.make(text, error='m', micro=False).save(picture, kind='png', scale=12, border=4)
+    return picture.getvalue()
+
+
 def invitation_url(room_number: int) -> str:
     return f'https://t.me/{load_config().bot.telegram_login}?start=room_{room_number}'
 
@@ -85,6 +109,7 @@ async def _open_room_view(room: Room,
             buttons.started_game if draw_task else buttons.start_game: f'room_start-game_{room.number}',
             buttons.room_member_list: f'room_member-list_{room.number}',
             buttons.invite_friend: {'is_invite': True, 'query': invite_text},
+            buttons.invite_qr: f'room_qr_{room.number}',
             buttons.configuration: f'room_config_{room.number}',
         })
     if not organizes:
@@ -99,6 +124,21 @@ def can_thank_santa(received: GameResult, room: Room) -> bool:
     """Once, when the gift is marked as received or the Santas are revealed."""
     return (received.sender is not None and received.thanked_at is None
             and (received.received_at is not None or room.revealed_at is not None))
+
+
+def can_undo_sent(given: GameResult) -> bool:
+    """Until the recipient has the gift."""
+    return given.sent_at is not None and given.received_at is None
+
+
+def can_undo_received(received: GameResult) -> bool:
+    """Until the Santa was thanked for the gift."""
+    return received.received_at is not None and received.thanked_at is None
+
+
+def can_track(given: GameResult, room: Room) -> bool:
+    """A gift that goes by post and has not come yet."""
+    return room.gifts_are_sent and given.received_at is None and given.recipient_id is not None
 
 
 async def closed_room_view(room: Room,
@@ -139,8 +179,12 @@ async def closed_room_view(room: Room,
         marks = []
         if given.sent_at:
             marks.append(status.sent_mark_mail if room.gifts_are_sent else status.sent_mark_in_person)
+        if given.tracking:
+            marks.append(format_html(status.track_line, tracking=given.tracking))
         if received and received.received_at:
             marks.append(status.received_mark)
+        elif received and received.tracking:
+            marks.append(format_html(status.track_line_to_you, tracking=received.tracking))
         if room.revealed_at and received and received.sender:
             marks.append(format_html(status.your_santa,
                                      name=get_full_name(received.sender) or lang.formatter.name_is_not_specified))
@@ -155,8 +199,15 @@ async def closed_room_view(room: Room,
                      else buttons.gift_sent_in_person] = f'room_gift-sent_{room.number}'
         if received and not received.received_at:
             keyboard[buttons.gift_received] = f'room_gift-received_{room.number}'
+        if can_track(given, room):
+            keyboard[buttons.track_change if given.tracking else buttons.track_add] = f'room_track_{room.number}'
         if received and can_thank_santa(received, room):
             keyboard[buttons.thank_santa] = f'room_thank-santa_{room.number}'
+        if can_undo_sent(given):
+            keyboard[buttons.gift_sent_undo_mail if room.gifts_are_sent
+                     else buttons.gift_sent_undo_in_person] = f'room_gift-sent-undo_{room.number}'
+        if received and can_undo_received(received):
+            keyboard[buttons.gift_received_undo] = f'room_gift-received-undo_{room.number}'
 
     if exchange := exchange_date_line(room, lang):
         text += f'\n\n{exchange}'

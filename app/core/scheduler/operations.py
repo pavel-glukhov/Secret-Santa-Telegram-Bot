@@ -1,6 +1,6 @@
 import logging
 from datetime import datetime
-from typing import Callable
+from collections.abc import Callable
 
 from apscheduler.job import Job
 
@@ -11,7 +11,9 @@ logger = logging.getLogger(__name__)
 # Jobs a room can have besides the draw itself.
 REMINDER = 'reminder'
 EXCHANGE = 'exchange'
-ROOM_TASK_KINDS = (REMINDER, EXCHANGE)
+# the day after the gift day
+FOLLOWUP = 'followup'
+ROOM_TASK_KINDS = (REMINDER, EXCHANGE, FOLLOWUP)
 
 
 def room_task_id(room_number: int, kind: str | None = None) -> str:

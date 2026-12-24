@@ -20,6 +20,7 @@ from app.bot import status as bot_status
 from app.bot.communication import broadcast
 from app.bot.filters.admin import is_admin
 from app.core.config.app_config import load_config
+from app.core.database.repo.admin_log import AdminLogRepo
 from app.core.database.repo.admin_search import AdminSearchRepo
 from app.core.database.repo.stats import StatsRepo
 from app.core.database.repo.users import UserRepo
@@ -67,7 +68,7 @@ async def admin_user(x_telegram_init_data: str = Header(default='')) -> Admin:
         data = parse_init_data(x_telegram_init_data)
     except ValueError as e:
         logger.warning(f'Admin panel: init data refused: {e}')
-        raise HTTPException(status_code=401, detail='Open the panel from the bot')
+        raise HTTPException(status_code=401, detail='Open the panel from the bot') from e
     async with get_session() as session:
         if not await is_admin(session, data.user.id):
             logger.warning(f'Admin panel: [ID:{data.user.id}] is not an administrator')
@@ -143,10 +144,16 @@ async def start_broadcast(body: BroadcastIn, admin: Admin = Depends(admin_user))
         raise HTTPException(status_code=422, detail='nobody')
     if not broadcast.start_broadcast(admin.user_id, admin.language, user_ids, text):
         raise HTTPException(status_code=409, detail='running')
+    async with get_session() as session:
+        await AdminLogRepo(session).add(admin.user_id, 'broadcast', details=len(user_ids))
     logger.info(f'Admin panel: [ID:{admin.user_id}] started a broadcast to {len(user_ids)} users')
     return {'total': len(user_ids)}
 
 
 @router.post('/api/broadcast/stop')
 async def stop_broadcast(admin: Admin = Depends(admin_user)) -> dict:
-    return {'stopping': broadcast.stop_broadcast()}
+    stopping = broadcast.stop_broadcast()
+    if stopping:
+        async with get_session() as session:
+            await AdminLogRepo(session).add(admin.user_id, 'broadcast_stop')
+    return {'stopping': stopping}

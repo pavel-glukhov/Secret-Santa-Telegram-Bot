@@ -18,6 +18,7 @@ from app.bot.keyboards.common import admin_panel_button, generate_inline_keyboar
 from app.bot.languages.schemes import TranslationMainSchema
 from app.bot.states.admin_states import Broadcast
 from app.core import runtime
+from app.core.database.repo.admin_log import AdminLogRepo
 from app.core.database.repo.stats import StatsRepo
 from app.core.database.repo.users import UserRepo
 from app.core.scheduler.operations import TaskScheduler
@@ -128,10 +129,14 @@ async def broadcast_send(callback: types.CallbackQuery,
         return await callback.message.edit_text(**view)
     await callback.message.edit_text(text=format_html(lang.messages.admin.broadcast_started, count=len(user_ids)),
                                      reply_markup=broadcast.stop_keyboard(lang))
+    # after the answer: a short broadcast may end while the database works
+    await AdminLogRepo(session).add(callback.from_user.id, 'broadcast', details=len(user_ids))
 
 
 @router.callback_query(F.data == broadcast.STOP_CALLBACK)
-async def broadcast_stop(callback: types.CallbackQuery, lang: TranslationMainSchema):
+async def broadcast_stop(callback: types.CallbackQuery, session: AsyncSession, lang: TranslationMainSchema):
     texts = lang.messages.admin
     stopping = broadcast.stop_broadcast()
+    if stopping:
+        await AdminLogRepo(session).add(callback.from_user.id, 'broadcast_stop')
     await callback.message.edit_text(text=texts.broadcast_stopping if stopping else texts.broadcast_not_running)

@@ -1,4 +1,4 @@
-from typing import Sequence, Tuple, Union
+from collections.abc import Sequence
 
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -10,7 +10,7 @@ class UserRepo:
     def __init__(self, session: AsyncSession):
         self.session = session
 
-    async def get_or_create(self, user_id, **kwargs) -> Tuple[User, bool]:
+    async def get_or_create(self, user_id, **kwargs) -> tuple[User, bool]:
         """
         Get or create user's record in database
         :param user_id:
@@ -29,8 +29,8 @@ class UserRepo:
         return user, False
 
     async def get_user_or_none(self,
-                               user: Union[int, str]
-                               ) -> Union[User, None]:
+                               user: int | str
+                               ) -> User | None:
         """
         Get or do nothing
         :param user:

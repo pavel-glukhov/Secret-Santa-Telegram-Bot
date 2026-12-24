@@ -10,8 +10,8 @@ import logging
 from datetime import datetime, timezone
 
 from aiogram.exceptions import TelegramAPIError
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Path
-from pydantic import AwareDatetime, BaseModel
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Path, Query
+from pydantic import AwareDatetime, BaseModel, Field
 
 from app.bot.communication.result_mailing import MIN_PLAYERS
 from app.bot.communication.telegram_messaging import broadcaster
@@ -25,9 +25,13 @@ from app.bot.loader import bot
 from app.bot.readiness import missing_details
 from app.bot.utils import to_user_timezone
 from app.core.database.models import Donation, Room, User
+from app.core.database.repo.admin_log import AdminLogRepo
 from app.core.database.repo.admin_search import MAX_ROOM_NUMBER, MAX_USER_ID, AdminSearchRepo, full_name
+from app.core.database.repo.contacts import ContactsRepo
 from app.core.database.repo.game_result import GameResultRepo
 from app.core.database.repo.rooms import RoomRepo
+from app.core.database.repo.settings import CONTACTS_DAYS, SettingsRepo
+from app.core.database.repo.stats import StatsRepo
 from app.core.database.repo.users import UserRepo
 from app.core.database.repo.wishes import WishRepo
 from app.core.database.sessions import get_session
@@ -130,6 +134,7 @@ async def move_draw(body: DrawIn, background: BackgroundTasks, number: int = Roo
         _, notices = await set_draw(session, room, draw_at, draw_day, room.owner_id)
         # the owner is told the exact time, the members only the day
         notices += await _notices(room, [owner] if owner else [], 'room_draw_set', draw_at)
+        await AdminLogRepo(session).add(admin.user_id, 'draw_set', number, draw_at.isoformat(timespec='minutes'))
     logger.info(f'Admin panel: [ID:{admin.user_id}] set the draw of the room [{number}] to {draw_at}')
     _send_later(background, notices)
     return {'draw_at': draw_at.isoformat()}
@@ -144,6 +149,7 @@ async def cancel_draw(background: BackgroundTasks, number: int = RoomNumber,
             raise HTTPException(status_code=409, detail='no_draw')
         TaskScheduler().remove_task(room_task_id(number, REMINDER))
         notices = await _notices(room, room.members, 'room_draw_cancelled')
+        await AdminLogRepo(session).add(admin.user_id, 'draw_cancel', number)
     logger.info(f'Admin panel: [ID:{admin.user_id}] cancelled the draw of the room [{number}]')
     _send_later(background, notices)
     return {}
@@ -158,6 +164,7 @@ async def close_room(background: BackgroundTasks, number: int = RoomNumber,
         await RoomRepo(session).update(number, is_closed=True, closed_at=datetime.now(timezone.utc))
         TaskScheduler().remove_room_tasks(number)
         notices = await _notices(room, room.members, 'room_closed')
+        await AdminLogRepo(session).add(admin.user_id, 'room_close', number)
     logger.info(f'Admin panel: [ID:{admin.user_id}] closed the room [{number}]')
     _send_later(background, notices)
     return {}
@@ -173,6 +180,7 @@ async def reopen_room(background: BackgroundTasks, number: int = RoomNumber,
             raise HTTPException(status_code=409, detail='open')
         await RoomRepo(session).update(number, is_closed=False, closed_at=None)
         notices = await _notices(room, room.members, 'room_reopened')
+        await AdminLogRepo(session).add(admin.user_id, 'room_reopen', number)
     logger.info(f'Admin panel: [ID:{admin.user_id}] reopened the room [{number}]')
     _send_later(background, notices)
     return {}
@@ -206,6 +214,7 @@ async def ban_user(body: BanIn, user_id: int = UserId, admin: Admin = Depends(ad
             raise HTTPException(status_code=409, detail='is_admin')
         await UserRepo(session).update_user(
             user_id, banned_at=datetime.now(timezone.utc) if body.banned else None)
+        await AdminLogRepo(session).add(admin.user_id, 'ban' if body.banned else 'unban', user_id)
     logger.info(f'Admin panel: [ID:{admin.user_id}] {"blocked" if body.banned else "unblocked"} [ID:{user_id}]')
     return {'banned': body.banned}
 
@@ -230,8 +239,54 @@ async def refund(background: BackgroundTasks, donation_id: int = Path(ge=1, le=M
             raise HTTPException(status_code=409, detail='refunded')
         try:
             await refund_donation(bot, session, donation, admin.user_id)
-        except TelegramAPIError:
-            raise HTTPException(status_code=502, detail='refund_failed')
+        except TelegramAPIError as e:
+            raise HTTPException(status_code=502, detail='refund_failed') from e
         donor = await session.get(User, donation.user_id)
         background.add_task(tell_donor_about_refund, donor, donation.amount)
     return {}
+
+
+# --- the log, the charts, the settings ---------------------------------------
+
+
+@router.get('/log')
+async def action_log(offset: int = Offset, admin: Admin = Depends(admin_user)) -> list[dict]:
+    async with get_session() as session:
+        return await AdminLogRepo(session).list(offset=offset)
+
+
+@router.get('/charts')
+async def charts(days: int = Query(default=30, ge=7, le=90), admin: Admin = Depends(admin_user)) -> list[dict]:
+    async with get_session() as session:
+        return await StatsRepo(session).by_day(days)
+
+
+CONTACTS_DAYS_MAX = 3650
+
+
+@router.get('/settings')
+async def settings(admin: Admin = Depends(admin_user)) -> dict:
+    async with get_session() as session:
+        return {'contacts_days': await SettingsRepo(session).get_int(CONTACTS_DAYS)}
+
+
+@router.get('/settings/contacts')
+async def contacts_to_delete(days: int = Query(ge=0, le=CONTACTS_DAYS_MAX),
+                             admin: Admin = Depends(admin_user)) -> dict:
+    """How many users would lose the address and the phone the next night with this setting."""
+    async with get_session() as session:
+        return {'users': await ContactsRepo(session).count_old(days)}
+
+
+class ContactsIn(BaseModel):
+    days: int = Field(ge=0, le=CONTACTS_DAYS_MAX)
+
+
+@router.post('/settings/contacts')
+async def set_contacts_days(body: ContactsIn, admin: Admin = Depends(admin_user)) -> dict:
+    """The address and the phone are deleted this many days after the last game; 0: never."""
+    async with get_session() as session:
+        await SettingsRepo(session).set(CONTACTS_DAYS, body.days)
+        await AdminLogRepo(session).add(admin.user_id, 'contacts_days', details=body.days)
+    logger.info(f'Admin panel: [ID:{admin.user_id}] set the deletion of the contacts to {body.days} days')
+    return {'contacts_days': body.days}

@@ -81,7 +81,7 @@ Address and phone number are encrypted in the database with Fernet.
     - **Exclusions** — pairs of players who won't draw each other (couples, for example);
       an exclusion that leaves no possible draw is refused
     - **Remove a player** — until the draw; the player is told
-  - **Invite a friend**
+  - **Invite a friend** — a link to forward and its **QR code** to show or print
   - **Settings**
     - **Room name**
     - **Budget**
@@ -101,6 +101,8 @@ After a draw the room is closed for good: it cannot be activated or scheduled ag
 - A day before the draw the players who have not filled in their wishes, address or phone get a reminder;
   the owner gets a summary "X of Y are ready".
 - Two days before the gift day every Santa is reminded about the gift.
+- The day after the gift day the players who have not marked their gift as received are asked whether it has come;
+  the owner gets their names.
 - The owner is told when someone joins or leaves the room.
 - A draw missed while the bot was down runs as soon as it is back.
 
@@ -113,6 +115,9 @@ After a draw the room is closed for good: it cannot be activated or scheduled ag
   is not lost: the owner learns whose result did not arrive and sees in the room how many are waiting;
   as soon as the player writes to the bot or presses a button, the result comes, and the owner is told.
 - Players mark the gift as **sent** (or handed over) and **received**; the other side is told.
+  A mark made by mistake can be taken back.
+- When gifts are sent by post, the Santa can add the **tracking number** of the parcel: the recipient gets it
+  without learning who the Santa is.
 - **Thank you, Santa!** — once the gift is received (or the Santas are revealed) the recipient can thank
   their Santa with one button.
 - An owner who only organizes is told the draw is over and how many pairs there are; they do not see
@@ -364,6 +369,12 @@ Bot commands for administrators (for everyone else they do not exist):
   cancelled, and the room closed and reopened (the members are told). A user shows their rooms and can be
   blocked: the bot stops working for them, they get no broadcasts and take no part in draws (an administrator
   cannot be blocked). The donations are listed and can be refunded.
+  Charts show the new users, new rooms and draws by day. The log keeps what administrators did (draws, rooms,
+  blocks, broadcasts, refunds, settings): who, when and with what.
+  In the settings an administrator chooses after how many days old addresses and phones are deleted; `0`, the
+  default, means never. Every night (04:00 of the server's time zone) they are deleted for the users who are in no
+  open room, whose last game ended and who last changed them longer ago than that; the users are told, their
+  names and wishes stay.
   The panel opens only from the button of `/admin` or of an administrator's main menu: every request carries the init data Telegram signs
   with the bot token, and the server checks the signature, its age (24 hours) and that the user is an
   administrator.
@@ -378,17 +389,25 @@ Bot commands for administrators (for everyone else they do not exist):
 
 ## Development
 
-All checks (compilation, migrations, the test suite, known vulnerabilities in the dependencies) run
-locally with one command, no external CI is needed:
+All checks (compilation, `ruff`, migrations, the test suite with its coverage, the same suite on PostgreSQL, known
+vulnerabilities in the dependencies) run locally with one command, no external CI is needed:
 
 ```bash
 pip install -r requirements-dev.txt
 python scripts/check.py                  # everything
-python scripts/check.py --fast           # without the test suite and the vulnerability audit
+python scripts/check.py --fast           # without the test suites and the vulnerability audit
 python scripts/check.py --install-hook   # run the checks before every git push
 ```
 
 The tests need neither PostgreSQL, Redis nor Telegram: they are emulated in-process.
+The coverage must not fall below 90%.
+
+The same tests on a real PostgreSQL, plus the migrations: applied from scratch, compared with the models, rolled
+back. The script starts a temporary server in Docker and removes it at the end:
+
+```bash
+python scripts/postgres_tests.py
+```
 
 End-to-end tests run the bot in its container with real PostgreSQL and Redis against an emulator of
 the Telegram Bot API: a whole game from the first /start to "Play again", flood limits, a blocked
@@ -403,6 +422,17 @@ python scripts/e2e.py broadcast   # a broadcast to 150 users, the limits of send
 ---
 
 ## Changelog
+
+**Unreleased**
+* The marks "sent" and "received" can be taken back.
+* The tracking number of a parcel, passed to the recipient anonymously.
+* The day after the gift day the bot asks about the gifts not marked as received.
+* A QR code of the invitation.
+* Admin panel: charts by day, a log of the administrators' actions, settings.
+* Old addresses and phones are deleted after the number of days an administrator sets (0, the default: never).
+* Migrations: the lengths of four old columns are brought in line with the models. Nothing is cut: if a longer
+  value exists, the migration stops and names the column.
+* Tests on a real PostgreSQL, property-based tests, `ruff` and coverage in `scripts/check.py`.
 
 **v 0.8.0**
 * Admin panel, a Telegram Mini App (webhook mode): statistics and the state of the bot, users and

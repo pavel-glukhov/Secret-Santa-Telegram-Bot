@@ -21,6 +21,7 @@ from app.bot.languages.loader import language_return_dataclass
 from app.bot.languages.schemes import TranslationMainSchema
 from app.core.config.app_config import load_config
 from app.core.database.models import Donation, User
+from app.core.database.repo.admin_log import AdminLogRepo
 from app.core.database.repo.donations import DonationRepo
 from app.core.redis import get_redis_client
 
@@ -148,6 +149,7 @@ async def refund_donation(bot: Bot, session: AsyncSession, donation: Donation, a
         logger.warning(f'The refund of {charge_id} failed: {e}')
         raise
     await DonationRepo(session).mark_refunded(donation)
+    await AdminLogRepo(session).add(admin_id, 'refund', donation.user_id, f'{donation.amount} Stars')
     logger.info(f'Donation {charge_id} of [ID:{donation.user_id}] was refunded by [ID:{admin_id}]')
 
 

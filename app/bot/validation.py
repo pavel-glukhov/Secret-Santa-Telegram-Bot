@@ -4,7 +4,7 @@ values the columns cannot hold instead of failing on INSERT/UPDATE.
 """
 import re
 
-from app.core.database.models import Room, User, WishRoom
+from app.core.database.models import GameResult, Room, User, WishRoom
 
 
 def _max_length(table, column: str) -> int:
@@ -31,6 +31,17 @@ def parse_phone_number(text: str | None) -> str | None:
     if PHONE_RE.fullmatch(text) and PHONE_DIGITS_MIN <= digits <= PHONE_DIGITS_MAX:
         return text
     return None
+
+
+TRACKING_MAX_LENGTH = _max_length(GameResult, 'tracking')
+# letters, digits, spaces and dashes: a link or a note could name the Santa
+TRACKING_RE = re.compile(r'(?=.*[0-9])[A-Za-z0-9][A-Za-z0-9 \-]{3,}')
+
+
+def parse_tracking(text: str | None) -> str | None:
+    """The tracking number of a parcel in capitals, None if it is not one."""
+    text = ' '.join((text or '').split()).upper()
+    return text if len(text) <= TRACKING_MAX_LENGTH and TRACKING_RE.fullmatch(text) else None
 
 
 # Room numbers have ROOM_NUMBER_LENGTH (5-8) digits. Anything longer than 9

@@ -13,7 +13,7 @@ from app.core.database.health import check_database
 from app.core.database.repo.game_result import GameResultRepo
 from app.core.health import instance_lock
 from app.core.redis import get_redis_client
-from app.core.scheduler.operations import EXCHANGE, REMINDER, TaskScheduler
+from app.core.scheduler.operations import EXCHANGE, FOLLOWUP, REMINDER, TaskScheduler
 
 STARTED = time.monotonic()
 OK, DOWN, NONE = '✅', '❌', '—'
@@ -38,6 +38,8 @@ def job_kind(job_id: str) -> str:
     if job_id.isdigit():
         return 'draw'
     number, _, kind = job_id.partition('-')
+    if kind == FOLLOWUP:  # both belong to the gift day
+        kind = EXCHANGE
     return kind if number.isdigit() and kind in (REMINDER, EXCHANGE) else 'other'
 
 

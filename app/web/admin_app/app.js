@@ -11,6 +11,35 @@ const PAGE_SIZE = 30;
 
 const TEXTS = {
   eng: {
+    tab_log: "Log",
+    tab_settings: "Settings",
+    chart_users: "New users",
+    chart_rooms: "New rooms",
+    chart_draws: "Draws",
+    last_days: "{n} days",
+    chart_table: "Show as a table",
+    day: "Day",
+    contacts_title: "Old addresses and phones",
+    contacts_text: "Every night the bot deletes the address and the phone of the users who have no open room and whose last game ended long enough ago. They are told. Names and wishes stay.",
+    contacts_label: "Days after the last game (0: never)",
+    contacts_never: "Now: nothing is deleted",
+    contacts_now: "Now: deleted after {n} days",
+    save: "Save",
+    ask_contacts: "Delete addresses and phones {n} days after the last game? The first deletion is tonight, users affected: {users}. It cannot be undone: a Santa who has not sent the gift by then will not see the address.",
+    ask_contacts_never: "Stop deleting addresses and phones?",
+    err_days: "A whole number from 0 to 3650",
+    the_bot: "the bot",
+    log_draw_set: "Set the draw",
+    log_draw_cancel: "Cancelled the draw",
+    log_room_close: "Closed the room",
+    log_room_reopen: "Reopened the room",
+    log_ban: "Blocked the user",
+    log_unban: "Unblocked the user",
+    log_refund: "Refunded a donation",
+    log_broadcast: "Started a broadcast",
+    log_broadcast_stop: "Stopped the broadcast",
+    log_contacts_days: "Deletion of contacts, days",
+    log_contacts_deleted: "Deleted old contacts, users",
     tab_donations: "Donations",
     back: "◀ Back",
     more: "Show more",
@@ -79,6 +108,35 @@ const TEXTS = {
     progress: "{done} of {total} · delivered {delivered} · blocked {blocked} · failed {failed}",
   },
   ru: {
+    tab_log: "Журнал",
+    tab_settings: "Настройки",
+    chart_users: "Новые пользователи",
+    chart_rooms: "Новые комнаты",
+    chart_draws: "Жеребьёвки",
+    last_days: "{n} дней",
+    chart_table: "Показать таблицей",
+    day: "День",
+    contacts_title: "Старые адреса и телефоны",
+    contacts_text: "Каждую ночь бот удаляет адрес и телефон у тех, кто не состоит в открытых комнатах и чья последняя игра закончилась достаточно давно. Пользователи получают уведомление. Имена и пожелания остаются.",
+    contacts_label: "Через сколько дней после последней игры (0 — никогда)",
+    contacts_never: "Сейчас: ничего не удаляется",
+    contacts_now: "Сейчас: удаление через {n} дн.",
+    save: "Сохранить",
+    ask_contacts: "Удалять адреса и телефоны через {n} дн. после последней игры? Первое удаление — ближайшей ночью, затронет пользователей: {users}. Отменить его нельзя: Санта, который к этому времени не отправил подарок, адрес уже не увидит.",
+    ask_contacts_never: "Больше не удалять адреса и телефоны?",
+    err_days: "Целое число от 0 до 3650",
+    the_bot: "бот",
+    log_draw_set: "Назначена жеребьёвка",
+    log_draw_cancel: "Отменена жеребьёвка",
+    log_room_close: "Закрыта комната",
+    log_room_reopen: "Снова открыта комната",
+    log_ban: "Заблокирован пользователь",
+    log_unban: "Разблокирован пользователь",
+    log_refund: "Возвращён донат",
+    log_broadcast: "Запущена рассылка, получателей",
+    log_broadcast_stop: "Остановлена рассылка",
+    log_contacts_days: "Удаление контактов, дней",
+    log_contacts_deleted: "Удалены старые контакты, пользователей",
     tab_donations: "Донаты",
     back: "◀ Назад",
     more: "Показать ещё",
@@ -149,6 +207,35 @@ const TEXTS = {
     progress: "{done} из {total} · доставлено {delivered} · заблокировали {blocked} · ошибки {failed}",
   },
   uk: {
+    tab_log: "Журнал",
+    tab_settings: "Налаштування",
+    chart_users: "Нові користувачі",
+    chart_rooms: "Нові кімнати",
+    chart_draws: "Жеребкування",
+    last_days: "{n} днів",
+    chart_table: "Показати таблицею",
+    day: "День",
+    contacts_title: "Старі адреси й телефони",
+    contacts_text: "Щоночі бот видаляє адресу й телефон у тих, хто не перебуває у відкритих кімнатах і чия остання гра закінчилася досить давно. Користувачі отримують сповіщення. Імена та побажання залишаються.",
+    contacts_label: "Через скільки днів після останньої гри (0 — ніколи)",
+    contacts_never: "Зараз: нічого не видаляється",
+    contacts_now: "Зараз: видалення через {n} дн.",
+    save: "Зберегти",
+    ask_contacts: "Видаляти адреси й телефони через {n} дн. після останньої гри? Перше видалення — найближчої ночі, користувачів: {users}. Скасувати його не можна: Санта, який до того часу не надіслав подарунок, адреси вже не побачить.",
+    ask_contacts_never: "Більше не видаляти адреси й телефони?",
+    err_days: "Ціле число від 0 до 3650",
+    the_bot: "бот",
+    log_draw_set: "Призначено жеребкування",
+    log_draw_cancel: "Скасовано жеребкування",
+    log_room_close: "Закрито кімнату",
+    log_room_reopen: "Знову відкрито кімнату",
+    log_ban: "Заблоковано користувача",
+    log_unban: "Розблоковано користувача",
+    log_refund: "Повернено донат",
+    log_broadcast: "Запущено розсилку, одержувачів",
+    log_broadcast_stop: "Зупинено розсилку",
+    log_contacts_days: "Видалення контактів, днів",
+    log_contacts_deleted: "Видалено старі контакти, користувачів",
     tab_donations: "Донати",
     back: "◀ Назад",
     more: "Показати ще",
@@ -219,6 +306,35 @@ const TEXTS = {
     progress: "{done} з {total} · доставлено {delivered} · заблокували {blocked} · помилки {failed}",
   },
   kaz: {
+    tab_log: "Журнал",
+    tab_settings: "Баптаулар",
+    chart_users: "Жаңа пайдаланушылар",
+    chart_rooms: "Жаңа бөлмелер",
+    chart_draws: "Жеребелер",
+    last_days: "{n} күн",
+    chart_table: "Кесте түрінде көрсету",
+    day: "Күні",
+    contacts_title: "Ескі мекенжайлар мен телефондар",
+    contacts_text: "Бот әр түнде ашық бөлмесі жоқ және соңғы ойыны әлдеқашан аяқталған пайдаланушылардың мекенжайы мен телефонын жояды. Оларға хабарланады. Аттары мен тілектері қалады.",
+    contacts_label: "Соңғы ойыннан кейін неше күннен соң (0 — ешқашан)",
+    contacts_never: "Қазір: ештеңе жойылмайды",
+    contacts_now: "Қазір: {n} күннен кейін жойылады",
+    save: "Сақтау",
+    ask_contacts: "Мекенжайлар мен телефондарды соңғы ойыннан кейін {n} күннен соң жою керек пе? Алғашқы жою — осы түні, пайдаланушылар: {users}. Мұны болдырмау мүмкін емес: сыйлықты әлі жібермеген Санта мекенжайды көрмейді.",
+    ask_contacts_never: "Мекенжайлар мен телефондарды жоюды тоқтату керек пе?",
+    err_days: "0-ден 3650-ге дейінгі бүтін сан",
+    the_bot: "бот",
+    log_draw_set: "Жеребе белгіленді",
+    log_draw_cancel: "Жеребе болдырылмады",
+    log_room_close: "Бөлме жабылды",
+    log_room_reopen: "Бөлме қайта ашылды",
+    log_ban: "Пайдаланушы бұғатталды",
+    log_unban: "Пайдаланушы бұғаттан шығарылды",
+    log_refund: "Донат қайтарылды",
+    log_broadcast: "Тарату басталды, алушылар",
+    log_broadcast_stop: "Тарату тоқтатылды",
+    log_contacts_days: "Контактілерді жою, күн",
+    log_contacts_deleted: "Ескі контактілер жойылды, пайдаланушылар",
     tab_donations: "Донаттар",
     back: "◀ Артқа",
     more: "Тағы көрсету",
@@ -393,6 +509,73 @@ async function loadOverview() {
   );
   document.getElementById("next-draws").textContent = st.next_draws.split("\n").map((l) => l.trim()).join("\n");
   showBroadcast(data.broadcast);
+}
+
+// --- charts -----------------------------------------------------------------
+
+const SVG = "http://www.w3.org/2000/svg";
+
+function svg(tag, attributes, ...children) {
+  const node = document.createElementNS(SVG, tag);
+  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+  node.append(...children);
+  return node;
+}
+
+// a calendar day of the server, whatever the timezone of this device
+function dayLabel(iso) {
+  const [year, month, day] = iso.split("-").map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString(undefined, { day: "2-digit", month: "2-digit" });
+}
+
+// One column a day; the total in the head, a day's number on touch, hover or focus.
+function columnChart(title, days, key) {
+  const width = 360, height = 84, slot = width / days.length;
+  const thick = Math.min(24, slot - 2);
+  const highest = Math.max(1, ...days.map((d) => d[key]));
+  const tip = el("div", { className: "tip" });
+  tip.hidden = true;
+  const plot = svg("svg", { viewBox: `0 0 ${width} ${height}`, preserveAspectRatio: "none", role: "img", "aria-label": title });
+  days.forEach((d, i) => {
+    const x = i * slot + (slot - thick) / 2, tall = (d[key] / highest) * (height - 4);
+    const round = Math.min(4, thick / 2, tall);
+    const column = svg("g", { tabindex: "0", "aria-label": `${dayLabel(d.date)}: ${d[key]}` },
+      svg("rect", { class: "hit", x: i * slot, y: 0, width: slot, height }));
+    if (d[key]) {
+      column.append(svg("path", { class: "bar-mark", d: `M${x} ${height}V${height - tall + round}` +
+        `Q${x} ${height - tall} ${x + round} ${height - tall}H${x + thick - round}` +
+        `Q${x + thick} ${height - tall} ${x + thick} ${height - tall + round}V${height}Z` }));
+    }
+    const show = () => {
+      tip.textContent = `${dayLabel(d.date)}: ${d[key]}`;
+      tip.style.left = `${Math.min(88, Math.max(12, (100 * (i + 0.5)) / days.length))}%`;
+      tip.hidden = false;
+    };
+    column.addEventListener("pointerenter", show);
+    column.addEventListener("focus", show);
+    column.addEventListener("pointerleave", () => { tip.hidden = true; });
+    column.addEventListener("blur", () => { tip.hidden = true; });
+    plot.append(column);
+  });
+  plot.append(svg("line", { x1: 0, x2: width, y1: height, y2: height, "vector-effect": "non-scaling-stroke" }));
+  return el("div", { className: "card" },
+    el("div", { className: "chart-head" }, el("h2", {}, `${title} · ${t("last_days", { n: days.length })}`),
+      el("b", {}, days.reduce((sum, d) => sum + d[key], 0))),
+    el("div", { className: "chart" }, plot, tip),
+    el("div", { className: "chart-axis" }, el("span", {}, dayLabel(days[0].date)),
+      el("span", {}, dayLabel(days[days.length - 1].date))));
+}
+
+async function loadCharts() {
+  const days = await api("charts?days=30");
+  const series = [["users", t("chart_users")], ["rooms", t("chart_rooms")], ["draws", t("chart_draws")]];
+  const table = el("table", {},
+    el("tr", {}, el("th", {}, t("day")), ...series.map(([, title]) => el("th", {}, title))),
+    ...[...days].reverse().map((d) => el("tr", {}, el("td", {}, dayLabel(d.date)),
+      ...series.map(([key]) => el("td", {}, d[key])))));
+  document.getElementById("charts").replaceChildren(
+    ...series.map(([key, title]) => columnChart(title, days, key)),
+    el("details", { className: "card" }, el("summary", {}, t("chart_table")), table));
 }
 
 // --- users and rooms --------------------------------------------------------
@@ -687,13 +870,63 @@ document.getElementById("broadcast-stop").addEventListener("click", async () => 
   }
 });
 
+// --- the log and the settings -----------------------------------------------------
+
+const ROOM_ACTIONS = new Set(["draw_set", "draw_cancel", "room_close", "room_reopen"]);
+
+function logCard(entry) {
+  let details = entry.details;
+  if (entry.action === "draw_set") details = formatDate(details, true);
+  const target = entry.target && (ROOM_ACTIONS.has(entry.action) ? `#${entry.target}` : `ID ${entry.target}`);
+  return el("div", { className: "card" },
+    el("div", { className: "item-title" }, [t(`log_${entry.action}`), target].filter(Boolean).join(" ")),
+    el("div", { className: "chips" },
+      details ? el("span", { className: "chip" }, details) : null,
+      el("span", { className: "chip" }, entry.admin ? personName(entry.admin) : t("the_bot")),
+      el("span", { className: "chip" }, formatDate(entry.created_at, true))));
+}
+
+const contactsDays = document.getElementById("contacts-days");
+const contactsSave = document.getElementById("contacts-save");
+
+async function loadSettings() {
+  try {
+    const { contacts_days: days } = await api("settings");
+    contactsDays.value = days;
+    document.getElementById("contacts-state").textContent = days ? t("contacts_now", { n: days }) : t("contacts_never");
+  } catch (e) {
+    failed(e);
+  }
+}
+
+contactsSave.addEventListener("click", async () => {
+  const days = Number(contactsDays.value);
+  if (contactsDays.value === "" || !Number.isInteger(days) || days < 0 || days > 3650) return alertText(t("err_days"));
+  contactsSave.disabled = true;
+  try {
+    const { users } = await api(`settings/contacts?days=${days}`);
+    const question = days ? t("ask_contacts", { n: days, users }) : t("ask_contacts_never");
+    if (await confirmText(question)) {
+      await api("settings/contacts", { method: "POST", body: JSON.stringify({ days }) });
+      alertText(t("done"));
+    }
+    await loadSettings();
+  } catch (e) {
+    failed(e);
+  } finally {
+    contactsSave.disabled = false;
+  }
+});
+
 // --- tabs -------------------------------------------------------------------------
 
 const loaders = {
-  overview: () => loadOverview().catch(failed),
+  overview: () => Promise.all([loadOverview(), loadCharts()]).catch(failed),
   users: searchable("users", userCard),
   rooms: searchable("rooms", roomCard),
   donations: pagedList("donations", donationCard, () => ""),
+  log: pagedList("log", logCard, () => ""),
+  settings: loadSettings,
 };
 
 function showSection(name) {
@@ -715,6 +948,10 @@ document.querySelectorAll("nav button").forEach((b) => b.addEventListener("click
 
 if (tg) { tg.ready(); tg.expand(); }
 if (tg && tg.BackButton) tg.BackButton.onClick(goBack);
+function applyScheme() { document.documentElement.dataset.scheme = (tg && tg.colorScheme) || "light"; }
+
+if (tg && tg.onEvent) tg.onEvent("themeChanged", applyScheme);
+applyScheme();
 applyTexts();
 updateCounter();
-loadOverview().catch(fatal);
+loadOverview().then(loadCharts).catch(fatal);

@@ -51,7 +51,7 @@ async def load_language_files_to_redis(directory: str, redis_client) -> None:
         if not filename.endswith('.json'):
             continue
         try:
-            with open(os.path.join(directory, filename), 'r', encoding='utf-8') as f:
+            with open(os.path.join(directory, filename), encoding='utf-8') as f:
                 content: dict = json.load(f)
         except json.decoder.JSONDecodeError as ex:
             logger.error(f'{filename}: {ex.msg}')

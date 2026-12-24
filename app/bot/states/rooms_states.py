@@ -30,5 +30,9 @@ class ChangeBudget(StatesGroup):
     waiting_for_budget = State()
 
 
+class TrackingNumber(StatesGroup):
+    waiting_for_number = State()
+
+
 class ExchangeDatePicker(StatesGroup):
     picking_date = State()

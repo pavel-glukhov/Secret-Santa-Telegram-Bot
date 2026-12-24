@@ -38,6 +38,7 @@ class DeleteInformation(BaseModel):
     delete_information_first_msg: str
     delete_information_second_msg: str
     cancel_message: str
+    auto_deleted: str
 
 
 class ProfileMenu(BaseModel):
@@ -50,6 +51,7 @@ class ProfileMenu(BaseModel):
 
 class RoomsMenuMain(BaseModel):
     text_control_room: str
+    qr_caption: str
     text_control_room_url: str
     text_control_room_not_scheduler: str
     text_control_room_scheduler: str
@@ -109,6 +111,15 @@ class GiftStatus(BaseModel):
     reveal_notice: str
     thanks_notice: str
     thanked_mark: str
+    track_ask: str
+    track_error: str
+    track_late: str
+    track_saved: str
+    track_line: str
+    track_line_to_you: str
+    track_notice: str
+    sent_undone_notice: str
+    received_undone_notice: str
 
 
 class ExchangeDate(BaseModel):
@@ -121,6 +132,8 @@ class ExchangeDate(BaseModel):
     reset_by_draw: str
     reminder_mail: str
     reminder_in_person: str
+    followup_recipient: str
+    followup_owner: str
 
 
 class SettingsMenu(BaseModel):
@@ -321,6 +334,12 @@ class RoomMenuUserButtons(BaseModel):
     play_again: str
     play_again_yes: str
     invite_friend: str
+    track_add: str
+    track_change: str
+    gift_sent_undo_mail: str
+    gift_sent_undo_in_person: str
+    gift_received_undo: str
+    invite_qr: str
 
 
 class ConfigMenu(BaseModel):

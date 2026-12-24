@@ -1,9 +1,14 @@
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import distinct, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database.models import Donation, GameResult, Room, User
+
+
+def _local_day(moment: datetime):
+    return (moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)).astimezone().date()
 
 
 class StatsRepo:
@@ -37,6 +42,20 @@ class StatsRepo:
             'drawn_rooms': results[0], 'players': results[1], 'sent': results[2], 'received': results[3],
             'stars': int(donations[0]), 'donations': donations[1],
         }
+
+    async def by_day(self, days: int) -> list[dict]:
+        """New users, new rooms and draws of each of the last `days` days (the server's timezone), today last."""
+        today = datetime.now().date()
+        first = today - timedelta(days=days - 1)
+        # a day more than needed: the database may keep another timezone
+        since = datetime.now(timezone.utc) - timedelta(days=days + 1)
+        draws = (select(func.min(GameResult.assigned_at).label('at')).group_by(GameResult.room_id)).subquery()
+        counts = {}
+        for name, moment in (('users', User.registered_at), ('rooms', Room.created_at), ('draws', draws.c.at)):
+            moments = (await self.session.execute(select(moment).where(moment >= since))).scalars()
+            counts[name] = Counter(_local_day(value) for value in moments)
+        return [{'date': day.isoformat(), **{name: counter[day] for name, counter in counts.items()}}
+                for day in (first + timedelta(days=n) for n in range(days))]
 
     async def active_user_ids(self) -> list[int]:
         """Users the bot can write to: those who have not blocked it and are not blocked by an administrator."""

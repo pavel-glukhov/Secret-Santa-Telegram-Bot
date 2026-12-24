@@ -1,4 +1,5 @@
-from typing import Any, AsyncGenerator, Awaitable, Callable
+from typing import Any
+from collections.abc import AsyncGenerator, Awaitable, Callable
 
 from aiogram import BaseMiddleware
 from aiogram.types import TelegramObject

@@ -1,4 +1,5 @@
 import logging
+from datetime import datetime, timezone
 
 from aiogram import F, Router, types
 from aiogram.fsm.context import FSMContext
@@ -44,7 +45,8 @@ async def process_changing_number(message: types.Message,
 
     user_id = message.from_user.id
     encrypted = CryptData(key=load_config().encryption.key).encrypt(data=phone_number)
-    await UserRepo(session).update_user(user_id, encrypted_number=encrypted)
+    await UserRepo(session).update_user(user_id, encrypted_number=encrypted,
+                                        contacts_updated_at=datetime.now(timezone.utc))
     logger.info(f'The user [{user_id}] updated the phone number.')
 
     await edit_prompt(state, message, texts.change_number_second_msg, back_keyboard(lang, 'profile_edit'))
