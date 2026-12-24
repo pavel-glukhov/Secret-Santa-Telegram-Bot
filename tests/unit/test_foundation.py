@@ -1,7 +1,7 @@
 """Room jobs removed together; what a member still has to fill in."""
 from datetime import datetime, timedelta, timezone
 
-from app.bot.readiness import ADDRESS, NUMBER, WISH, missing_details
+from app.bot.readiness import ADDRESS, WISH, missing_details
 from app.core.database.models import User
 from app.core.scheduler.operations import EXCHANGE, REMINDER, TaskScheduler, room_task_id
 

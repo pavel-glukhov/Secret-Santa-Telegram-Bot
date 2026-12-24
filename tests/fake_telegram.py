@@ -180,6 +180,12 @@ class FakeTelegramSession(BaseSession):
             self.outbox.append(msg)
             return self._message_json(msg.chat_id, msg.message_id, msg.text)
 
+        if name == "SendPhoto":
+            validate_html(method.caption or "")
+            msg = SentMessage(int(method.chat_id), next(self._ids), method.caption, method.reply_markup, "SendPhoto")
+            self.outbox.append(msg)
+            return self._message_json(msg.chat_id, msg.message_id, msg.text)
+
         if name == "EditMessageText":
             key = (int(method.chat_id), int(method.message_id))
             if key not in self.bot_messages:

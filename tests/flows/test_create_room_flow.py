@@ -2,7 +2,7 @@
 import json
 
 from app.bot.states.rooms_states import CreateRoom
-from tests.factories import make_room, make_user, member_ids
+from tests.factories import make_room, make_user
 
 OWNER = 1001
 

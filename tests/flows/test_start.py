@@ -48,7 +48,7 @@ async def test_first_start_by_invitation_link_offers_language_then_invitation(tg
     await make_room(session, owner_id=2002, number=654321, name="Family")
 
     await tg.send(USER, "/start room_654321")
-    assert f"slct_lang_eng_f_inv_wlc_msg_654321" in tg.callback_data(USER)
+    assert "slct_lang_eng_f_inv_wlc_msg_654321" in tg.callback_data(USER)
 
     await tg.click(USER, "slct_lang_eng_f_inv_wlc_msg_654321")
     await tg.click(USER, tg.callback_data(USER)[0])

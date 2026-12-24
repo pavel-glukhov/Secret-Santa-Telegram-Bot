@@ -27,7 +27,7 @@ async def test_polling_does_not_start_without_database(broken_db):
     app = polling.PollingApp()
     try:
         await asyncio.wait_for(app.start(), timeout=1)
-    except (asyncio.TimeoutError, SystemExit, Exception):  # noqa: BLE001
+    except (TimeoutError, SystemExit, Exception):  # noqa: BLE001
         pass
     finally:
         if app._polling_task:

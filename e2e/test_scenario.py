@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from e2e.driver import compose, emulator, fail_next, in_bot, redis, run_job, sql, status
+from e2e.driver import compose, fail_next, in_bot, redis, run_job, sql, status
 
 ADDRESS = "Abay avenue 10, Almaty"
 PHONE = "+77001112233"

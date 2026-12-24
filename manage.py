@@ -42,15 +42,15 @@ async def update_user_permissions(telegram_user_id, is_superuser: bool):
 def set_superuser(telegram_user_id):
     result = asyncio.run(update_user_permissions(telegram_user_id, True))
     if result:
-        return print(f'Superuser rights have been set.')
-    return print(f'Check entered telegram ID')
+        return print('Superuser rights have been set.')
+    return print('Check entered telegram ID')
 
 
 def remove_superuser(telegram_user_id):
     result = asyncio.run(update_user_permissions(telegram_user_id, False))
     if result:
-        return print(f'Superuser rights have been removed.')
-    return print(f'Check entered telegram ID')
+        return print('Superuser rights have been removed.')
+    return print('Check entered telegram ID')
 
 
 def register_webhook():

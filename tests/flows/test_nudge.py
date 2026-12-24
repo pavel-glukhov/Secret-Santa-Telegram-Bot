@@ -41,7 +41,7 @@ async def test_only_players_not_ready_are_reminded(tg, session):
     reminder = tg.last_text(C)
     assert "A reminder from the owner of room Family" in reminder
     assert "delivery address" in reminder and "wishes" not in reminder.split("missing:")[1]
-    assert f"menu_user_profile" in tg.callback_data(C)
+    assert "menu_user_profile" in tg.callback_data(C)
     assert tg.messages(B) == []
     report = tg.last_text(OWNER)
     assert "Reminder sent" in report and "Chloe" in report and "Boris" not in report

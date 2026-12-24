@@ -1,0 +1,4 @@
+[run]
+source = app
+# SQLAlchemy runs the async database code in greenlets
+concurrency = greenlet,thread

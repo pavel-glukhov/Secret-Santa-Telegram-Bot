@@ -1,0 +1,22 @@
+# Lint only: errors, unused code, likely bugs, outdated syntax. The layout of the code is not touched.
+line-length = 120
+target-version = "py312"
+extend-exclude = ["migration/versions"]
+
+[lint]
+select = ["E", "F", "W", "B", "UP", "ASYNC"]
+ignore = [
+    "B008",  # FastAPI: Depends(), Path() and Query() as defaults
+    "W292",  # no newline at the end of older files
+    "W293",
+    "W291",
+    "ASYNC109",
+    "ASYNC230",  # the small language files, read once at startup
+    "UP017",  # timezone.utc is used everywhere
+    "B905",
+]
+
+[lint.per-file-ignores]
+"tests/*" = ["E402", "E501"]
+"e2e/*" = ["E501", "B023"]
+"migration/env.py" = ["E402"]

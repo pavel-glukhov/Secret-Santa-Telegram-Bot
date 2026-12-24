@@ -45,6 +45,7 @@ OFFLINE_ENV = {
 }
 
 CHECKS = [
+    ("Lint (ruff)", [PYTHON, "-m", "ruff", "check", "."], None),
     ("Python files compile",
      [PYTHON, "-m", "compileall", "-q", "app", "migration", "manage.py", "tests"], None),
     ("Migrations: upgrade SQL renders",
@@ -54,13 +55,17 @@ CHECKS = [
       "from alembic.config import Config; from alembic.script import ScriptDirectory; "
       "heads = ScriptDirectory.from_config(Config('alembic.ini')).get_heads(); "
       "print('heads:', heads); raise SystemExit(len(heads) != 1)"], None),
-    ("Test suite (pytest)",
-     [PYTHON, "-m", "pytest", "-q", "-p", "no:cacheprovider"], None),
+    # the coverage must not fall below this number
+    ("Test suite (pytest), coverage",
+     [PYTHON, "-m", "pytest", "-q", "-p", "no:cacheprovider", "--cov=app", "--cov-report=term:skip-covered",
+      "--cov-fail-under=90"], None),
+    ("Test suite on PostgreSQL (needs Docker)",
+     [PYTHON, "scripts/postgres_tests.py"], None),
     # every installed package, the dependencies of the dependencies included
     ("Dependencies: no known vulnerabilities (pip-audit)",
      [PYTHON, "-m", "pip_audit", "--progress-spinner", "off"], {"PIPAPI_PYTHON_LOCATION": PYTHON}),
 ]
-SLOW = ("pytest", "pip_audit")
+SLOW = ("pytest", "pip_audit", "scripts/postgres_tests.py")
 
 HOOK = """#!/bin/sh
 # installed by scripts/check.py --install-hook
@@ -82,7 +87,7 @@ def run(name: str, command: list[str], extra_env: dict | None) -> bool:
     ok = result.returncode == 0
     if not ok:
         print((result.stdout + result.stderr).rstrip()[-6000:])
-    elif "pytest" in command:
+    elif "pytest" in command or "scripts/postgres_tests.py" in command:
         print("    " + result.stdout.strip().splitlines()[-1])
     print(f"    {'PASS' if ok else 'FAIL'} ({elapsed:.1f}s)\n", flush=True)
     return ok

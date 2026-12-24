@@ -184,7 +184,7 @@ class Emulator:
             self.new_update.clear()
             try:
                 await asyncio.wait_for(self.new_update.wait(), timeout)
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 pass
         limit = int(params.get("limit") or 100)
         return self.updates[:limit]

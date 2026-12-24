@@ -1,7 +1,7 @@
 """Changing the wish of a room (ChangeWish)."""
 import json
 
-from tests.factories import get_room, make_room, make_user, wish_of
+from tests.factories import make_room, make_user, wish_of
 
 OWNER, MEMBER = 1001, 2002
 ROOM = 567812

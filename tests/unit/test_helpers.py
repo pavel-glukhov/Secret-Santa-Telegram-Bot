@@ -35,8 +35,8 @@ def test_pagination_every_page_reachable(count):
     for page in range(1, total + 1):
         items, nav = _page(data, page)
         seen += items
-        assert ("next:%d" % page in nav) == (page < total), (page, nav)
-        assert ("prev:%d" % page in nav) == (page > 1), (page, nav)
+        assert (f"next:{page}" in nav) == (page < total), (page, nav)
+        assert (f"prev:{page}" in nav) == (page > 1), (page, nav)
     assert seen == ["sel:" + d for d in data]
 
 

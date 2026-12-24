@@ -3,7 +3,9 @@ Test environment.
 
 Everything external is replaced in-process, the application code is used as is:
 
-* PostgreSQL -> SQLite file per test (foreign keys ON, VARCHAR(n) limits are
+* PostgreSQL -> with TEST_POSTGRES_URL a real one (its schema "public" is dropped
+  for every test: scripts/postgres_tests.py starts a temporary server);
+  otherwise a SQLite file per test (foreign keys ON, VARCHAR(n) limits are
   enforced with triggers, the same way PostgreSQL rejects too long values).
   The real ``app.core.database.sessions.get_session`` is used, only its engine
   is swapped.
@@ -37,6 +39,7 @@ TEST_ENV = {
     "DOMAIN_NAME": "santa.example.com",
 }
 os.environ.update(TEST_ENV)
+POSTGRES_URL = os.environ.get("TEST_POSTGRES_URL")
 
 import fakeredis  # noqa: E402
 import pytest  # noqa: E402
@@ -44,6 +47,7 @@ import redis  # noqa: E402
 from apscheduler.jobstores.redis import RedisJobStore  # noqa: E402
 from sqlalchemy import String, event  # noqa: E402
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine  # noqa: E402
+from sqlalchemy.pool import NullPool  # noqa: E402
 
 import app.core.redis as app_redis  # noqa: E402
 from app.bot.communication import telegram_messaging  # noqa: E402
@@ -86,8 +90,17 @@ def _create_varchar_triggers(sync_conn) -> None:
                     )
 
 
-@pytest.fixture
-async def db_engine(tmp_path):
+async def _postgres_engine():
+    """An empty schema for every test; NullPool: each test has its own event loop."""
+    engine = create_async_engine(POSTGRES_URL, poolclass=NullPool)
+    async with engine.begin() as conn:
+        await conn.exec_driver_sql("DROP SCHEMA public CASCADE")
+        await conn.exec_driver_sql("CREATE SCHEMA public")
+        await conn.run_sync(Base.metadata.create_all)
+    return engine
+
+
+async def _sqlite_engine(tmp_path):
     engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'santa.db'}")
 
     @event.listens_for(engine.sync_engine, "connect")
@@ -99,7 +112,12 @@ async def db_engine(tmp_path):
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
         await conn.run_sync(_create_varchar_triggers)
+    return engine
 
+
+@pytest.fixture
+async def db_engine(tmp_path):
+    engine = await _postgres_engine() if POSTGRES_URL else await _sqlite_engine(tmp_path)
     original = sessions.engine
     sessions.engine = engine
     sessions.create_session_factory.cache_clear()
