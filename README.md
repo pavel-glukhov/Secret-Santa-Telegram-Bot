@@ -8,7 +8,7 @@ and exchange gifts — by post or in person. Santas and recipients can chat anon
 
 Languages: Russian, English, Kazakh, Ukrainian.
 
-**Current version: 0.7.1**
+**Current version: 0.8.0**
 
 ## Contents
 
@@ -403,6 +403,16 @@ python scripts/e2e.py broadcast   # a broadcast to 150 users, the limits of send
 ---
 
 ## Changelog
+
+**v 0.8.0**
+* Admin panel, a Telegram Mini App (webhook mode): statistics and the state of the bot, users and
+  rooms with search, a broadcast, donations. Opens from the main menu of an administrator or with `/admin`.
+* From the panel: set, move or cancel a draw, close and reopen a room, block a user, refund a donation.
+* The owner of a room may only organize it, without taking part in the draw.
+* A result of the draw that did not arrive is sent again as soon as the player writes to the bot.
+* A broadcast survives a restart of the bot and can be stopped.
+* Donations in Telegram Stars: `/donate`, `/paysupport`, `/refund`.
+* `/status`: the state of the running bot for the administrators.
 
 **v 0.7.1**
 * The check before the draw retries a server error of Telegram (5xx): a player is no longer
