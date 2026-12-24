@@ -364,7 +364,7 @@ Bot commands for administrators (for everyone else they do not exist):
   cancelled, and the room closed and reopened (the members are told). A user shows their rooms and can be
   blocked: the bot stops working for them, they get no broadcasts and take no part in draws (an administrator
   cannot be blocked). The donations are listed and can be refunded.
-  The panel opens only from the button of `/admin`: every request carries the init data Telegram signs
+  The panel opens only from the button of `/admin` or of an administrator's main menu: every request carries the init data Telegram signs
   with the bot token, and the server checks the signature, its age (24 hours) and that the user is an
   administrator.
 - `/refund <charge id>` — refund a donation in Stars (the id is in the donation notice).

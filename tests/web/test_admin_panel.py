@@ -211,6 +211,27 @@ async def test_in_polling_mode_the_panel_is_explained(tg, session, monkeypatch, 
     assert "webhook" in tg.last_text(ADMIN)
 
 
+def menu(tg, user_id):
+    """The buttons of the last message: (callback data or the address of the Mini App)."""
+    return [b.callback_data or b.web_app.url
+            for row in tg.messages(user_id)[-1].reply_markup.inline_keyboard for b in row]
+
+
+async def test_the_main_menu_of_an_administrator_opens_the_panel(tg, session, monkeypatch, users):
+    monkeypatch.setattr(runtime, "webhook", True)
+    for admin in (ADMIN, SUPER):
+        await tg.send(admin, "/start")
+        assert menu(tg, admin)[-2:] == ["https://santa.example.com/admin", "menu_about_game"]
+    await tg.send(U1, "/start")
+    assert menu(tg, U1)[-2:] == ["menu_user_profile", "menu_about_game"], "not for the others"
+
+
+async def test_no_panel_in_the_menu_in_polling_mode(tg, session, monkeypatch, users):
+    monkeypatch.setattr(runtime, "webhook", False)
+    await tg.send(ADMIN, "/start")
+    assert menu(tg, ADMIN)[-2:] == ["menu_user_profile", "menu_about_game"]
+
+
 async def test_admin_command_does_not_exist_for_others(tg, session, users):
     await tg.send(U1, "/admin")
     assert not any("webhook" in m.text or "Admin" in m.text for m in tg.messages(U1))

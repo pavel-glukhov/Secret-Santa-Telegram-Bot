@@ -2,7 +2,9 @@ from aiogram import types
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.bot.filters.admin import is_admin
 from app.bot.languages.schemes import TranslationMainSchema
+from app.core import runtime
 from app.core.config.app_config import load_config
 from app.core.database.models import Room
 from app.core.database.repo.rooms import RoomRepo
@@ -44,15 +46,20 @@ async def create_common_keyboards(message: types.Message,
                 }
             )
     # general buttons that mast be in end of buttons list
-    keyboard_dict.update(
-        {
-            text.buttons.main_menu.user_profile: "menu_user_profile",
-            text.buttons.main_menu.about: "menu_about_game",
-        }
-    )
+    keyboard_dict[text.buttons.main_menu.user_profile] = "menu_user_profile"
+    if runtime.webhook and await is_admin(session, user_id):
+        # in polling mode nothing serves the panel
+        keyboard_dict.update(admin_panel_button(text))
+    keyboard_dict[text.buttons.main_menu.about] = "menu_about_game"
     keyboard_inline = generate_inline_keyboard(keyboard_dict)
 
     return keyboard_inline
+
+
+def admin_panel_button(lang: TranslationMainSchema) -> dict:
+    """The button that opens the admin panel (a Mini App), for generate_inline_keyboard."""
+    url = f'https://{load_config().web.domain_name}/admin'
+    return {lang.messages.admin.panel_button: {'web_app': types.WebAppInfo(url=url)}}
 
 
 def personal_room_keyboard_formatter(
