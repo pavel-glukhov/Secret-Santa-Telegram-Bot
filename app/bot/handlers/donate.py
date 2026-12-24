@@ -20,7 +20,7 @@ from app.bot.keyboards.common import generate_inline_keyboard
 from app.bot.languages.loader import language_return_dataclass
 from app.bot.languages.schemes import TranslationMainSchema
 from app.core.config.app_config import load_config
-from app.core.database.models import User
+from app.core.database.models import Donation, User
 from app.core.database.repo.donations import DonationRepo
 from app.core.redis import get_redis_client
 
@@ -122,8 +122,7 @@ async def refund(message: types.Message, command: CommandObject, bot: Bot, sessi
     charge_id = (command.args or '').strip()
     if not charge_id:
         return await message.answer(text=texts.refund_usage)
-    donations = DonationRepo(session)
-    donation = await donations.get(charge_id)
+    donation = await DonationRepo(session).get(charge_id)
     if donation is None:
         return await message.answer(text=texts.refund_not_found)
     if donation.refunded_at is not None:
@@ -131,16 +130,29 @@ async def refund(message: types.Message, command: CommandObject, bot: Bot, sessi
     if donation.user_id is None:
         return await message.answer(text=texts.refund_not_found)
     try:
-        await bot.refund_star_payment(user_id=donation.user_id, telegram_payment_charge_id=charge_id)
+        await refund_donation(bot, session, donation, message.from_user.id)
     except TelegramAPIError as e:
-        logger.warning(f'The refund of {charge_id} failed: {e}')
         return await message.answer(text=format_html(texts.refund_failed, error=str(e)))
-    await donations.mark_refunded(donation)
-    logger.info(f'Donation {charge_id} of [ID:{donation.user_id}] was refunded by [ID:{message.from_user.id}]')
     donor = await session.get(User, donation.user_id)
     name = (get_full_name(donor) if donor else None) or str(donation.user_id)
     await message.answer(text=format_html(texts.refund_done, amount=donation.amount, name=name))
-    if donor:
-        donor_lang = await language_return_dataclass(get_redis_client(), donor.language)
-        await safe_send_message(donor.user_id, format_html(donor_lang.messages.donate.refunded_notice,
-                                                           amount=donation.amount))
+    await tell_donor_about_refund(donor, donation.amount)
+
+
+async def refund_donation(bot: Bot, session: AsyncSession, donation: Donation, admin_id: int) -> None:
+    """Return the Stars and mark the donation; TelegramAPIError when Telegram refuses."""
+    charge_id = donation.telegram_charge_id
+    try:
+        await bot.refund_star_payment(user_id=donation.user_id, telegram_payment_charge_id=charge_id)
+    except TelegramAPIError as e:
+        logger.warning(f'The refund of {charge_id} failed: {e}')
+        raise
+    await DonationRepo(session).mark_refunded(donation)
+    logger.info(f'Donation {charge_id} of [ID:{donation.user_id}] was refunded by [ID:{admin_id}]')
+
+
+async def tell_donor_about_refund(donor: User | None, amount: int) -> None:
+    if donor is None:
+        return
+    lang = await language_return_dataclass(get_redis_client(), donor.language)
+    await safe_send_message(donor.user_id, format_html(lang.messages.donate.refunded_notice, amount=amount))

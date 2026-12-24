@@ -5,9 +5,14 @@ answer a question about the bot: no addresses, phones, wishes or pairs.
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.database.models import GameResult, Room, User, rooms_users
+from app.core.database.models import Donation, GameResult, Room, User, rooms_users
 
 LIMIT = 30
+# the rooms shown with one user
+USER_ROOMS_LIMIT = 100
+# the largest values of the columns: PostgreSQL refuses a query with a larger number
+MAX_USER_ID = 2 ** 63 - 1
+MAX_ROOM_NUMBER = 2 ** 31 - 1
 
 
 def _like(query: str) -> str:
@@ -15,38 +20,97 @@ def _like(query: str) -> str:
     return f'%{escaped}%'
 
 
+def _number(query: str, maximum: int) -> int | None:
+    """The query as a number the column can hold; None when it is not one."""
+    if not query.isdecimal():
+        return None
+    number = int(query)
+    return number if number <= maximum else None
+
+
+def full_name(user: User) -> str | None:
+    return ' '.join(part for part in (user.first_name, user.last_name) if part) or None
+
+
+def _person(user: User | None) -> dict | None:
+    return {'user_id': user.user_id, 'username': user.username, 'name': full_name(user)} if user else None
+
+
 class AdminSearchRepo:
     def __init__(self, session: AsyncSession):
         self.session = session
 
-    async def users(self, query: str = '', limit: int = LIMIT) -> list[dict]:
+    async def users(self, query: str = '', limit: int = LIMIT, offset: int = 0) -> list[dict]:
         """Users whose id is the query or whose username or name contains it; the newest without a query."""
-        rooms = (select(rooms_users.c.user_id, func.count().label('rooms'))
-                 .group_by(rooms_users.c.user_id).subquery())
-        statement = (select(User, func.coalesce(rooms.c.rooms, 0))
-                     .outerjoin(rooms, rooms.c.user_id == User.user_id))
+        conditions = []
         query = query.strip().lstrip('@')
         if query:
             like = _like(query)
             conditions = [User.username.ilike(like, escape='\\'), User.first_name.ilike(like, escape='\\'),
                           User.last_name.ilike(like, escape='\\')]
-            if query.isdigit():
-                conditions.append(User.user_id == int(query))
+            if (user_id := _number(query, MAX_USER_ID)) is not None:
+                conditions.append(User.user_id == user_id)
+        return await self._users(conditions, limit, offset)
+
+    async def user(self, user_id: int) -> dict | None:
+        found = await self._users([User.user_id == user_id], 1, 0)
+        return found[0] if found else None
+
+    async def _users(self, conditions: list, limit: int, offset: int) -> list[dict]:
+        """Users matching any of the conditions, all of them without conditions."""
+        rooms = (select(rooms_users.c.user_id, func.count().label('rooms'))
+                 .group_by(rooms_users.c.user_id).subquery())
+        statement = (select(User, func.coalesce(rooms.c.rooms, 0))
+                     .outerjoin(rooms, rooms.c.user_id == User.user_id))
+        if conditions:
             statement = statement.where(or_(*conditions))
-        statement = statement.order_by(User.registered_at.desc(), User.user_id.desc()).limit(limit)
+        statement = statement.order_by(User.registered_at.desc(), User.user_id.desc()).limit(limit).offset(offset)
         return [{
             'user_id': user.user_id,
             'username': user.username,
-            'name': ' '.join(part for part in (user.first_name, user.last_name) if part) or None,
+            'name': full_name(user),
             'language': user.language,
             'active': user.is_active is not False,
             'superuser': bool(user.is_superuser),
+            'banned': user.banned_at is not None,
             'registered_at': user.registered_at.isoformat() if user.registered_at else None,
             'rooms': count,
         } for user, count in (await self.session.execute(statement)).all()]
 
-    async def rooms(self, query: str = '', limit: int = LIMIT) -> list[dict]:
+    async def rooms(self, query: str = '', limit: int = LIMIT, offset: int = 0) -> list[dict]:
         """Rooms whose number is the query or whose name contains it; the newest without a query."""
+        conditions = []
+        query = query.strip().lstrip('#')
+        if query:
+            conditions = [Room.name.ilike(_like(query), escape='\\')]
+            if (number := _number(query, MAX_ROOM_NUMBER)) is not None:
+                conditions.append(Room.number == number)
+        return await self._rooms(conditions, limit, offset)
+
+    async def room(self, number: int) -> dict | None:
+        found = await self._rooms([Room.number == number], 1, 0)
+        return found[0] if found else None
+
+    async def rooms_of(self, user_id: int) -> list[dict]:
+        """The rooms the user is a member of, the newest first."""
+        member_of = select(rooms_users.c.room_id).where(rooms_users.c.user_id == user_id)
+        return await self._rooms([Room.id.in_(member_of)], USER_ROOMS_LIMIT, 0)
+
+    async def donations(self, limit: int = LIMIT, offset: int = 0) -> list[dict]:
+        """The donations, the newest first; the donor is None when the account was deleted."""
+        statement = (select(Donation, User).outerjoin(User, User.user_id == Donation.user_id)
+                     .order_by(Donation.created_at.desc(), Donation.id.desc()).limit(limit).offset(offset))
+        return [{
+            'id': donation.id,
+            'amount': donation.amount,
+            'charge_id': donation.telegram_charge_id,
+            'created_at': donation.created_at.isoformat() if donation.created_at else None,
+            'refunded_at': donation.refunded_at.isoformat() if donation.refunded_at else None,
+            'donor': _person(donor),
+        } for donation, donor in (await self.session.execute(statement)).all()]
+
+    async def _rooms(self, conditions: list, limit: int, offset: int) -> list[dict]:
+        """Rooms matching any of the conditions, all of them without conditions."""
         members = (select(rooms_users.c.room_id, func.count().label('members'))
                    .group_by(rooms_users.c.room_id).subquery())
         results = (select(GameResult.room_id, func.count(GameResult.id).label('pairs'),
@@ -58,20 +122,14 @@ class AdminSearchRepo:
                      .outerjoin(User, User.user_id == Room.owner_id)
                      .outerjoin(members, members.c.room_id == Room.id)
                      .outerjoin(results, results.c.room_id == Room.id))
-        query = query.strip().lstrip('#')
-        if query:
-            conditions = [Room.name.ilike(_like(query), escape='\\')]
-            if query.isdigit():
-                conditions.append(Room.number == int(query))
+        if conditions:
             statement = statement.where(or_(*conditions))
-        statement = statement.order_by(Room.created_at.desc(), Room.id.desc()).limit(limit)
+        statement = statement.order_by(Room.created_at.desc(), Room.id.desc()).limit(limit).offset(offset)
         return [{
             'number': room.number,
             'name': room.name,
             'budget': room.budget,
-            'owner': ({'user_id': owner.user_id, 'username': owner.username,
-                       'name': ' '.join(p for p in (owner.first_name, owner.last_name) if p) or None}
-                      if owner else None),
+            'owner': _person(owner),
             'owner_plays': room.owner_plays is not False,
             'delivery_mode': room.delivery_mode,
             'members': member_count,

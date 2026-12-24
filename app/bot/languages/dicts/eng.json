@@ -255,7 +255,12 @@
         "broadcast_stopping": "⏹ Stopping the broadcast after the current message. A report follows.",
         "broadcast_not_running": "No broadcast is in progress.",
         "broadcast_stopped": "⏹ Stopped by the administrator, not sent: {left}",
-        "broadcast_resumed": "🔄 The bot restarted in the middle of the broadcast — it goes on: {left} of {count} recipients left."
+        "broadcast_resumed": "🔄 The bot restarted in the middle of the broadcast — it goes on: {left} of {count} recipients left.",
+        "room_draw_set": "🎲 The administrator set the draw in the room <b>{room_name}</b> for <b>{draw_at}</b>.",
+        "room_draw_cancelled": "🎲 The administrator cancelled the draw in the room <b>{room_name}</b>. The owner can set a new date.",
+        "room_closed": "🔒 The administrator closed the room <b>{room_name}</b>.",
+        "room_reopened": "🔓 The administrator reopened the room <b>{room_name}</b>.",
+        "user_banned": "⛔ The administrator restricted your access to the bot. Questions: @{support_account}"
       },
       "donate": {
         "choose": "⭐ <b>Support the project</b>\n\nThe bot is free and has no ads. If you like it, you can support it with Telegram Stars — choose an amount. A donation gives no extra features: it's just a thank-you 🤍",

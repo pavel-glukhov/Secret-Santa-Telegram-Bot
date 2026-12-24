@@ -39,7 +39,8 @@ class StatsRepo:
         }
 
     async def active_user_ids(self) -> list[int]:
-        """Users the bot can write to: those who have not blocked it."""
+        """Users the bot can write to: those who have not blocked it and are not blocked by an administrator."""
         result = await self.session.execute(
-            select(User.user_id).where(User.is_active.isnot(False)).order_by(User.user_id))
+            select(User.user_id).where(User.is_active.isnot(False), User.banned_at.is_(None))
+            .order_by(User.user_id))
         return list(result.scalars().all())

@@ -24,6 +24,7 @@ from app.bot.languages.loader import language_return_dataclass
 from app.bot.languages.schemes import TranslationMainSchema
 from app.bot.states.start_game_states import DateTimePicker
 from app.bot.utils import to_user_timezone
+from app.core.database.models import Room
 from app.core.database.repo.rooms import RoomRepo
 from app.core.database.repo.users import UserRepo
 from app.core.redis import get_redis_client
@@ -254,19 +255,8 @@ async def _apply_draw_time(session: AsyncSession,
         )
         return message_text, keyboard_inline, []
 
-    previous_draw_at = None
-    if task := TaskScheduler().get_task(task_id=room_number):
-        previous_draw_at = task.next_run_time
-        task.remove()
-    job = TaskScheduler().add_task(
-        task_func=send_result_of_game,
-        # timezone-aware when the user has a timezone, otherwise server local time
-        date_time=draw_at,
-        task_id=room_number,
-        room_number=room_number,
-    )
-    schedule_draw_reminder(room_number, job.next_run_time)
-    await RoomRepo(session).update(room_number, started_at=datetime.now())
+    # timezone-aware when the user has a timezone, otherwise server local time
+    reset_gift_day, notices = await set_draw(session, room, draw_at, draw_at_local.date(), user_id)
     await state.clear()
 
     keyboard_inline = generate_inline_keyboard(
@@ -275,19 +265,44 @@ async def _apply_draw_time(session: AsyncSession,
     message_text = format_html(lang.messages.game_menu.start_game.time_set_to,
         datetime_set_to=draw_at_local.strftime(DRAW_TIME_FORMAT)
     )
-    if room.exchange_date and room.exchange_date < draw_at_local.date():
-        # the gifts cannot be given before the draw
+    if reset_gift_day:
         message_text += '\n\n' + format_html(lang.messages.rooms_menu.exchange_date.reset_by_draw,
-                                             date=room.exchange_date.strftime(EXCHANGE_DATE_FORMAT))
-        await RoomRepo(session).update(room_number, exchange_date=None)
-        remove_exchange_reminder(room_number)
-    notices = await _draw_notices(session, room, user_id, job.next_run_time, previous_draw_at)
+                                             date=reset_gift_day.strftime(EXCHANGE_DATE_FORMAT))
     return message_text, keyboard_inline, notices
+
+
+async def set_draw(session: AsyncSession, room: Room, draw_at: datetime, draw_day: date,
+                   owner_id: int | None) -> tuple[date | None, list[dict]]:
+    """
+    Schedule the draw of an open room or move it, with its reminder. draw_day
+    is the day of the draw for the owner: a gift day before it is reset.
+    Returns that reset gift day and the notices for the members but the owner.
+    """
+    previous_draw_at = None
+    if task := TaskScheduler().get_task(task_id=room.number):
+        previous_draw_at = task.next_run_time
+        task.remove()
+    job = TaskScheduler().add_task(
+        task_func=send_result_of_game,
+        date_time=draw_at,
+        task_id=room.number,
+        room_number=room.number,
+    )
+    schedule_draw_reminder(room.number, job.next_run_time)
+    await RoomRepo(session).update(room.number, started_at=datetime.now())
+
+    reset_gift_day = None
+    if room.exchange_date and room.exchange_date < draw_day:
+        # the gifts cannot be given before the draw
+        reset_gift_day = room.exchange_date
+        await RoomRepo(session).update(room.number, exchange_date=None)
+        remove_exchange_reminder(room.number)
+    return reset_gift_day, await _draw_notices(session, room, owner_id, job.next_run_time, previous_draw_at)
 
 
 async def _draw_notices(session: AsyncSession,
                         room,
-                        owner_id: int,
+                        owner_id: int | None,
                         draw_at: datetime,
                         previous_draw_at: datetime | None) -> list[dict]:
     """

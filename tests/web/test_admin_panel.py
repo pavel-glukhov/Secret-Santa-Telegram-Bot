@@ -15,6 +15,7 @@ from app.bot.communication import broadcast
 from app.core import runtime
 from app.core.config.app_config import load_config
 from app.core.database.models import GameResult
+from app.core.database.repo import admin_search
 from app.core.redis import get_redis_client
 from app.core.scheduler.operations import TaskScheduler
 from app.web.register_routers import register_fastapi_routers
@@ -151,6 +152,20 @@ async def test_rooms_show_their_state_without_the_pairs(client, users, session):
     (office,) = (await client.get("/admin/api/rooms", params={"q": str(ROOM)}, headers=auth())).json()
     assert office["drawn"] is True and office["pairs"] == 1 and office["received"] == 1
     assert "sender" not in json.dumps(office) and str(U2) not in json.dumps(office)
+
+
+@pytest.mark.parametrize("kind", ["users", "rooms"])
+@pytest.mark.parametrize("query", ["5000000000", "9" * 30, "²"])
+async def test_a_number_no_column_can_hold_finds_nothing(client, users, kind, query):
+    response = await client.get(f"/admin/api/{kind}", params={"q": query}, headers=auth())
+    assert response.status_code == 200 and response.json() == []
+
+
+def test_a_search_number_fits_its_column():
+    """SQLite takes any 64-bit number, PostgreSQL refuses one larger than the INTEGER of rooms.number."""
+    assert admin_search._number("2147483647", admin_search.MAX_ROOM_NUMBER) == 2147483647
+    assert admin_search._number("2147483648", admin_search.MAX_ROOM_NUMBER) is None
+    assert admin_search._number("5000000000", admin_search.MAX_USER_ID) == 5000000000
 
 
 async def test_a_broadcast_from_the_panel(client, users, tg):

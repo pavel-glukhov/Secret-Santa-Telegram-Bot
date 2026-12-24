@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 
 from aiogram.utils.web_app import WebAppInitData, safe_parse_webapp_init_data
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
@@ -34,6 +34,8 @@ APP_DIR = Path(__file__).parents[1] / 'admin_app'
 INIT_DATA_MAX_AGE = 24 * 60 * 60
 MESSAGE_MAX_LENGTH = 4096
 QUERY_MAX_LENGTH = 64
+# how many found users, rooms or donations the page has already
+Offset = Query(default=0, ge=0, le=1_000_000)
 PAGE_HEADERS = {
     'Content-Security-Policy': ("default-src 'none'; script-src 'self' https://telegram.org; "
                                 "style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; "
@@ -74,6 +76,15 @@ async def admin_user(x_telegram_init_data: str = Header(default='')) -> Admin:
     return Admin(user_id=data.user.id, language=language or data.user.language_code)
 
 
+def with_draw_time(found: list[dict]) -> list[dict]:
+    """The rooms with draw_at, the time of the scheduled draw or None."""
+    tasks = TaskScheduler()
+    for room in found:
+        job = tasks.get_task(room['number'])
+        room['draw_at'] = job.next_run_time.isoformat() if job and job.next_run_time else None
+    return found
+
+
 @router.get('', include_in_schema=False)
 @router.get('/', include_in_schema=False)
 async def page() -> FileResponse:
@@ -102,20 +113,16 @@ async def overview(admin: Admin = Depends(admin_user)) -> dict:
 
 
 @router.get('/api/users')
-async def users(q: str = '', admin: Admin = Depends(admin_user)) -> list[dict]:
+async def users(q: str = '', offset: int = Offset, admin: Admin = Depends(admin_user)) -> list[dict]:
     async with get_session() as session:
-        return await AdminSearchRepo(session).users(q[:QUERY_MAX_LENGTH])
+        return await AdminSearchRepo(session).users(q[:QUERY_MAX_LENGTH], offset=offset)
 
 
 @router.get('/api/rooms')
-async def rooms(q: str = '', admin: Admin = Depends(admin_user)) -> list[dict]:
+async def rooms(q: str = '', offset: int = Offset, admin: Admin = Depends(admin_user)) -> list[dict]:
     async with get_session() as session:
-        found = await AdminSearchRepo(session).rooms(q[:QUERY_MAX_LENGTH])
-    tasks = TaskScheduler()
-    for room in found:
-        job = tasks.get_task(room['number'])
-        room['draw_at'] = job.next_run_time.isoformat() if job and job.next_run_time else None
-    return found
+        found = await AdminSearchRepo(session).rooms(q[:QUERY_MAX_LENGTH], offset=offset)
+    return with_draw_time(found)
 
 
 class BroadcastIn(BaseModel):

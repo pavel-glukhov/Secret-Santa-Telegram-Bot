@@ -360,6 +360,10 @@ Bot commands for administrators (for everyone else they do not exist):
 - `/admin` — the admin panel, a Telegram Mini App (webhook mode only: it is served by the bot's web server
   at `https://DOMAIN_NAME/admin`). Statistics and the state of the bot, users and rooms found by id,
   username, number or name (without addresses, phones, wishes or pairs), a broadcast with its progress.
+  A room shows its members and what they have not filled in; before the draw it can be set, moved or
+  cancelled, and the room closed and reopened (the members are told). A user shows their rooms and can be
+  blocked: the bot stops working for them, they get no broadcasts and take no part in draws (an administrator
+  cannot be blocked). The donations are listed and can be refunded.
   The panel opens only from the button of `/admin`: every request carries the init data Telegram signs
   with the bot token, and the server checks the signature, its age (24 hours) and that the user is an
   administrator.

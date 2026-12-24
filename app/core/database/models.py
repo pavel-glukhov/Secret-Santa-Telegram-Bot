@@ -30,6 +30,8 @@ class User(Base):
     registered_at = Column(DateTime(timezone=True), server_default=func.now())
     is_active = Column(Boolean, default=True)
     is_superuser = Column(Boolean, default=False)
+    # set when an administrator blocked the user: the bot does not work for them
+    banned_at = Column(DateTime(timezone=True), nullable=True)
     timezone = Column(String(32), nullable=True)
     language = Column(String(3), nullable=True)
     room_owner = relationship("Room", back_populates="owner")

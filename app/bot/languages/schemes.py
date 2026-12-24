@@ -441,6 +441,11 @@ class Admin(BaseModel):
     broadcast_not_running: str
     broadcast_stopped: str
     broadcast_resumed: str
+    room_draw_set: str
+    room_draw_cancelled: str
+    room_closed: str
+    room_reopened: str
+    user_banned: str
 
 
 class Donate(BaseModel):

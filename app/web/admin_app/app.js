@@ -3,10 +3,56 @@
 // the page as text (textContent), never as HTML.
 
 const tg = window.Telegram && window.Telegram.WebApp;
+// an older Telegram has the methods of the popups, but they throw
+const hasPopups = Boolean(tg && tg.isVersionAtLeast && tg.isVersionAtLeast("6.2"));
 const MAX_LENGTH = 4096;
+// the server gives this many users, rooms or donations at once (LIMIT in admin_search.py)
+const PAGE_SIZE = 30;
 
 const TEXTS = {
   eng: {
+    tab_donations: "Donations",
+    back: "◀ Back",
+    more: "Show more",
+    banned: "blocked by an administrator",
+    admin: "administrator",
+    people: "Members",
+    ready: "ready",
+    miss_wish: "no wishes",
+    miss_address: "no address",
+    miss_number: "no phone",
+    in_rooms: "In the rooms",
+    no_rooms: "Not in any room",
+    draw: "Draw",
+    draw_set: "Set the draw",
+    draw_move: "Move the draw",
+    draw_cancel: "Cancel the draw",
+    room_close: "Close the room",
+    room_reopen: "Reopen the room",
+    ban: "Block the user",
+    unban: "Unblock the user",
+    few_players: "A draw needs at least {n} players",
+    ask_draw: "Set the draw for {date}? The members will be told.",
+    ask_draw_cancel: "Cancel the draw? The members will be told.",
+    ask_close: "Close the room? Its draw will be cancelled and the members told.",
+    ask_reopen: "Reopen the room? The members will be told.",
+    ask_ban: "Block the user? The bot will stop working for them, and they will take no part in draws.",
+    ask_unban: "Unblock the user?",
+    refund: "Refund",
+    ask_refund: "Refund {n} Stars? This cannot be undone.",
+    refunded: "refunded {date}",
+    deleted_user: "deleted account",
+    done: "Done",
+    err_past: "This time has passed",
+    err_few_players: "Too few players for a draw",
+    err_drawn: "The draw has already taken place",
+    err_closed: "The room is closed",
+    err_open: "The room is open already",
+    err_no_draw: "No draw is scheduled",
+    err_is_admin: "An administrator cannot be blocked",
+    err_refunded: "Refunded already",
+    err_refund_failed: "Telegram did not make the refund",
+    err_not_found: "Not found: it may have been deleted",
     stars: "Stars donated", payments: "payments",
     title: "Secret Santa · Admin", tab_overview: "Overview", tab_users: "Users", tab_rooms: "Rooms",
     tab_broadcast: "Broadcast", status: "Status", next_draws: "Next draws",
@@ -33,6 +79,48 @@ const TEXTS = {
     progress: "{done} of {total} · delivered {delivered} · blocked {blocked} · failed {failed}",
   },
   ru: {
+    tab_donations: "Донаты",
+    back: "◀ Назад",
+    more: "Показать ещё",
+    banned: "заблокирован администратором",
+    admin: "администратор",
+    people: "Участники",
+    ready: "готов",
+    miss_wish: "нет пожеланий",
+    miss_address: "нет адреса",
+    miss_number: "нет телефона",
+    in_rooms: "В комнатах",
+    no_rooms: "Не состоит в комнатах",
+    draw: "Жеребьёвка",
+    draw_set: "Назначить жеребьёвку",
+    draw_move: "Перенести жеребьёвку",
+    draw_cancel: "Отменить жеребьёвку",
+    room_close: "Закрыть комнату",
+    room_reopen: "Снова открыть комнату",
+    ban: "Заблокировать пользователя",
+    unban: "Разблокировать пользователя",
+    few_players: "Для жеребьёвки нужно минимум {n} игрока",
+    ask_draw: "Назначить жеребьёвку на {date}? Участники получат уведомление.",
+    ask_draw_cancel: "Отменить жеребьёвку? Участники получат уведомление.",
+    ask_close: "Закрыть комнату? Жеребьёвка отменится, участники получат уведомление.",
+    ask_reopen: "Снова открыть комнату? Участники получат уведомление.",
+    ask_ban: "Заблокировать пользователя? Бот перестанет для него работать, в жеребьёвках он участвовать не будет.",
+    ask_unban: "Разблокировать пользователя?",
+    refund: "Вернуть",
+    ask_refund: "Вернуть {n} Stars? Отменить возврат нельзя.",
+    refunded: "возвращён {date}",
+    deleted_user: "удалённый аккаунт",
+    done: "Готово",
+    err_past: "Это время уже прошло",
+    err_few_players: "Мало игроков для жеребьёвки",
+    err_drawn: "Жеребьёвка уже прошла",
+    err_closed: "Комната закрыта",
+    err_open: "Комната уже открыта",
+    err_no_draw: "Жеребьёвка не назначена",
+    err_is_admin: "Администратора заблокировать нельзя",
+    err_refunded: "Уже возвращён",
+    err_refund_failed: "Telegram не выполнил возврат",
+    err_not_found: "Не найдено: возможно, уже удалено",
     stars: "Stars в донатах", payments: "платежей",
     title: "Тайный Санта · Админка", tab_overview: "Обзор", tab_users: "Пользователи", tab_rooms: "Комнаты",
     tab_broadcast: "Рассылка", status: "Состояние", next_draws: "Ближайшие жеребьёвки",
@@ -61,6 +149,48 @@ const TEXTS = {
     progress: "{done} из {total} · доставлено {delivered} · заблокировали {blocked} · ошибки {failed}",
   },
   uk: {
+    tab_donations: "Донати",
+    back: "◀ Назад",
+    more: "Показати ще",
+    banned: "заблокований адміністратором",
+    admin: "адміністратор",
+    people: "Учасники",
+    ready: "готовий",
+    miss_wish: "немає побажань",
+    miss_address: "немає адреси",
+    miss_number: "немає телефону",
+    in_rooms: "У кімнатах",
+    no_rooms: "Не перебуває в кімнатах",
+    draw: "Жеребкування",
+    draw_set: "Призначити жеребкування",
+    draw_move: "Перенести жеребкування",
+    draw_cancel: "Скасувати жеребкування",
+    room_close: "Закрити кімнату",
+    room_reopen: "Знову відкрити кімнату",
+    ban: "Заблокувати користувача",
+    unban: "Розблокувати користувача",
+    few_players: "Для жеребкування потрібно щонайменше {n} гравці",
+    ask_draw: "Призначити жеребкування на {date}? Учасники отримають сповіщення.",
+    ask_draw_cancel: "Скасувати жеребкування? Учасники отримають сповіщення.",
+    ask_close: "Закрити кімнату? Жеребкування скасується, учасники отримають сповіщення.",
+    ask_reopen: "Знову відкрити кімнату? Учасники отримають сповіщення.",
+    ask_ban: "Заблокувати користувача? Бот перестане для нього працювати, у жеребкуваннях він участі не братиме.",
+    ask_unban: "Розблокувати користувача?",
+    refund: "Повернути",
+    ask_refund: "Повернути {n} Stars? Скасувати повернення не можна.",
+    refunded: "повернено {date}",
+    deleted_user: "видалений акаунт",
+    done: "Готово",
+    err_past: "Цей час уже минув",
+    err_few_players: "Замало гравців для жеребкування",
+    err_drawn: "Жеребкування вже відбулося",
+    err_closed: "Кімната закрита",
+    err_open: "Кімната вже відкрита",
+    err_no_draw: "Жеребкування не призначено",
+    err_is_admin: "Адміністратора заблокувати не можна",
+    err_refunded: "Уже повернено",
+    err_refund_failed: "Telegram не виконав повернення",
+    err_not_found: "Не знайдено: можливо, вже видалено",
     stars: "Stars у донатах", payments: "платежів",
     title: "Таємний Санта · Адмінка", tab_overview: "Огляд", tab_users: "Користувачі", tab_rooms: "Кімнати",
     tab_broadcast: "Розсилка", status: "Стан", next_draws: "Найближчі жеребкування",
@@ -89,6 +219,48 @@ const TEXTS = {
     progress: "{done} з {total} · доставлено {delivered} · заблокували {blocked} · помилки {failed}",
   },
   kaz: {
+    tab_donations: "Донаттар",
+    back: "◀ Артқа",
+    more: "Тағы көрсету",
+    banned: "әкімші бұғаттаған",
+    admin: "әкімші",
+    people: "Қатысушылар",
+    ready: "дайын",
+    miss_wish: "тілектері жоқ",
+    miss_address: "мекенжайы жоқ",
+    miss_number: "телефоны жоқ",
+    in_rooms: "Бөлмелері",
+    no_rooms: "Ешбір бөлмеде жоқ",
+    draw: "Жеребе",
+    draw_set: "Жеребені белгілеу",
+    draw_move: "Жеребені ауыстыру",
+    draw_cancel: "Жеребені болдырмау",
+    room_close: "Бөлмені жабу",
+    room_reopen: "Бөлмені қайта ашу",
+    ban: "Пайдаланушыны бұғаттау",
+    unban: "Бұғаттан шығару",
+    few_players: "Жеребеге кемінде {n} ойыншы керек",
+    ask_draw: "Жеребені {date} уақытына белгілеу керек пе? Қатысушыларға хабарланады.",
+    ask_draw_cancel: "Жеребені болдырмау керек пе? Қатысушыларға хабарланады.",
+    ask_close: "Бөлмені жабу керек пе? Жеребе болмайды, қатысушыларға хабарланады.",
+    ask_reopen: "Бөлмені қайта ашу керек пе? Қатысушыларға хабарланады.",
+    ask_ban: "Пайдаланушыны бұғаттау керек пе? Бот оған жұмыс істемейді, ол жеребеге қатыспайды.",
+    ask_unban: "Бұғаттан шығару керек пе?",
+    refund: "Қайтару",
+    ask_refund: "{n} Stars қайтару керек пе? Мұны болдырмау мүмкін емес.",
+    refunded: "қайтарылды {date}",
+    deleted_user: "жойылған аккаунт",
+    done: "Дайын",
+    err_past: "Бұл уақыт өтіп кетті",
+    err_few_players: "Жеребеге ойыншы аз",
+    err_drawn: "Жеребе өтіп қойған",
+    err_closed: "Бөлме жабық",
+    err_open: "Бөлме ашық тұр",
+    err_no_draw: "Жеребе белгіленбеген",
+    err_is_admin: "Әкімшіні бұғаттауға болмайды",
+    err_refunded: "Қайтарылып қойған",
+    err_refund_failed: "Telegram қайтаруды орындамады",
+    err_not_found: "Табылмады: жойылған болуы мүмкін",
     stars: "Донат Stars", payments: "төлемдер",
     title: "Жасырын Санта · Әкімші", tab_overview: "Шолу", tab_users: "Пайдаланушылар", tab_rooms: "Бөлмелер",
     tab_broadcast: "Тарату", status: "Күйі", next_draws: "Жақын жеребелер",
@@ -176,7 +348,7 @@ function fatal(error) {
 }
 
 function alertText(text) {
-  if (tg && tg.showAlert) tg.showAlert(text); else window.alert(text);
+  if (hasPopups) tg.showAlert(text); else window.alert(text);
 }
 
 function formatDate(iso, withTime) {
@@ -227,6 +399,13 @@ async function loadOverview() {
 
 function nothing() { return el("div", { className: "notice" }, t("nothing")); }
 
+function linkCard(open, ...children) {
+  const card = el("div", { className: "card link", role: "button", tabindex: "0" }, ...children);
+  card.addEventListener("click", open);
+  card.addEventListener("keydown", (e) => { if (e.key === "Enter") open(); });
+  return card;
+}
+
 function userCard(u) {
   const title = el("div", { className: "item-title" }, u.name || u.username || u.user_id, " ",
     u.username ? el("span", { className: "muted" }, `@${u.username}`) : null);
@@ -235,14 +414,16 @@ function userCard(u) {
     u.language ? el("span", { className: "chip" }, u.language) : null,
     el("span", { className: "chip" }, t("rooms_of", { n: u.rooms })),
     !u.active ? el("span", { className: "chip warn" }, t("inactive")) : null,
+    u.banned ? el("span", { className: "chip warn" }, t("banned")) : null,
     u.superuser ? el("span", { className: "chip" }, t("superuser")) : null,
     u.registered_at ? el("span", { className: "chip" }, formatDate(u.registered_at)) : null);
-  return el("div", { className: "card" }, title, chips);
+  return linkCard(() => openDetails("users", u.user_id), title, chips);
 }
 
+function personName(p) { return p.name || (p.username && `@${p.username}`) || p.user_id; }
+
 function roomCard(r) {
-  const owner = r.owner ? (r.owner.name || (r.owner.username && `@${r.owner.username}`) || r.owner.user_id)
-    : t("no_owner");
+  const owner = r.owner ? personName(r.owner) : t("no_owner");
   const title = el("div", { className: "item-title" }, r.name, " ", el("span", { className: "muted" }, `#${r.number}`));
   const state = r.drawn ? t("gifts", r) : r.draw_at ? t("draw_at", { date: formatDate(r.draw_at, true) })
     : r.closed ? t("closed") : t("open");
@@ -254,25 +435,193 @@ function roomCard(r) {
     !r.owner_plays ? el("span", { className: "chip" }, t("organizer")) : null,
     r.exchange_date ? el("span", { className: "chip" }, t("gift_day", { date: formatDate(r.exchange_date) })) : null,
     r.revealed ? el("span", { className: "chip" }, t("revealed")) : null);
-  return el("div", { className: "card" }, title, el("div", { className: "muted" }, state), chips);
+  return linkCard(() => openDetails("rooms", r.number), title, el("div", { className: "muted" }, state), chips);
+}
+
+// A list the server gives PAGE_SIZE at a time; query() is the text of its search field.
+function pagedList(kind, render, query) {
+  const list = document.getElementById(`${kind}-list`);
+  let seq = 0;
+  async function load(offset) {
+    const mine = ++seq;
+    try {
+      const found = await api(`${kind}?offset=${offset}&q=${encodeURIComponent(query())}`);
+      if (mine !== seq) return;
+      const nodes = found.map(render);
+      if (found.length === PAGE_SIZE) {
+        const more = el("button", { className: "plain more" }, t("more"));
+        more.addEventListener("click", () => { more.disabled = true; load(offset + PAGE_SIZE); });
+        nodes.push(more);
+      }
+      const previous = list.querySelector(".more");
+      if (previous) previous.remove();
+      if (offset) list.append(...nodes);
+      else list.replaceChildren(...(nodes.length ? nodes : [nothing()]));
+    } catch (e) {
+      const more = list.querySelector(".more");
+      if (more) more.disabled = false;
+      failed(e);
+    }
+  }
+  return () => load(0);
 }
 
 function searchable(kind, render) {
   const input = document.getElementById(`${kind}-q`);
-  const list = document.getElementById(`${kind}-list`);
-  let timer = null, seq = 0;
-  async function run() {
-    const mine = ++seq;
-    try {
-      const found = await api(`${kind}?q=${encodeURIComponent(input.value.trim())}`);
-      if (mine !== seq) return;
-      list.replaceChildren(...(found.length ? found.map(render) : [nothing()]));
-    } catch (e) {
-      if (e.status === 401 || e.status === 403) fatal(e); else alertText(t("err_network"));
-    }
-  }
+  const run = pagedList(kind, render, () => input.value.trim());
+  let timer = null;
   input.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(run, 300); });
   return run;
+}
+
+// --- one room, one user -------------------------------------------------------
+
+const detailsBody = document.getElementById("details-body");
+let currentTab = "overview";
+let detailsStack = [];
+
+function failed(e) {
+  if (e.status === 401 || e.status === 403) return fatal(e);
+  const key = `err_${e.detail}`;
+  alertText(typeof e.detail === "string" && TEXTS.eng[key] ? t(key) : t("err_network"));
+}
+
+function confirmText(text) {
+  return new Promise((resolve) => {
+    if (hasPopups) tg.showConfirm(text, resolve); else resolve(window.confirm(text));
+  });
+}
+
+// ask, send, show the new state
+async function act(button, question, path, body) {
+  if (!(await confirmText(question))) return;
+  button.disabled = true;
+  try {
+    await api(path, { method: "POST", body: JSON.stringify(body || {}) });
+    alertText(t("done"));
+  } catch (e) {
+    failed(e);
+  }
+  button.disabled = false;
+  if (!document.getElementById("fatal").hidden) return;
+  if (detailsStack.length) await showDetails(); else loaders[currentTab]();
+}
+
+function actionButton(className, label, question, path, body) {
+  const button = el("button", { className }, label);
+  button.addEventListener("click", () => act(button, question, path, body));
+  return button;
+}
+
+function openDetails(kind, id) {
+  detailsStack.push({ kind, id });
+  showDetails();
+}
+
+async function showDetails() {
+  const target = detailsStack[detailsStack.length - 1];
+  try {
+    const data = await api(`${target.kind}/${target.id}`);
+    if (target !== detailsStack[detailsStack.length - 1]) return;
+    detailsBody.replaceChildren(...(target.kind === "rooms" ? roomDetails(data) : userDetails(data)));
+    showSection("details");
+    window.scrollTo(0, 0);
+  } catch (e) {
+    if (target === detailsStack[detailsStack.length - 1]) goBack();
+    failed(e);
+  }
+}
+
+function goBack() {
+  detailsStack.pop();
+  if (detailsStack.length) return showDetails();
+  showSection(currentTab);
+  // what was changed in the details shows in the list
+  if (loaders[currentTab]) loaders[currentTab]();
+}
+
+function memberCard(m) {
+  const missing = m.missing.map((item) => el("span", { className: "chip warn" }, t(`miss_${item}`)));
+  return linkCard(() => openDetails("users", m.user_id),
+    el("div", { className: "item-title" }, personName(m), " ",
+      m.name && m.username ? el("span", { className: "muted" }, `@${m.username}`) : null),
+    el("div", { className: "chips" },
+      m.owner ? el("span", { className: "chip" }, t("owner")) : null,
+      !m.plays ? el("span", { className: "chip" }, t("organizer")) : null,
+      m.plays && !missing.length ? el("span", { className: "chip" }, t("ready")) : null, ...missing,
+      !m.active ? el("span", { className: "chip warn" }, t("inactive")) : null,
+      m.banned ? el("span", { className: "chip warn" }, t("banned")) : null));
+}
+
+// the value of a datetime-local field: the time of this device
+function localValue(date) {
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
+
+function drawForm(r) {
+  const label = t(r.draw_at ? "draw_move" : "draw_set");
+  if (r.people.filter((m) => m.plays).length < r.min_players) {
+    return el("div", { className: "muted" }, t("few_players", { n: r.min_players }));
+  }
+  const input = el("input", { type: "datetime-local", min: localValue(new Date()), "aria-label": label });
+  if (r.draw_at) input.value = localValue(new Date(r.draw_at));
+  const button = el("button", { className: "primary" }, label);
+  button.addEventListener("click", () => {
+    const date = new Date(input.value);
+    if (Number.isNaN(date.getTime())) return input.focus();
+    if (date <= new Date()) return alertText(t("err_past"));
+    act(button, t("ask_draw", { date: formatDate(date.toISOString(), true) }), `rooms/${r.number}/draw`,
+      { draw_at: date.toISOString() });
+  });
+  return el("div", { className: "actions" }, input, button,
+    r.draw_at ? actionButton("secondary", t("draw_cancel"), t("ask_draw_cancel"), `rooms/${r.number}/draw/cancel`) : null);
+}
+
+function roomDetails(r) {
+  const nodes = [plainCard(roomCard(r))];
+  if (!r.drawn && !r.closed) {
+    nodes.push(el("div", { className: "card" }, el("h2", {}, t("draw")), drawForm(r)));
+  }
+  nodes.push(el("div", { className: "card" }, el("h2", {}, t("people")), el("div", {}, r.people.length)));
+  nodes.push(...r.people.map(memberCard));
+  if (!r.drawn) {
+    nodes.push(r.closed
+      ? actionButton("primary", t("room_reopen"), t("ask_reopen"), `rooms/${r.number}/reopen`)
+      : actionButton("secondary", t("room_close"), t("ask_close"), `rooms/${r.number}/close`));
+  }
+  return nodes;
+}
+
+function userDetails(u) {
+  const nodes = [plainCard(userCard(u))];
+  if (u.admin) nodes[0].querySelector(".chips").append(el("span", { className: "chip" }, t("admin")));
+  nodes.push(el("div", { className: "card" }, el("h2", {}, t("in_rooms")),
+    el("div", {}, u.in_rooms.length || t("no_rooms"))));
+  nodes.push(...u.in_rooms.map(roomCard));
+  if (u.banned) {
+    nodes.push(actionButton("primary", t("unban"), t("ask_unban"), `users/${u.user_id}/ban`, { banned: false }));
+  } else if (!u.admin) {
+    nodes.push(actionButton("secondary", t("ban"), t("ask_ban"), `users/${u.user_id}/ban`, { banned: true }));
+  }
+  return nodes;
+}
+
+// the same card, not a link to itself
+function plainCard(card) { return el("div", { className: "card" }, ...card.childNodes); }
+
+// --- donations ------------------------------------------------------------------
+
+function donationCard(d) {
+  const refund = !d.refunded_at && d.donor
+    ? actionButton("secondary", t("refund"), t("ask_refund", { n: d.amount }), `donations/${d.id}/refund`) : null;
+  return el("div", { className: "card" },
+    el("div", { className: "item-title" }, `⭐ ${d.amount} `,
+      el("span", { className: "muted" }, d.donor ? personName(d.donor) : t("deleted_user"))),
+    el("div", { className: "chips" },
+      el("span", { className: "chip" }, formatDate(d.created_at, true)),
+      d.donor ? el("span", { className: "chip" }, `ID ${d.donor.user_id}`) : null,
+      d.refunded_at ? el("span", { className: "chip warn" }, t("refunded", { date: formatDate(d.refunded_at) })) : null),
+    refund);
 }
 
 // --- broadcast ----------------------------------------------------------------
@@ -290,7 +639,16 @@ function showBroadcast(running) {
   const done = running.total - running.left;
   document.getElementById("broadcast-bar").style.width = `${running.total ? (100 * done) / running.total : 100}%`;
   document.getElementById("broadcast-counts").textContent = t("progress", { done, ...running });
-  pollTimer = setTimeout(() => loadOverview().catch(() => {}), 2000);
+  pollTimer = setTimeout(pollBroadcast, 2000);
+}
+
+// a lost connection must not freeze the progress: try again until the panel answers
+function pollBroadcast() {
+  loadOverview().catch((e) => {
+    if (e.status === 401 || e.status === 403) return fatal(e);
+    clearTimeout(pollTimer);
+    pollTimer = setTimeout(pollBroadcast, 5000);
+  });
 }
 
 function updateCounter() {
@@ -317,9 +675,8 @@ async function sendBroadcast() {
 }
 
 textArea.addEventListener("input", updateCounter);
-sendButton.addEventListener("click", () => {
-  if (tg && tg.showConfirm) tg.showConfirm(t("confirm"), (ok) => { if (ok) sendBroadcast(); });
-  else if (window.confirm(t("confirm"))) sendBroadcast();
+sendButton.addEventListener("click", async () => {
+  if (await confirmText(t("confirm"))) sendBroadcast();
 });
 document.getElementById("broadcast-stop").addEventListener("click", async () => {
   try {
@@ -332,21 +689,32 @@ document.getElementById("broadcast-stop").addEventListener("click", async () => 
 
 // --- tabs -------------------------------------------------------------------------
 
-const loaders = { overview: loadOverview, users: searchable("users", userCard), rooms: searchable("rooms", roomCard) };
-const loaded = new Set();
+const loaders = {
+  overview: () => loadOverview().catch(failed),
+  users: searchable("users", userCard),
+  rooms: searchable("rooms", roomCard),
+  donations: pagedList("donations", donationCard, () => ""),
+};
 
-function openTab(name) {
-  document.querySelectorAll("nav button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === name)));
+function showSection(name) {
   document.querySelectorAll("main section").forEach((s) => { s.hidden = s.id !== name; });
-  if (loaders[name] && (name === "overview" || !loaded.has(name))) {
-    loaded.add(name);
-    loaders[name]().catch((e) => (e.status === 401 || e.status === 403 ? fatal(e) : alertText(t("err_network"))));
-  }
+  if (!tg || !tg.BackButton) return;
+  if (name === "details") tg.BackButton.show(); else tg.BackButton.hide();
 }
 
+function openTab(name) {
+  currentTab = name;
+  detailsStack = [];
+  document.querySelectorAll("nav button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === name)));
+  showSection(name);
+  if (loaders[name]) loaders[name]();
+}
+
+document.getElementById("back").addEventListener("click", goBack);
 document.querySelectorAll("nav button").forEach((b) => b.addEventListener("click", () => openTab(b.dataset.tab)));
 
 if (tg) { tg.ready(); tg.expand(); }
+if (tg && tg.BackButton) tg.BackButton.onClick(goBack);
 applyTexts();
 updateCounter();
 loadOverview().catch(fatal);

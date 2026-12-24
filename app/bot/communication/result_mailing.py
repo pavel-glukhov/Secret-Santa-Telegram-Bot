@@ -125,7 +125,8 @@ def draw_pairs(players: list[Player], excluded: Exclusions = frozenset()) -> lis
 async def _active_players(room: Room, session) -> tuple[list[Player], list[User]]:
     """
     Members the bot can reach right now, and the others: they blocked the
-    bot or deleted the chat, and take no part in the draw. An owner who only
+    bot, deleted the chat or are blocked by an administrator, and take no
+    part in the draw. An owner who only
     organizes is neither.
     """
     redis_client = get_redis_client()
@@ -134,7 +135,8 @@ async def _active_players(room: Room, session) -> tuple[list[Player], list[User]
     for member in await RoomRepo(session).get_list_members(room.number):
         if not room.is_player(member.user_id):
             continue
-        if await checking_user_is_active(member.user_id, session):
+        # a user blocked by an administrator cannot see the result or mark the gift
+        if member.banned_at is None and await checking_user_is_active(member.user_id, session):
             players.append(Player(user=member,
                                   wish=wishes.get(member.user_id),
                                   lang=await language_return_dataclass(redis_client, member.language)))
