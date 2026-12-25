@@ -6,16 +6,15 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 from aiogram.exceptions import TelegramNetworkError
 
-import app.core.app_init as app_init
+import app.runtimes.startup as startup
 import app.runtimes.polling as polling
 
 
 @pytest.fixture
 def broken_db(monkeypatch):
-    monkeypatch.setattr(app_init, "setup_logging", lambda cfg: None)
+    monkeypatch.setattr(startup, "setup_logging", lambda cfg: None)
     monkeypatch.setattr(polling, "setup_logging", lambda cfg: None)
-    monkeypatch.setattr(app_init, "load_languages_to_redis", AsyncMock(return_value=True))
-    monkeypatch.setattr(app_init, "check_database", AsyncMock(return_value=False))
+    monkeypatch.setattr(startup, "check_database", AsyncMock(return_value=False))
     start_polling = AsyncMock()
     monkeypatch.setattr(polling.dp, "start_polling", start_polling)
     monkeypatch.setattr(polling.bot, "delete_webhook", AsyncMock())

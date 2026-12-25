@@ -9,7 +9,7 @@ from app.bot.handlers.pagination import Pagination
 from app.bot.handlers.rooms.members import _generate_user_name_list
 from app.bot.handlers.start.language import (build_language_dict,
                                              get_source_to_next_callback)
-from app.bot.handlers.formatters import get_full_name
+from app.bot.formatters import get_full_name
 from app.core.config.app_config import load_config, webhook_settings
 from app.core.encryption import CryptData
 

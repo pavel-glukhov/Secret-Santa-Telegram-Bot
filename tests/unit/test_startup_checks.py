@@ -15,7 +15,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from redis.exceptions import ConnectionError as RedisConnectionError
 
-import app.core.app_init as app_init
+import app.runtimes.startup as startup
 import app.runtimes.polling as polling
 import app.runtimes.webhook as webhook
 import app.web.routers.webhooks as webhooks
@@ -45,34 +45,33 @@ def _refused():
 @pytest.fixture
 def healthy(monkeypatch):
     """All services answer; wiring functions are recorded instead of run."""
-    monkeypatch.setattr(app_init, "setup_logging", lambda cfg: None)
-    monkeypatch.setattr(app_init, "check_database", AsyncMock(return_value=True))
-    monkeypatch.setattr(app_init, "get_redis_client", _redis(lambda: True))
-    monkeypatch.setattr(app_init, "bot", _bot(AsyncMock(return_value=SimpleNamespace(username="santa"))))
-    monkeypatch.setattr(app_init, "load_languages_to_redis", AsyncMock(return_value=True))
+    monkeypatch.setattr(startup, "setup_logging", lambda cfg: None)
+    monkeypatch.setattr(startup, "check_database", AsyncMock(return_value=True))
+    monkeypatch.setattr(startup, "get_redis_client", _redis(lambda: True))
+    monkeypatch.setattr(startup, "bot", _bot(AsyncMock(return_value=SimpleNamespace(username="santa"))))
     wiring = SimpleNamespace(routers=Mock(), middlewares=Mock(), scheduler=Mock(), monitor=Mock(),
                              lock=Mock(acquire=AsyncMock(return_value=None)), resume_broadcast=Mock(),
                              find_waiting_santas=AsyncMock(), restore_draws=AsyncMock(), schedule_contacts_cleanup=Mock(), schedule_group_cards=Mock(),
                              schedule_missing_followups=AsyncMock())
-    monkeypatch.setattr(app_init, "register_routers", wiring.routers)
-    monkeypatch.setattr(app_init, "register_middlewares", wiring.middlewares)
-    monkeypatch.setattr(app_init, "scheduler", wiring.scheduler)
-    monkeypatch.setattr(app_init, "monitor", wiring.monitor)
-    monkeypatch.setattr(app_init, "instance_lock", wiring.lock)
-    monkeypatch.setattr(app_init, "resume_broadcast", wiring.resume_broadcast)
-    monkeypatch.setattr(app_init, "find_waiting_santas", wiring.find_waiting_santas)
-    monkeypatch.setattr(app_init, "restore_draws", wiring.restore_draws)
-    monkeypatch.setattr(app_init, "schedule_group_cards", wiring.schedule_group_cards)
-    monkeypatch.setattr(app_init, "schedule_contacts_cleanup", wiring.schedule_contacts_cleanup)
-    monkeypatch.setattr(app_init, "schedule_missing_followups", wiring.schedule_missing_followups)
+    monkeypatch.setattr(startup, "register_routers", wiring.routers)
+    monkeypatch.setattr(startup, "register_middlewares", wiring.middlewares)
+    monkeypatch.setattr(startup, "scheduler", wiring.scheduler)
+    monkeypatch.setattr(startup, "monitor", wiring.monitor)
+    monkeypatch.setattr(startup, "instance_lock", wiring.lock)
+    monkeypatch.setattr(startup, "resume_broadcast", wiring.resume_broadcast)
+    monkeypatch.setattr(startup, "find_waiting_santas", wiring.find_waiting_santas)
+    monkeypatch.setattr(startup, "restore_draws", wiring.restore_draws)
+    monkeypatch.setattr(startup, "schedule_group_cards", wiring.schedule_group_cards)
+    monkeypatch.setattr(startup, "schedule_contacts_cleanup", wiring.schedule_contacts_cleanup)
+    monkeypatch.setattr(startup, "schedule_missing_followups", wiring.schedule_missing_followups)
     return wiring
 
 
 async def test_every_unavailable_service_is_reported_at_once(monkeypatch):
-    monkeypatch.setattr(app_init, "check_database", AsyncMock(return_value=False))
-    monkeypatch.setattr(app_init, "get_redis_client", _redis(_refused))
+    monkeypatch.setattr(startup, "check_database", AsyncMock(return_value=False))
+    monkeypatch.setattr(startup, "get_redis_client", _redis(_refused))
     unauthorized = TelegramUnauthorizedError(method=GetMe(), message="Unauthorized")
-    failures = await app_init.check_services(load_config(), telegram_bot=_bot(AsyncMock(side_effect=unauthorized)))
+    failures = await startup.check_services(load_config(), telegram_bot=_bot(AsyncMock(side_effect=unauthorized)))
 
     assert len(failures) == 3
     postgres, redis, telegram = failures
@@ -82,42 +81,52 @@ async def test_every_unavailable_service_is_reported_at_once(monkeypatch):
 
 
 async def test_all_services_available(healthy):
-    assert await app_init.check_services(load_config(), telegram_bot=app_init.bot) == []
+    assert await startup.check_services(load_config(), telegram_bot=startup.bot) == []
 
 
 async def test_hanging_service_is_reported_after_timeout(healthy, monkeypatch):
-    monkeypatch.setattr(app_init, "SERVICE_CHECK_TIMEOUT", 0.05)
+    monkeypatch.setattr(startup, "SERVICE_CHECK_TIMEOUT", 0.05)
 
     async def never_answers():
         await asyncio.sleep(10)
 
-    failures = await app_init.check_services(load_config(), telegram_bot=_bot(never_answers))
+    failures = await startup.check_services(load_config(), telegram_bot=_bot(never_answers))
     assert failures == ["Telegram Bot API: no answer within 0.05 seconds"]
 
 
 async def test_hanging_database_is_reported_after_timeout(healthy, monkeypatch):
-    monkeypatch.setattr(app_init, "SERVICE_CHECK_TIMEOUT", 0.05)
+    monkeypatch.setattr(startup, "SERVICE_CHECK_TIMEOUT", 0.05)
 
     async def never_answers():
         await asyncio.sleep(10)
 
-    monkeypatch.setattr(app_init, "check_database", never_answers)
-    failures = await app_init.check_services(load_config(), telegram_bot=app_init.bot)
+    monkeypatch.setattr(startup, "check_database", never_answers)
+    failures = await startup.check_services(load_config(), telegram_bot=startup.bot)
     assert len(failures) == 1 and "PostgreSQL" in failures[0]
 
 
 async def test_nothing_is_wired_when_a_service_is_down(healthy, monkeypatch):
-    monkeypatch.setattr(app_init, "get_redis_client", _redis(_refused))
-    with pytest.raises(app_init.StartupError) as error:
-        await app_init.init_application(load_config())
+    monkeypatch.setattr(startup, "get_redis_client", _redis(_refused))
+    with pytest.raises(startup.StartupError) as error:
+        await startup.init_application(load_config())
     assert "Redis" in str(error.value)
     healthy.routers.assert_not_called()
     healthy.middlewares.assert_not_called()
     healthy.scheduler.start.assert_not_called()
 
 
+async def test_bot_does_not_start_with_a_broken_language_file(healthy, tmp_path):
+    (tmp_path / "eng.json").write_text("{", encoding="utf-8")
+    config = load_config()
+    broken = replace(config, bot=replace(config.bot, language_folder=str(tmp_path)))
+    with pytest.raises(startup.StartupError, match="eng.json"):
+        await startup.init_application(broken)
+    healthy.lock.acquire.assert_not_awaited()
+    healthy.scheduler.start.assert_not_called()
+
+
 async def test_bot_is_wired_when_all_services_are_up(healthy):
-    await app_init.init_application(load_config())
+    await startup.init_application(load_config())
     healthy.routers.assert_called_once()
     healthy.middlewares.assert_called_once()
     healthy.scheduler.start.assert_called_once()
@@ -132,8 +141,8 @@ async def test_bot_is_wired_when_all_services_are_up(healthy):
 
 async def test_second_instance_does_not_start(healthy):
     healthy.lock.acquire.return_value = "santa-host:1"
-    with pytest.raises(app_init.StartupError) as error:
-        await app_init.init_application(load_config())
+    with pytest.raises(startup.StartupError) as error:
+        await startup.init_application(load_config())
     assert "santa-host:1" in str(error.value)
     healthy.routers.assert_not_called()
     healthy.scheduler.start.assert_not_called()
@@ -143,7 +152,7 @@ async def test_second_instance_does_not_start(healthy):
 async def test_polling_exits_with_code_1_and_names_the_service(monkeypatch, caplog):
     monkeypatch.setattr(polling, "setup_logging", lambda cfg: None)
     monkeypatch.setattr(polling, "init_application",
-                        AsyncMock(side_effect=app_init.StartupError(["Redis at redis:6379: refused"])))
+                        AsyncMock(side_effect=startup.StartupError(["Redis at redis:6379: refused"])))
     start_polling = AsyncMock()
     monkeypatch.setattr(polling.dp, "start_polling", start_polling)
     monkeypatch.setattr(polling.bot.session, "close", AsyncMock())
@@ -156,10 +165,10 @@ async def test_polling_exits_with_code_1_and_names_the_service(monkeypatch, capl
 
 async def test_webhook_server_does_not_start_when_a_service_is_down(monkeypatch):
     monkeypatch.setattr(webhook, "init_application",
-                        AsyncMock(side_effect=app_init.StartupError(["PostgreSQL: no connection"])))
+                        AsyncMock(side_effect=startup.StartupError(["PostgreSQL: no connection"])))
     set_webhook = AsyncMock()
     monkeypatch.setattr(webhook.bot, "set_webhook", set_webhook)
-    with pytest.raises(app_init.StartupError):
+    with pytest.raises(startup.StartupError):
         await webhook.on_startup()
     assert set_webhook.await_count == 0
 
@@ -175,7 +184,7 @@ async def test_webhook_is_set_with_secret(monkeypatch):
 
 
 def test_stopping_scheduler_that_never_started():
-    app_init.stop_scheduler()
+    startup.stop_scheduler()
 
 
 def test_production_webhook_app_has_no_debug_and_no_docs():
@@ -197,10 +206,10 @@ def test_webhook_app_starts_and_stops_the_application(monkeypatch):
 def test_webhook_app_does_not_start_when_the_startup_fails(monkeypatch):
     shutdown = AsyncMock()
     monkeypatch.setattr(webhook, "on_startup",
-                        AsyncMock(side_effect=app_init.StartupError(["Redis: refused"])))
+                        AsyncMock(side_effect=startup.StartupError(["Redis: refused"])))
     monkeypatch.setattr(webhook, "on_shutdown", shutdown)
 
-    with pytest.raises(app_init.StartupError):
+    with pytest.raises(startup.StartupError):
         with TestClient(webhook.create_app()):
             pass
     assert shutdown.await_count == 0

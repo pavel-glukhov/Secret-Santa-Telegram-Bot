@@ -14,11 +14,11 @@ from app.bot.communication.group_cards import refresh_cards
 from app.bot.communication.telegram_messaging import safe_send_message, send_many
 from app.bot.filters.rooms import RoomAccess, room_action
 from app.bot.formatting import SafeHtml, escape, format_html
-from app.bot.handlers.formatters import get_full_name
+from app.bot.formatters import get_full_name
 from app.bot.handlers.pagination import INERT_CALLBACK
 from app.bot.handlers.rooms.rooms_general_menu import show_room_menu
 from app.bot.keyboards.common import back_keyboard, generate_inline_keyboard
-from app.bot.languages.loader import language_return_dataclass
+from app.bot.languages.loader import translation
 from app.bot.languages.schemes import TranslationMainSchema
 from app.bot.readiness import missing_details
 from app.core.database.models import Room, User
@@ -107,7 +107,7 @@ async def nudge_not_ready(callback: types.CallbackQuery,
 
     stats = await send_many([
         member_reminder(member.user_id, room, missing[member.user_id],
-                        await language_return_dataclass(redis_client, member.language), nudge=True)
+                        translation(member.language), nudge=True)
         for member in targets
     ])
     logger.info(f'The owner of the room [{room_number}] reminded {stats.delivered} of {len(targets)} players')
@@ -215,7 +215,7 @@ def member_keyboard(members: list[User], lang: TranslationMainSchema, page: int,
 
 
 async def _tell_removed_member(member: User, room: Room) -> None:
-    lang = await language_return_dataclass(get_redis_client(), member.language)
+    lang = translation(member.language)
     await safe_send_message(
         user_id=member.user_id,
         text=format_html(lang.messages.rooms_menu.members.removed_notice, room_name=room.name),

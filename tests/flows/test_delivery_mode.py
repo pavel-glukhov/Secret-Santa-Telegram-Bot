@@ -4,12 +4,11 @@ from datetime import datetime, timedelta
 from sqlalchemy import select
 
 from app.bot.communication.result_mailing import send_result_of_game
-from app.bot.languages.loader import language_return_dataclass
+from app.bot.languages.loader import translation
 from app.bot.states.rooms_states import CreateRoom
 from app.core.config.app_config import load_config
 from app.core.database.models import DELIVERY_IN_PERSON, DELIVERY_MAIL, Room
 from app.core.encryption import CryptData
-from app.core.redis import get_redis_client
 from tests.factories import get_room, make_room, make_user
 
 OWNER, B, C, GUEST = 1001, 2002, 3003, 4004
@@ -18,7 +17,7 @@ ADDRESS, PHONE = "Abay avenue 10", "+77001112233"
 
 
 async def _eng():
-    return await language_return_dataclass(get_redis_client(), "eng")
+    return translation("eng")
 
 
 async def _rooms(session):

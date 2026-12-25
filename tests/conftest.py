@@ -9,7 +9,7 @@ Everything external is replaced in-process, the application code is used as is:
   enforced with triggers, the same way PostgreSQL rejects too long values).
   The real ``app.core.database.sessions.get_session`` is used, only its engine
   is swapped.
-* Redis -> fakeredis (languages, APScheduler ``RedisJobStore``).
+* Redis -> fakeredis (APScheduler ``RedisJobStore``, broadcast, locks).
 * Telegram -> ``tests.fake_telegram.FakeTelegramSession`` attached to the real
   ``app.bot.loader.bot``; updates go through the real ``app.bot.loader.dp``
   with the real routers and middlewares.
@@ -51,7 +51,7 @@ from sqlalchemy.pool import NullPool  # noqa: E402
 
 import app.core.redis as app_redis  # noqa: E402
 from app.bot.communication import telegram_messaging  # noqa: E402
-from app.bot.languages.loader import load_language_files_to_redis  # noqa: E402
+from app.bot.languages.loader import load_translations  # noqa: E402
 from app.bot.loader import bot, dp  # noqa: E402
 from app.bot.register_middlewares import register_middlewares  # noqa: E402
 from app.bot.register_routers import register_routers  # noqa: E402
@@ -70,7 +70,8 @@ def unpaced_sending(monkeypatch):
 
 @pytest.fixture(scope="session", autouse=True)
 def wired_dispatcher():
-    """Wire the production dispatcher once, exactly like app_init does."""
+    """Wire the production dispatcher once, exactly like app.runtimes.startup does."""
+    load_translations(load_config().bot.language_folder)
     register_routers(dp)
     register_middlewares(dp)
     yield dp
@@ -145,7 +146,6 @@ async def redis_server():
     app_redis.pool = redis.ConnectionPool(
         connection_class=fakeredis.FakeRedisConnection, server=server,
         decode_responses=True, encoding="utf-8")
-    await load_language_files_to_redis(load_config().bot.language_folder, app_redis.get_redis_client())
     yield server
     app_redis.pool = original
 

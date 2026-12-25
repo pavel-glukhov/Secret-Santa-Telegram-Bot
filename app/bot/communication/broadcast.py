@@ -18,7 +18,7 @@ from aiogram.types import InlineKeyboardMarkup
 from app.bot.communication.telegram_messaging import BLOCKED, DELIVERED, FAILED, safe_send_message, send_message
 from app.bot.formatting import format_html
 from app.bot.keyboards.common import generate_inline_keyboard
-from app.bot.languages.loader import language_return_dataclass
+from app.bot.languages.loader import translation
 from app.core.database.repo.users import UserRepo
 from app.core.database.sessions import get_session
 from app.core.redis import get_redis_client
@@ -116,7 +116,7 @@ async def _send_all(resumed: bool) -> None:
     redis = get_redis_client()
     state = redis.hgetall(STATE_KEY)
     admin_id, text = int(state['admin_id']), state['text']
-    lang = await language_return_dataclass(redis, state.get('language') or None)
+    lang = translation(state.get('language') or None)
     if resumed:
         await safe_send_message(admin_id, format_html(lang.messages.admin.broadcast_resumed,
                                                       left=redis.llen(QUEUE_KEY), count=state['total']),

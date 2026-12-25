@@ -9,7 +9,7 @@ What is where:
 | Storage    | Contents                                                       |
 |------------|----------------------------------------------------------------|
 | PostgreSQL | users, rooms, wishes, draw results, messages                   |
-| Redis      | scheduled draws (APScheduler jobs), FSM states, translations   |
+| Redis      | scheduled draws (APScheduler jobs), FSM states, broadcasts     |
 
 Redis runs with AOF (`--appendonly yes`): after a crash at most about one
 second of changes is lost. The daily snapshot protects against the loss of

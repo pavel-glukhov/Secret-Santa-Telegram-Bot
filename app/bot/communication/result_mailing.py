@@ -18,9 +18,9 @@ from app.bot.communication.result_delivery import mark_pending, result_keyboard,
 from app.bot.communication.telegram_messaging import safe_send_message, send_many
 from app.bot.communication.users_checker import TelegramUnavailable, checking_user_is_active
 from app.bot.formatting import format_html
-from app.bot.handlers.formatters import get_full_name
+from app.bot.formatters import get_full_name
 from app.bot.keyboards.common import generate_inline_keyboard
-from app.bot.languages.loader import language_return_dataclass
+from app.bot.languages.loader import translation
 from app.bot.languages.schemes import TranslationMainSchema
 from app.core.database.models import GameResult, Room, User
 from app.core.database.repo.exclusions import ExclusionRepo
@@ -29,7 +29,6 @@ from app.core.database.repo.rooms import RoomRepo
 from app.core.database.repo.wishes import WishRepo
 from app.core.database.sessions import get_session
 from app.core.draw import Exclusions, Repeats, random_cycle
-from app.core.redis import get_redis_client
 from app.core.scheduler.operations import TaskScheduler
 
 logger = logging.getLogger(__name__)
@@ -114,7 +113,6 @@ async def _mail_results(room_number: int, room_db_id: int) -> None:
     it went. Everything comes from the database, so that a draw interrupted
     at any point goes on in the same way.
     """
-    redis_client = get_redis_client()
     async with get_session() as session:
         room = await RoomRepo(session).get(room_number)
         if room is None:
@@ -126,7 +124,7 @@ async def _mail_results(room_number: int, room_db_id: int) -> None:
         for pair in pairs:
             # without a recipient (the account was deleted) there is nothing to send
             if pair.result_delivered_at is None and pair.recipient is not None:
-                lang = await language_return_dataclass(redis_client, pair.sender.language)
+                lang = translation(pair.sender.language)
                 messages.append({
                     'user_id': pair.sender_id,
                     'text': result_text(lang, pair.recipient, wishes.get(pair.recipient_id), room.name, room.budget,
@@ -167,7 +165,7 @@ async def _report_to_owner(room: Room, pairs: list[GameResult], undelivered: set
     santas = {pair.sender_id for pair in pairs}
     if owner is None or (room.owner_plays and owner.user_id not in santas):
         return
-    lang = await language_return_dataclass(get_redis_client(), owner.language)
+    lang = translation(owner.language)
     texts = lang.result_mailing
     if not room.owner_plays:
         await safe_send_message(
@@ -243,7 +241,7 @@ async def _insufficient_number_players(room: Room, session) -> None:
     owner = await session.get(User, room.owner_id) if room.owner_id else None
     if owner is None:
         return
-    lang = await language_return_dataclass(get_redis_client(), owner.language)
+    lang = translation(owner.language)
     await safe_send_message(
         user_id=owner.user_id,
         text=format_html(lang.result_mailing.message_text, room_name=room.name),

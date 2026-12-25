@@ -1,3 +1,7 @@
+"""
+Starting and stopping the bot, the same for both runtimes: the services are
+checked, the bot is wired, the scheduler and the periodic jobs start.
+"""
 import asyncio
 import logging
 from datetime import timedelta
@@ -7,7 +11,6 @@ from aiogram.exceptions import (TelegramAPIError, TelegramNetworkError,
                                 TelegramUnauthorizedError)
 from aiogram.fsm.storage.base import BaseStorage
 from aiogram.fsm.storage.redis import RedisStorage
-from pydantic import ValidationError
 from redis.exceptions import RedisError
 
 from app.bot.communication.broadcast import resume_broadcast
@@ -16,7 +19,7 @@ from app.bot.communication.draw_recovery import restore_draws
 from app.bot.communication.exchange_reminder import schedule_missing_followups
 from app.bot.communication.group_cards import schedule_group_cards
 from app.bot.communication.result_delivery import find_waiting_santas
-from app.bot.languages.loader import load_language_files_to_redis
+from app.bot.languages.loader import load_translations
 from app.bot.loader import bot, dp
 from app.bot.register_middlewares import register_middlewares
 from app.bot.register_routers import register_routers
@@ -60,9 +63,10 @@ async def init_application(config: AppConfig) -> None:
     if failures:
         raise StartupError(failures)
 
-    if not await load_languages_to_redis(config):
-        raise StartupError(["Languages: the language files could not be loaded "
-                            "(Redis is unavailable or a file is invalid, see the log above)"])
+    try:
+        load_translations(config.bot.language_folder)
+    except ValueError as e:
+        raise StartupError([f"Languages: {e}"]) from e
 
     holder = await instance_lock.acquire()
     if holder:
@@ -166,21 +170,3 @@ def stop_scheduler() -> None:
         scheduler.shutdown(wait=False)
     monitor.stop()
     instance_lock.release()
-
-
-async def load_languages_to_redis(config) -> bool:
-    """Load language dicts to redis"""
-    try:
-        await load_language_files_to_redis(
-            config.bot.language_folder,
-            get_redis_client()
-        )
-        logger.info("Languages successfully loaded into Redis.")
-        return True
-    except RedisError as e:
-        logger.critical("Redis is unavailable, the language files were not loaded")
-        logger.debug("Redis error details", exc_info=e)
-        return False
-    except ValidationError as e:
-        logger.critical(f"A language file does not match TranslationMainSchema: {e}")
-        return False

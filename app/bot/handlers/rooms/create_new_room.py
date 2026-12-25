@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.bot.formatting import format_html
 from app.bot.keyboards.common import back_keyboard, cancel_keyboard, generate_inline_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
+from app.bot.links import invitation_url
 from app.bot.prompt import edit_prompt, start_prompt
 from app.bot.states.rooms_states import CreateRoom
 from app.bot.utils import prompt_text_too_long, safe_delete_message
@@ -156,8 +157,7 @@ async def _create(message: types.Message,
                       format_html(texts.create_new_room_forth_msg, room_name=room.name, room_number=room.number))
     await state.clear()
 
-    invitation_url = f"https://t.me/{load_config().bot.telegram_login}?start=room_{room.number}"
-    await message.answer(text=format_html(texts.join_room_url, url=invitation_url))
+    await message.answer(text=format_html(texts.join_room_url, url=invitation_url(room.number)))
     if not room.owner_plays:
         next_step = texts.create_new_room_additional_msg_organizer
     elif room.gifts_are_sent:

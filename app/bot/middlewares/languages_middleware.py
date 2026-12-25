@@ -1,12 +1,7 @@
-from collections.abc import Callable
-
 from aiogram import BaseMiddleware
 from aiogram.types import Update
-from redis import Redis
 
-from app.bot.languages.loader import (get_available_languages,
-                                      language_return_dataclass,
-                                      resolve_language)
+from app.bot.languages.loader import available_languages, resolve_language, translation
 from app.core.database.repo.users import UserRepo
 
 
@@ -19,9 +14,8 @@ class LanguageMiddleware(BaseMiddleware):
     session_factory is used only when there is none.
     """
 
-    def __init__(self, redis_client: Callable[[], Redis], session_factory):
+    def __init__(self, session_factory):
         super().__init__()
-        self.redis_client = redis_client
         self.session_factory = session_factory
 
     async def __call__(self, handler, event: Update, data: dict):
@@ -37,7 +31,7 @@ class LanguageMiddleware(BaseMiddleware):
         return await handler(event, data)
 
     async def _set_language(self, chat_id: int, data: dict, session) -> None:
-        data['available_languages'] = get_available_languages(self.redis_client())
+        data['available_languages'] = available_languages()
         from_user = data.get('event_from_user')
         users = UserRepo(session)
         user = await users.get_user_or_none(chat_id)
@@ -49,7 +43,7 @@ class LanguageMiddleware(BaseMiddleware):
 
         user_language = (user.language if user else None) or resolve_language(
             from_user.language_code if from_user else None)
-        data['lang'] = await language_return_dataclass(self.redis_client(), user_language)
+        data['lang'] = translation(user_language)
 
     @staticmethod
     def _get_chat_id(event: Update) -> int | None:

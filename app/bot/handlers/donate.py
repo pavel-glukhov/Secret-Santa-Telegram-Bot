@@ -15,15 +15,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.bot.communication.telegram_messaging import safe_send_message
 from app.bot.filters.admin import IsAdmin
 from app.bot.formatting import format_html
-from app.bot.handlers.formatters import get_full_name
+from app.bot.formatters import get_full_name
 from app.bot.keyboards.common import generate_inline_keyboard
-from app.bot.languages.loader import language_return_dataclass
+from app.bot.languages.loader import translation
 from app.bot.languages.schemes import TranslationMainSchema
 from app.core.config.app_config import load_config
 from app.core.database.models import Donation, User
 from app.core.database.repo.admin_log import AdminLogRepo
 from app.core.database.repo.donations import DonationRepo
-from app.core.redis import get_redis_client
 
 logger = logging.getLogger(__name__)
 router = Router()
@@ -101,7 +100,7 @@ async def _tell_admin(session: AsyncSession, user: types.User, payment: types.Su
         return
     admin_id = int(admin_chat_id)
     admin = await session.get(User, admin_id)
-    lang = await language_return_dataclass(get_redis_client(), admin.language if admin else None)
+    lang = translation(admin.language if admin else None)
     donor = await session.get(User, user.id)
     name = ((get_full_name(donor) if donor else None)
             or ' '.join(p for p in (user.first_name, user.last_name) if p) or str(user.id))
@@ -156,5 +155,5 @@ async def refund_donation(bot: Bot, session: AsyncSession, donation: Donation, a
 async def tell_donor_about_refund(donor: User | None, amount: int) -> None:
     if donor is None:
         return
-    lang = await language_return_dataclass(get_redis_client(), donor.language)
+    lang = translation(donor.language)
     await safe_send_message(donor.user_id, format_html(lang.messages.donate.refunded_notice, amount=amount))

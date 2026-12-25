@@ -3,7 +3,7 @@ from datetime import date, timedelta
 
 from app.bot.communication.exchange_reminder import (schedule_exchange_reminder, schedule_missing_followups,
                                                      send_exchange_followup)
-from app.bot.handlers.rooms.rooms_general_menu import invitation_url
+from app.bot.links import invitation_url
 from app.core.database.models import DELIVERY_IN_PERSON
 from app.core.scheduler.operations import EXCHANGE, FOLLOWUP, TaskScheduler, room_task_id
 from tests.factories import make_room

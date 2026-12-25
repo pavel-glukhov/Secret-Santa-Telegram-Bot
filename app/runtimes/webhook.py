@@ -6,7 +6,7 @@ from fastapi import FastAPI
 
 from app.bot.communication.broadcast import cancel_broadcast
 from app.bot.loader import bot
-from app.core.app_init import (StartupError, close_storage, init_application,
+from app.runtimes.startup import (StartupError, close_storage, init_application,
                                stop_scheduler, use_redis_storage)
 from app.core import runtime
 from app.core.config.app_config import load_config, webhook_settings

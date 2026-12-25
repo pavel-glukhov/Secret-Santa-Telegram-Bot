@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.bot.communication.result_mailing import MIN_PLAYERS
 from app.bot.filters.rooms import RoomAccess, room_action
 from app.bot.formatting import format_html
-from app.bot.handlers.formatters import get_full_name
+from app.bot.formatters import get_full_name
 from app.bot.handlers.rooms.members import member_keyboard
 from app.bot.handlers.rooms.rooms_general_menu import show_room_menu
 from app.bot.keyboards.common import back_keyboard

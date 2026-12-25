@@ -8,7 +8,7 @@ from fakeredis import FakeServer
 from fakeredis.aioredis import FakeRedis
 
 from app.bot.loader import dp
-from app.core.app_init import use_redis_storage
+from app.runtimes.startup import use_redis_storage
 from app.core.config.app_config import load_config
 from app.core.scheduler.operations import TaskScheduler
 from tests.factories import get_user, make_room, make_user, wish_of

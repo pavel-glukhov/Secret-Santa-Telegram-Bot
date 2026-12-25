@@ -14,11 +14,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.bot.communication.telegram_messaging import broadcaster, safe_send_message
 from app.bot.filters.rooms import RoomAccess, room_action
 from app.bot.formatting import format_html
-from app.bot.handlers.formatters import get_full_name
+from app.bot.formatters import get_full_name
 from app.bot.handlers.rooms.rooms_general_menu import (can_thank_santa, can_track, can_undo_received,
                                                      can_undo_sent, show_room_menu)
 from app.bot.keyboards.common import back_keyboard, cancel_keyboard, generate_inline_keyboard
-from app.bot.languages.loader import language_return_dataclass
+from app.bot.languages.loader import translation
 from app.bot.languages.schemes import TranslationMainSchema
 from app.bot.prompt import edit_prompt, start_flow
 from app.bot.states.rooms_states import TrackingNumber
@@ -28,7 +28,6 @@ from app.core.database.models import User
 from app.core.database.repo.game_result import GameResultRepo
 from app.core.database.repo.rooms import RoomRepo
 from app.core.database.repo.users import UserRepo
-from app.core.redis import get_redis_client
 
 logger = logging.getLogger(__name__)
 router = Router()
@@ -156,7 +155,7 @@ async def thank_santa(callback: types.CallbackQuery,
         await results.mark(received, 'thanked_at')
         logger.info(f'The recipient [{callback.from_user.id}] of the room [{room_number}] thanked the Santa')
         recipient = await UserRepo(session).get_user_or_none(callback.from_user.id)
-        santa_lang = await language_return_dataclass(get_redis_client(), received.sender.language)
+        santa_lang = translation(received.sender.language)
         await safe_send_message(
             user_id=received.sender.user_id,
             text=format_html(
@@ -197,12 +196,11 @@ async def reveal(callback: types.CallbackQuery,
         return await show_room_menu(callback, session, lang, room_number)
 
     await rooms.update(room_number, revealed_at=datetime.now(timezone.utc))
-    redis_client = get_redis_client()
     notices = []
     for pair in await GameResultRepo(session).get_room_pairs(room_number):
         if pair.sender is None or pair.recipient is None:
             continue
-        recipient_lang = await language_return_dataclass(redis_client, pair.recipient.language)
+        recipient_lang = translation(pair.recipient.language)
         notices.append({
             'user_id': pair.recipient.user_id,
             'text': format_html(recipient_lang.messages.rooms_menu.gift_status.reveal_notice,
@@ -226,7 +224,7 @@ async def _can_reveal(session: AsyncSession, room) -> bool:
 
 
 async def _notify(user: User, room, text_key: str, **values) -> None:
-    lang = await language_return_dataclass(get_redis_client(), user.language)
+    lang = translation(user.language)
     await safe_send_message(
         user_id=user.user_id,
         text=format_html(getattr(lang.messages.rooms_menu.gift_status, text_key), room_name=room.name, **values),

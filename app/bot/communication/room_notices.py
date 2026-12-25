@@ -3,12 +3,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot.communication.telegram_messaging import safe_send_message
 from app.bot.formatting import format_html
-from app.bot.handlers.formatters import get_full_name
+from app.bot.formatters import get_full_name
 from app.bot.keyboards.common import generate_inline_keyboard
-from app.bot.languages.loader import language_return_dataclass
+from app.bot.languages.loader import translation
 from app.core.database.models import Room, User
 from app.core.database.repo.rooms import RoomRepo
-from app.core.redis import get_redis_client
 
 
 async def tell_owner_about_member(session: AsyncSession, room: Room, member: User | None, joined: bool) -> None:
@@ -19,7 +18,7 @@ async def tell_owner_about_member(session: AsyncSession, room: Room, member: Use
     if owner is None:
         return
 
-    lang = await language_return_dataclass(get_redis_client(), owner.language)
+    lang = translation(owner.language)
     texts = lang.messages.rooms_menu.members
     await safe_send_message(
         user_id=owner.user_id,

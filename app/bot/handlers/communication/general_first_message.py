@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.bot.communication.telegram_messaging import safe_send_message
 from app.bot.formatting import format_html
 from app.bot.keyboards.common import back_keyboard, cancel_keyboard, generate_inline_keyboard
-from app.bot.languages.loader import language_return_dataclass
+from app.bot.languages.loader import translation
 from app.bot.languages.schemes import TranslationMainSchema
 from app.bot.prompt import edit_prompt, start_flow
 from app.bot.states.communication_states import MessageToRecipient, MessageToSanta
@@ -25,7 +25,6 @@ from app.core.database.repo.communication import CommunicationRepo
 from app.core.database.repo.game_result import GameResultRepo
 from app.core.database.repo.rooms import RoomRepo
 from app.core.database.repo.users import UserRepo
-from app.core.redis import get_redis_client
 
 logger = logging.getLogger(__name__)
 
@@ -79,8 +78,7 @@ async def relay_message(message: types.Message,
     room = await RoomRepo(session).get((await state.get_data())['room_number'])
     addressee = await direction.addressee(session, room.number, user_id)
 
-    addressee_lang = await language_return_dataclass(
-        get_redis_client(), await UserRepo(session).get_user_language(addressee.user_id))
+    addressee_lang = translation(await UserRepo(session).get_user_language(addressee.user_id))
     relayed_text = format_html(direction.texts_of(addressee_lang).msg_text,
                                room_name=room.name, room_number=room.number, text_message=text)
     if len(text) > MESSAGE_MAX_LENGTH or len(relayed_text) > TELEGRAM_TEXT_LIMIT:

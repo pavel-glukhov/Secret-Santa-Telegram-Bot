@@ -18,10 +18,9 @@ from aiogram.types import ErrorEvent, Update, User
 
 from app.bot.keyboards.common import generate_inline_keyboard
 from app.bot.loader import dp
-from app.bot.languages.loader import language_return_dataclass, resolve_language
+from app.bot.languages.loader import resolve_language, translation
 from app.core.database.repo.users import UserRepo
 from app.core.database.sessions import get_session
-from app.core.redis import get_redis_client
 
 logger = logging.getLogger(__name__)
 router = Router()
@@ -86,9 +85,7 @@ async def _error_message(user: User):
     try:
         async with get_session() as session:
             language = await UserRepo(session).get_user_language(user.id)
-        lang = await language_return_dataclass(
-            get_redis_client(), language or resolve_language(user.language_code)
-        )
+        lang = translation(language or resolve_language(user.language_code))
     except Exception as e:
         logger.warning(f"Error message translation unavailable: {e}")
         return FALLBACK_TEXT, None

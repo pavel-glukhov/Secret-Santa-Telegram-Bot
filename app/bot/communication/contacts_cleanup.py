@@ -7,12 +7,11 @@ import logging
 
 from app.bot.communication.telegram_messaging import broadcaster
 from app.bot.keyboards.common import generate_inline_keyboard
-from app.bot.languages.loader import language_return_dataclass
+from app.bot.languages.loader import translation
 from app.core.database.repo.admin_log import AdminLogRepo
 from app.core.database.repo.contacts import ContactsRepo
 from app.core.database.repo.settings import CONTACTS_DAYS, SettingsRepo
 from app.core.database.sessions import get_session
-from app.core.redis import get_redis_client
 from app.core.scheduler import scheduler
 
 logger = logging.getLogger(__name__)
@@ -38,7 +37,7 @@ async def delete_old_contacts() -> int:
 
     notices = []
     for user_id, language in users:
-        lang = await language_return_dataclass(get_redis_client(), language)
+        lang = translation(language)
         notices.append({
             'user_id': user_id,
             'text': lang.messages.profile_menu.delete_information.auto_deleted,

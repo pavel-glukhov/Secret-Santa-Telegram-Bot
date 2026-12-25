@@ -18,17 +18,16 @@ from app.bot.dates import read_datetime, show_date, show_datetime
 from app.bot.formatting import format_html
 from app.bot.filters.rooms import RoomAccess, room_action
 from app.bot.communication.result_mailing import MIN_PLAYERS, send_result_of_game
-from app.bot.handlers.formatters import exchange_date_line
+from app.bot.formatters import exchange_date_line
 from app.bot.handlers.rooms.rooms_general_menu import closed_room_view, show_room_menu
 from app.bot.keyboards.common import generate_inline_keyboard
-from app.bot.languages.loader import language_return_dataclass
+from app.bot.languages.loader import translation
 from app.bot.languages.schemes import TranslationMainSchema
 from app.bot.states.start_game_states import DateTimePicker
 from app.bot.utils import to_user_timezone
 from app.core.database.models import Room
 from app.core.database.repo.rooms import RoomRepo
 from app.core.database.repo.users import UserRepo
-from app.core.redis import get_redis_client
 from app.core.scheduler.operations import TaskScheduler
 
 logger = logging.getLogger(__name__)
@@ -305,7 +304,6 @@ async def _draw_notices(session: AsyncSession,
     and timezone; only the day, the time inside the range stays a surprise.
     A member whose day did not change is not told again.
     """
-    redis_client = get_redis_client()
     notices = []
     for member in await RoomRepo(session).get_list_members(room.number):
         if member.user_id == owner_id:
@@ -313,7 +311,7 @@ async def _draw_notices(session: AsyncSession,
         day = to_user_timezone(draw_at, member.timezone).date()
         if previous_draw_at and to_user_timezone(previous_draw_at, member.timezone).date() == day:
             continue
-        member_lang = await language_return_dataclass(redis_client, member.language)
+        member_lang = translation(member.language)
         texts = member_lang.messages.game_menu.start_game
         if previous_draw_at:
             template = texts.draw_rescheduled_notice

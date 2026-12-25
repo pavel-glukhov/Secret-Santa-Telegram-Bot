@@ -14,9 +14,9 @@ from aiogram.types import Update
 from app.bot.communication.telegram_messaging import DELIVERED, safe_send_message, send_message
 from app.bot.dates import show_date
 from app.bot.formatting import format_html
-from app.bot.handlers.formatters import get_full_name
+from app.bot.formatters import get_full_name
 from app.bot.keyboards.common import generate_inline_keyboard
-from app.bot.languages.loader import language_return_dataclass
+from app.bot.languages.loader import translation
 from app.bot.languages.schemes import TranslationMainSchema
 from app.core.database.models import User
 from app.core.database.repo.game_result import GameResultRepo
@@ -106,7 +106,7 @@ async def _deliver(user_id: int, session) -> int:
     results = GameResultRepo(session)
     santa = await session.get(User, user_id)
     pending = await results.undelivered_of(user_id) if santa else []
-    lang = await language_return_dataclass(get_redis_client(), santa.language) if santa else None
+    lang = translation(santa.language) if santa else None
     delivered = left = 0
     for result in pending:
         room = result.room
@@ -135,7 +135,7 @@ async def _tell_owner(room, santa: User, session) -> None:
     owner = await session.get(User, room.owner_id)
     if owner is None:
         return
-    lang = await language_return_dataclass(get_redis_client(), owner.language)
+    lang = translation(owner.language)
     await safe_send_message(
         user_id=owner.user_id,
         text=format_html(lang.result_mailing.delivered_late, room_name=room.name,

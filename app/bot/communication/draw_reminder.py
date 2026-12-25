@@ -8,16 +8,15 @@ from datetime import datetime, timedelta, timezone
 from app.bot.communication.result_mailing import MIN_PLAYERS
 from app.bot.communication.telegram_messaging import broadcaster
 from app.bot.formatting import format_html
-from app.bot.handlers.formatters import get_full_name
+from app.bot.formatters import get_full_name
 from app.bot.keyboards.common import generate_inline_keyboard
-from app.bot.languages.loader import language_return_dataclass
+from app.bot.languages.loader import translation
 from app.bot.languages.schemes import TranslationMainSchema
 from app.bot.readiness import ADDRESS, NUMBER, WISH, missing_details
 from app.core.database.repo.game_result import GameResultRepo
 from app.core.database.repo.rooms import RoomRepo
 from app.core.database.repo.wishes import WishRepo
 from app.core.database.sessions import get_session
-from app.core.redis import get_redis_client
 from app.core.scheduler.operations import REMINDER, TaskScheduler, room_task_id
 
 logger = logging.getLogger(__name__)
@@ -50,7 +49,6 @@ async def send_draw_reminder(room_number: int) -> None:
         logger.info(f'The reminder for the room [{room_number}] was skipped: no draw ahead.')
         return
 
-    redis_client = get_redis_client()
     async with get_session() as session:
         room = await RoomRepo(session).get(room_number)
         if room is None or room.is_closed or await GameResultRepo(session).get_room_id_count(room_number) > 0:
@@ -62,7 +60,7 @@ async def send_draw_reminder(room_number: int) -> None:
         # an owner who only organizes has nothing to fill in
         missing = {member.user_id: missing_details(member, wishes.get(member.user_id), room.gifts_are_sent)
                    if room.is_player(member.user_id) else [] for member in members}
-        langs = {member.user_id: await language_return_dataclass(redis_client, member.language)
+        langs = {member.user_id: translation(member.language)
                  for member in members}
         owner = next((member for member in members if member.user_id == room.owner_id), None)
         players = [member for member in members if room.is_player(member.user_id)]

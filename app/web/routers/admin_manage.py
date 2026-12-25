@@ -21,7 +21,7 @@ from app.bot.formatting import format_html
 from app.bot.handlers.donate import refund_donation, tell_donor_about_refund
 from app.bot.handlers.game.startgame_main import set_draw
 from app.bot.keyboards.common import generate_inline_keyboard
-from app.bot.languages.loader import language_return_dataclass
+from app.bot.languages.loader import translation
 from app.bot.loader import bot
 from app.bot.readiness import missing_details
 from app.bot.utils import to_user_timezone
@@ -36,7 +36,6 @@ from app.core.database.repo.stats import StatsRepo
 from app.core.database.repo.users import UserRepo
 from app.core.database.repo.wishes import WishRepo
 from app.core.database.sessions import get_session
-from app.core.redis import get_redis_client
 from app.core.scheduler.operations import REMINDER, TaskScheduler, room_task_id
 from app.web.routers.admin import Admin, Offset, admin_user, with_draw_time
 
@@ -73,7 +72,7 @@ async def _notices(room: Room, users: list[User], key: str, draw_at: datetime | 
     """The text messages.admin.<key> for each of the users, in their language and timezone."""
     notices = []
     for user in users:
-        lang = await language_return_dataclass(get_redis_client(), user.language)
+        lang = translation(user.language)
         values = {'draw_at': show_datetime(to_user_timezone(draw_at, user.timezone))} if draw_at else {}
         notices.append({
             'user_id': user.user_id,

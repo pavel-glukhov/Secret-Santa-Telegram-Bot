@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot.filters.rooms import RoomAccess, room_action
 from app.bot.formatting import format_html
-from app.bot.handlers.formatters import delivery_mode_line
+from app.bot.formatters import delivery_mode_line
 from app.bot.keyboards.common import back_keyboard, generate_inline_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
 from app.core.database.models import DELIVERY_IN_PERSON, DELIVERY_MAIL

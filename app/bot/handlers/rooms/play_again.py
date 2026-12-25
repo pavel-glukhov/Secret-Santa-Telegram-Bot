@@ -11,17 +11,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.bot.communication.telegram_messaging import broadcaster
 from app.bot.filters.rooms import RoomAccess, room_action
 from app.bot.formatting import format_html
-from app.bot.handlers.formatters import get_full_name
+from app.bot.formatters import get_full_name
 from app.bot.handlers.rooms.create_new_room import limit_reached, limit_text
 from app.bot.handlers.rooms.rooms_general_menu import show_room_menu
 from app.bot.keyboards.common import back_keyboard, generate_inline_keyboard
-from app.bot.languages.loader import language_return_dataclass
+from app.bot.languages.loader import translation
 from app.bot.languages.schemes import TranslationMainSchema
 from app.core.database.repo.game_result import GameResultRepo
 from app.core.database.repo.rooms import RoomRepo
 from app.core.database.repo.users import UserRepo
 from app.core.database.repo.wishes import WishRepo
-from app.core.redis import get_redis_client
 
 logger = logging.getLogger(__name__)
 router = Router()
@@ -72,11 +71,10 @@ async def play_again(callback: types.CallbackQuery,
                               owner_plays=old_room.owner_plays, previous_id=old_room.id)
     logger.info(f'The room [{room.number}] has been created by {owner_id} to play room [{room_number}] again')
 
-    redis_client = get_redis_client()
     owner_name = get_full_name(owner) if owner else None
     invitations = []
     for member in former_members:
-        member_lang = await language_return_dataclass(redis_client, member.language)
+        member_lang = translation(member.language)
         invitations.append({
             'user_id': member.user_id,
             'text': format_html(member_lang.messages.rooms_menu.play_again.invitation,

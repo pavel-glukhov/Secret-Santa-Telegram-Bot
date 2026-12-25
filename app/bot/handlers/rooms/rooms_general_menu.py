@@ -8,12 +8,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.bot.filters.rooms import RoomAccess, room_action
 from app.bot.dates import show_date
 from app.bot.formatting import format_html
-from app.bot.handlers.formatters import (delivery_mode_line, exchange_date_line, get_full_name,
+from app.bot.formatters import (delivery_mode_line, exchange_date_line, get_full_name,
                                         profile_information_formatter, recipient_name_line)
 from app.bot.keyboards.common import generate_inline_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
+from app.bot.links import group_url, invitation_url
 from app.bot.utils import to_user_timezone
-from app.core.config.app_config import load_config
 from app.core.database.models import GameResult, Room
 from app.core.database.repo.game_result import GameResultRepo
 from app.core.database.repo.rooms import RoomRepo
@@ -83,15 +83,6 @@ def qr_png(text: str) -> bytes:
     # quiet zone of 4 modules, as the standard asks; "m" survives a slightly damaged print
     segno.make(text, error='m', micro=False).save(picture, kind='png', scale=12, border=4)
     return picture.getvalue()
-
-
-def invitation_url(room_number: int) -> str:
-    return f'https://t.me/{load_config().bot.telegram_login}?start=room_{room_number}'
-
-
-def group_url(room_number: int) -> str:
-    """Telegram asks for a group, adds the bot to it and sends /start group_<number> there."""
-    return f'https://t.me/{load_config().bot.telegram_login}?startgroup=group_{room_number}'
 
 
 async def _open_room_view(room: Room,

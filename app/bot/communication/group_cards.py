@@ -23,10 +23,10 @@ from aiogram.types import InlineKeyboardMarkup, Message
 from app.bot.communication import telegram_messaging
 from app.bot.dates import show_date
 from app.bot.formatting import format_html
-from app.bot.handlers.rooms.rooms_general_menu import invitation_url
 from app.bot.keyboards.common import generate_inline_keyboard
-from app.bot.languages.loader import language_return_dataclass
+from app.bot.languages.loader import translation
 from app.bot.languages.schemes import TranslationMainSchema
+from app.bot.links import invitation_url
 from app.bot.loader import bot
 from app.bot.utils import to_user_timezone
 from app.bot.validation import parse_room_number
@@ -36,7 +36,6 @@ from app.core.database.repo.game_result import GameResultRepo
 from app.core.database.repo.group_cards import GroupCardRepo
 from app.core.database.repo.rooms import RoomRepo, with_utc
 from app.core.database.sessions import get_session
-from app.core.redis import get_redis_client
 from app.core.scheduler import scheduler
 
 logger = logging.getLogger(__name__)
@@ -88,7 +87,7 @@ async def _publish(message: Message, room_number: int, session) -> None:
     owner = await session.get(User, room.owner_id)
     if owner.banned_at is not None:
         return
-    lang = await language_return_dataclass(get_redis_client(), owner.language)
+    lang = translation(owner.language)
     failed = format_html(lang.messages.rooms_menu.group_card.failed, room_name=room.name)
     if room.is_closed:
         await telegram_messaging.safe_send_message(owner.user_id, failed)
@@ -124,7 +123,7 @@ async def refresh_cards(room_number: int | None = None) -> None:
 
 async def _refresh(card: GroupCard, room: Room | None, session) -> None:
     cards = GroupCardRepo(session)
-    lang = await language_return_dataclass(get_redis_client(), card.language)
+    lang = translation(card.language)
     text, keyboard, final = await _view(room, lang, session)
     shown = _fingerprint(text, keyboard)
     if shown != card.shown:

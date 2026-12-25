@@ -112,9 +112,8 @@ async def test_change_owner_to_non_member_is_refused(tg, session):
     await tg.click(OWNER, f"room_change-owner_{ROOM}")
     await tg.send(OWNER, "other")
     assert (await get_room(session, ROOM)).owner_id == OWNER
-    from app.bot.languages.loader import language_return_dataclass
-    from app.core.redis import get_redis_client
-    lang = await language_return_dataclass(get_redis_client(), "eng")
+    from app.bot.languages.loader import translation
+    lang = translation("eng")
     assert tg.last_text(OWNER) in (lang.messages.rooms_menu.change_owner.error,
                                    lang.messages.rooms_menu.change_owner.user_is_not_exist)
 

@@ -13,14 +13,13 @@ from sqlalchemy import select
 from app.bot.communication.telegram_messaging import broadcaster
 from app.bot.dates import show_date
 from app.bot.formatting import format_html
-from app.bot.handlers.formatters import get_full_name
+from app.bot.formatters import get_full_name
 from app.bot.keyboards.common import generate_inline_keyboard
-from app.bot.languages.loader import language_return_dataclass
+from app.bot.languages.loader import translation
 from app.core.database.models import Room, User
 from app.core.database.repo.game_result import GameResultRepo
 from app.core.database.repo.rooms import RoomRepo
 from app.core.database.sessions import get_session
-from app.core.redis import get_redis_client
 from app.core.scheduler.operations import EXCHANGE, FOLLOWUP, TaskScheduler, room_task_id
 
 logger = logging.getLogger(__name__)
@@ -76,7 +75,6 @@ async def send_exchange_reminder(room_number: int, exchange_date: str) -> None:
     The reminder job. Nothing is sent when the room is gone, its gift day
     changed meanwhile, or the draw has not taken place yet.
     """
-    redis_client = get_redis_client()
     async with get_session() as session:
         room = await RoomRepo(session).get(room_number)
         if room is None or room.exchange_date is None or room.exchange_date.isoformat() != exchange_date:
@@ -92,7 +90,7 @@ async def send_exchange_reminder(room_number: int, exchange_date: str) -> None:
         for pair in pairs:
             if pair.sender is None or pair.recipient is None:
                 continue
-            lang = await language_return_dataclass(redis_client, pair.sender.language)
+            lang = translation(pair.sender.language)
             texts = lang.messages.rooms_menu.exchange_date
             messages.append({
                 'user_id': pair.sender.user_id,
@@ -113,7 +111,6 @@ async def send_exchange_followup(room_number: int, exchange_date: str) -> None:
     who has not marked it, and their names to the owner. Nobody is told
     anything when all the gifts are received.
     """
-    redis_client = get_redis_client()
     async with get_session() as session:
         room = await RoomRepo(session).get(room_number)
         if room is None or room.exchange_date is None or room.exchange_date.isoformat() != exchange_date:
@@ -125,7 +122,7 @@ async def send_exchange_followup(room_number: int, exchange_date: str) -> None:
 
     messages = []
     for recipient in waiting:
-        lang = await language_return_dataclass(redis_client, recipient.language)
+        lang = translation(recipient.language)
         messages.append({
             'user_id': recipient.user_id,
             'text': format_html(lang.messages.rooms_menu.exchange_date.followup_recipient, room_name=room.name),
@@ -135,7 +132,7 @@ async def send_exchange_followup(room_number: int, exchange_date: str) -> None:
             }),
         })
     if waiting and owner is not None:
-        lang = await language_return_dataclass(redis_client, owner.language)
+        lang = translation(owner.language)
         names = '\n'.join(f'• {get_full_name(user) or lang.formatter.name_is_not_specified}' for user in waiting)
         messages.append({
             'user_id': owner.user_id,
