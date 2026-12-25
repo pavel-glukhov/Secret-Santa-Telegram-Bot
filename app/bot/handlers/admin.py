@@ -29,8 +29,6 @@ router.message.filter(IsAdmin())
 router.callback_query.filter(IsAdmin())
 
 MESSAGE_MAX_LENGTH = 4096
-# the task of the running broadcast (app.bot.communication.broadcast)
-broadcast_tasks = broadcast.tasks
 
 
 @router.message(Command('stats'))

@@ -445,7 +445,6 @@ class ResultMailing(BaseModel):
     not_delivered: str
     exclusions_ignored: str
     delivered_late: str
-    separator: str
 
 
 class Errors(BaseModel):

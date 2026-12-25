@@ -1,7 +1,7 @@
 from app.core.database.repo.communication import CommunicationRepo
 from app.core.database.repo.game_result import GameResultRepo
 from app.core.database.repo.wishes import WishRepo
-from tests.factories import (game_results, make_room, make_user,
+from tests.factories import (game_results, get_room, make_room, make_user,
                              user_messages, wish_of)
 
 ROOM = 111111
@@ -48,11 +48,10 @@ async def test_wish_delete_by_room_number(session):
     assert await repo.get(2, ROOM) is None
 
 
-async def test_game_result_insert_and_lookups(session):
+async def test_game_result_lookups(session):
     await _room(session)
     repo = GameResultRepo(session)
-    for sender, recipient in ((1, 2), (2, 3), (3, 1)):
-        await repo.insert(ROOM, recipient_id=recipient, sender_id=sender)
+    await repo.save_draw(await get_room(session, ROOM), [(1, 2), (2, 3), (3, 1)])
 
     assert await repo.get_room_id_count(ROOM) == 3
     assert await repo.get_room_id_count(999999) == 0
@@ -67,8 +66,8 @@ async def test_game_result_lookups_are_scoped_to_room(session):
     await _room(session)
     await make_room(session, owner_id=1, number=222222, members=(2, 3))
     repo = GameResultRepo(session)
-    await repo.insert(ROOM, recipient_id=2, sender_id=1)
-    await repo.insert(222222, recipient_id=3, sender_id=1)
+    await repo.save_draw(await get_room(session, ROOM), [(1, 2)])
+    await repo.save_draw(await get_room(session, 222222), [(1, 3)])
     assert (await repo.get_recipient(ROOM, 1)).user_id == 2
     assert (await repo.get_recipient(222222, 1)).user_id == 3
 

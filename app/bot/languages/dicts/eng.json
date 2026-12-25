@@ -213,8 +213,8 @@
           "time_set_to": "✅ The draw is scheduled for <b>{datetime_set_to}</b>.",
           "expired_datetime": "❌ That time has already passed. Please pick a date and time in the future.\n\n<b>Now:</b> {current_time_str}\n<b>Selected:</b> {datetime_obj_str}",
           "msg_to_send": "📅 <b>The draw is scheduled for {time_to_send}</b>\n\nWant to move it? Tap “Change time”.",
-          "choose_date": "📅 When shall we hold the draw?\n\nPick a day in the calendar or send a date and time as <code>YYYY-MM-DD HH:MM</code>.",
-          "invalid_datetime": "Couldn't read that date 🤔 Pick a day in the calendar or send a date and time as <code>YYYY-MM-DD HH:MM</code>, for example <code>{example}</code>.",
+          "choose_date": "📅 When shall we hold the draw?\n\nPick a day in the calendar or send a date and time as <code>DD.MM.YYYY HH:MM</code>.",
+          "invalid_datetime": "Couldn't read that date 🤔 Pick a day in the calendar or send a date and time as <code>DD.MM.YYYY HH:MM</code>, for example <code>{example}</code>.",
           "choose_time": "📅 Draw date: <b>{date}</b>\n\nNow pick a time window — the bot will choose the exact moment at random 🎲",
           "days_short": [
             "Mo",
@@ -422,7 +422,6 @@
       "message_text_in_person": "🎄 <b>The draw is done!</b>\n\nRoom <b>{room_name}</b> · budget {budget}\n\nYou're the Secret Santa for… <tg-spoiler><b>{full_name}</b></tg-spoiler> 👈 tap to reveal\n\n💌 <b>Dreams of:</b>\n<blockquote>{receiver_wish}</blockquote>\n\n🤝 Gifts in this room are handed over in person. Keep it a secret until the big moment 🤫"
     },
     "result_mailing": {
-      "separator": "———",
       "left_out": "ℹ️ <b>The draw in “{room_name}” took place without: {names}</b>\n\nThe bot couldn't reach them at the draw time: they blocked the bot or deleted the chat with it. In this game they have no Santa and give no gift.",
       "organizer_draw_done": "🎄 <b>The draw in “{room_name}” has taken place!</b>\n\nPlayers who got their recipients: {count}. You'll see in the room how the gifts are going.",
       "not_delivered": "⚠️ <b>The result of the draw in “{room_name}” did not reach: {names}</b>\n\nTelegram did not deliver it: they may have blocked the bot or deleted the chat with it. Ask them to open the bot and press /start: the result will come at once, and you'll be told.",

@@ -14,10 +14,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.bot.communication.draw_reminder import schedule_draw_reminder
 from app.bot.communication.exchange_reminder import remove_exchange_reminder
 from app.bot.communication.telegram_messaging import broadcaster
+from app.bot.dates import read_datetime, show_date, show_datetime
 from app.bot.formatting import format_html
 from app.bot.filters.rooms import RoomAccess, room_action
 from app.bot.communication.result_mailing import MIN_PLAYERS, send_result_of_game
-from app.bot.handlers.formatters import EXCHANGE_DATE_FORMAT, exchange_date_line
+from app.bot.handlers.formatters import exchange_date_line
 from app.bot.handlers.rooms.rooms_general_menu import closed_room_view, show_room_menu
 from app.bot.keyboards.common import generate_inline_keyboard
 from app.bot.languages.loader import language_return_dataclass
@@ -45,11 +46,6 @@ TIME_RANGES = (
     ("21:00", "00:00"),
 )
 TIME_RANGE_CALLBACKS = {f"cal_time_{start.replace(':', '')}_{end.replace(':', '')}" for start, end in TIME_RANGES}
-TYPED_DATETIME_FORMAT = "%Y-%m-%d %H:%M"
-# the draw time as the owner sees it: in the game menu and when it is set
-DRAW_TIME_FORMAT = "%b-%d-%Y %H:%M"
-# members are told only the day: the time inside the range stays a surprise
-NOTICE_DATE_FORMAT = "%d.%m.%Y"
 
 
 @router.callback_query(room_action('start-game'), RoomAccess('owner'))
@@ -83,9 +79,7 @@ async def start_game(callback: types.CallbackQuery,
         keyboard.pop(lang.buttons.game_menu.change_time_zone)
     else:
         if task:
-            time_to_send = to_user_timezone(
-                task.next_run_time, user.timezone
-            ).strftime(DRAW_TIME_FORMAT)
+            time_to_send = show_datetime(to_user_timezone(task.next_run_time, user.timezone))
             message_text = format_html(lang.messages.game_menu.start_game.msg_to_send,
                 time_to_send=time_to_send
             )
@@ -157,7 +151,7 @@ async def calendar_day_selected(callback: CallbackQuery,
     await state.update_data(selected_date=selected_day.isoformat())
     await callback.message.edit_text(
         text=format_html(lang.messages.game_menu.start_game.choose_time,
-                         date=selected_day.strftime("%d.%m.%Y")),
+                         date=show_date(selected_day)),
         reply_markup=_generate_time_ranges_keyboard(selected_day, now, lang)
     )
 
@@ -195,7 +189,7 @@ async def datetime_typed(message: Message,
                          session: AsyncSession,
                          lang: TranslationMainSchema):
     try:
-        typed = datetime.fromisoformat(message.text.strip())
+        typed = read_datetime(message.text)
     except ValueError:
         tomorrow_evening = datetime.combine(
             (await _user_now(session, message.from_user.id)).date() + timedelta(days=1),
@@ -203,7 +197,7 @@ async def datetime_typed(message: Message,
         )
         await message.answer(text=format_html(
             lang.messages.game_menu.start_game.invalid_datetime,
-            example=tomorrow_evening.strftime(TYPED_DATETIME_FORMAT)
+            example=show_datetime(tomorrow_evening)
         ))
         return
 
@@ -250,8 +244,8 @@ async def _apply_draw_time(session: AsyncSession,
              lang.buttons.cancel_button: 'cancel'}
         )
         message_text = format_html(lang.messages.game_menu.start_game.expired_datetime,
-            current_time_str=current_time.strftime("%Y.%m.%d %H:%M"),
-            datetime_obj_str=draw_at.strftime("%Y.%m.%d %H:%M"),
+            current_time_str=show_datetime(current_time),
+            datetime_obj_str=show_datetime(draw_at),
         )
         return message_text, keyboard_inline, []
 
@@ -263,11 +257,11 @@ async def _apply_draw_time(session: AsyncSession,
         {lang.buttons.return_back_button: f"room_menu_{room_number}"}
     )
     message_text = format_html(lang.messages.game_menu.start_game.time_set_to,
-        datetime_set_to=draw_at_local.strftime(DRAW_TIME_FORMAT)
+        datetime_set_to=show_datetime(draw_at_local)
     )
     if reset_gift_day:
         message_text += '\n\n' + format_html(lang.messages.rooms_menu.exchange_date.reset_by_draw,
-                                             date=reset_gift_day.strftime(EXCHANGE_DATE_FORMAT))
+                                             date=show_date(reset_gift_day))
     return message_text, keyboard_inline, notices
 
 
@@ -308,7 +302,8 @@ async def _draw_notices(session: AsyncSession,
                         previous_draw_at: datetime | None) -> list[dict]:
     """
     The draw day for every member but the owner, in the member's language
-    and timezone. A member whose day did not change is not told again.
+    and timezone; only the day, the time inside the range stays a surprise.
+    A member whose day did not change is not told again.
     """
     redis_client = get_redis_client()
     notices = []
@@ -326,7 +321,7 @@ async def _draw_notices(session: AsyncSession,
             template = texts.draw_scheduled_notice
         else:
             template = texts.draw_scheduled_notice_in_person
-        text = format_html(template, room_name=room.name, date=day.strftime(NOTICE_DATE_FORMAT))
+        text = format_html(template, room_name=room.name, date=show_date(day))
         if exchange := exchange_date_line(room, member_lang):
             text += f'\n\n{exchange}'
         notices.append({

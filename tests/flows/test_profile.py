@@ -1,5 +1,5 @@
 """Profile FSMs: name, address, phone, delete data; language; timezone; wishes."""
-from app.bot.states.profiles_states import (ChangeAddress, ChangePhoneNuber,
+from app.bot.states.profiles_states import (ChangeAddress, ChangePhoneNumber,
                                             ChangeUserName,
                                             DeleteUserInformation)
 from app.bot.states.time_zones_states import TimeZoneStates
@@ -74,7 +74,7 @@ async def test_too_long_address_keeps_state(tg, session):
 async def test_change_phone(tg, session):
     await _user(session)
     await tg.click(USER, "profile_edit_number")
-    assert await tg.state(USER) == ChangePhoneNuber.waiting_for_phone_number.state
+    assert await tg.state(USER) == ChangePhoneNumber.waiting_for_phone_number.state
     await tg.send(USER, "+7 701 123 45 67")
     assert await tg.state(USER) is None
     assert (await get_user(session, USER)).get_number() == "+7 701 123 45 67"
@@ -84,7 +84,7 @@ async def test_invalid_phone_keeps_state(tg, session):
     await _user(session)
     await tg.click(USER, "profile_edit_number")
     await tg.send(USER, "call me")
-    assert await tg.state(USER) == ChangePhoneNuber.waiting_for_phone_number.state
+    assert await tg.state(USER) == ChangePhoneNumber.waiting_for_phone_number.state
     assert (await get_user(session, USER)).encrypted_number is None
 
 

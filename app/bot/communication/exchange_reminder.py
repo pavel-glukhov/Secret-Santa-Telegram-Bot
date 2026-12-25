@@ -11,8 +11,9 @@ import pytz
 from sqlalchemy import select
 
 from app.bot.communication.telegram_messaging import broadcaster
+from app.bot.dates import show_date
 from app.bot.formatting import format_html
-from app.bot.handlers.formatters import EXCHANGE_DATE_FORMAT, get_full_name
+from app.bot.handlers.formatters import get_full_name
 from app.bot.keyboards.common import generate_inline_keyboard
 from app.bot.languages.loader import language_return_dataclass
 from app.core.database.models import Room, User
@@ -86,7 +87,7 @@ async def send_exchange_reminder(room_number: int, exchange_date: str) -> None:
             logger.info(f'The gift day reminder for the room [{room_number}] was skipped: no draw yet.')
             return
 
-        day = room.exchange_date.strftime(EXCHANGE_DATE_FORMAT)
+        day = show_date(room.exchange_date)
         messages = []
         for pair in pairs:
             if pair.sender is None or pair.recipient is None:

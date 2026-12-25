@@ -12,8 +12,9 @@ from aiogram import BaseMiddleware
 from aiogram.types import Update
 
 from app.bot.communication.telegram_messaging import DELIVERED, safe_send_message, send_message
+from app.bot.dates import show_date
 from app.bot.formatting import format_html
-from app.bot.handlers.formatters import EXCHANGE_DATE_FORMAT, get_full_name
+from app.bot.handlers.formatters import get_full_name
 from app.bot.keyboards.common import generate_inline_keyboard
 from app.bot.languages.loader import language_return_dataclass
 from app.bot.languages.schemes import TranslationMainSchema
@@ -45,7 +46,7 @@ def result_text(lang: TranslationMainSchema, recipient: User, wish: str | None, 
     )
     if exchange_date:
         text += '\n\n' + format_html(lang.messages.rooms_menu.exchange_date.line,
-                                     date=exchange_date.strftime(EXCHANGE_DATE_FORMAT))
+                                     date=show_date(exchange_date))
     return text
 
 

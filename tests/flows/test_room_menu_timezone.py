@@ -23,6 +23,6 @@ async def test_room_menu_shows_draw_date_in_viewer_timezone(tg, session):
     TaskScheduler().add_task(task_func=print, date_time=draw_at, task_id=ROOM)
 
     await tg.click(MEMBER, f"room_menu_{ROOM}")
-    member_date = draw_at.astimezone(pytz.timezone(MEMBER_TZ)).strftime("%Y-%b-%d")
+    member_date = draw_at.astimezone(pytz.timezone(MEMBER_TZ)).strftime("%d.%m.%Y")
     assert member_date in tg.last_text(MEMBER)
-    assert draw_at.strftime("%Y-%b-%d") not in tg.last_text(MEMBER)
+    assert draw_at.strftime("%d.%m.%Y") not in tg.last_text(MEMBER)

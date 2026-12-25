@@ -6,6 +6,7 @@ from aiogram import Router, types
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot.filters.rooms import RoomAccess, room_action
+from app.bot.dates import show_date
 from app.bot.formatting import format_html
 from app.bot.handlers.formatters import (delivery_mode_line, exchange_date_line, get_full_name,
                                         profile_information_formatter, recipient_name_line)
@@ -116,7 +117,7 @@ async def _open_room_view(room: Room,
         user = await UserRepo(session).get_user_or_none(user_id)
         draw_date = to_user_timezone(draw_task.next_run_time, user.timezone if user else None)
         text += format_html(texts.text_control_room_scheduler,
-                            next_time_run=draw_date.strftime("%Y-%b-%d"))
+                            next_time_run=show_date(draw_date))
     else:
         text += texts.text_control_room_not_scheduler
     if exchange := exchange_date_line(room, lang):

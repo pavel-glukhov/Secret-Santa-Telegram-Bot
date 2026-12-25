@@ -148,15 +148,13 @@ async def test_is_owner(session):
     assert await repo.is_owner(1, 999999) is False
 
 
-async def test_counts_and_get_all(session):
+async def test_rooms_of_an_owner_are_counted(session):
     await make_user(session, 1)
     await make_user(session, 2)
     await make_room(session, owner_id=1, number=111111)
     await make_room(session, owner_id=1, number=222222)
     await make_room(session, owner_id=2, number=333333, members=(1,))
     repo = RoomRepo(session)
-    assert await repo.count_rooms() == 3
-    assert len(await repo.get_all_rooms()) == 3
     assert await repo.get_count_user_rooms(1) == 2
     assert await repo.get_count_user_rooms(3) == 0
 

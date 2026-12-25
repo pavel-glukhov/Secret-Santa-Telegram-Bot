@@ -21,6 +21,7 @@ from aiogram.exceptions import (TelegramAPIError, TelegramBadRequest, TelegramNe
 from aiogram.types import InlineKeyboardMarkup, Message
 
 from app.bot.communication import telegram_messaging
+from app.bot.dates import show_date
 from app.bot.formatting import format_html
 from app.bot.handlers.rooms.rooms_general_menu import invitation_url
 from app.bot.keyboards.common import generate_inline_keyboard
@@ -42,7 +43,6 @@ logger = logging.getLogger(__name__)
 
 JOB_ID = 'group-cards'
 INTERVAL_MINUTES = 1
-DATE_FORMAT = '%d.%m.%Y'
 COMMAND_RE = re.compile(r'/start(?:@(\w+))? group_([0-9]+)')
 
 # cards are posted and edited one at a time: two edits never race
@@ -161,7 +161,7 @@ async def _view(room: Room | None, lang: TranslationMainSchema,
     if room.draw_at:
         owner = await session.get(User, room.owner_id) if room.owner_id else None
         day = to_user_timezone(with_utc(room.draw_at).astimezone(), owner.timezone if owner else None)
-        draw = format_html(texts.draw_day, date=day.strftime(DATE_FORMAT))
+        draw = format_html(texts.draw_day, date=show_date(day))
     text = format_html(texts.open, room_name=room.name, budget=room.budget, count=len(room.players), draw=draw)
     keyboard = generate_inline_keyboard(
         {lang.buttons.room_menu.user_room_buttons.group_join: {'url': invitation_url(room.number)}})

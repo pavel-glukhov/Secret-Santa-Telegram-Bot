@@ -12,11 +12,6 @@ ROOT_PATH = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(__fi
 
 
 @dataclass()
-class JWTSettings:
-    authjwt_secret_key: str
-
-
-@dataclass()
 class WebSettings:
     domain_name: str
     # sent by Telegram in X-Telegram-Bot-Api-Secret-Token; checked when set

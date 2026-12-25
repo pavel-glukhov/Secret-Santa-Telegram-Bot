@@ -15,15 +15,6 @@ from app.core.database.sessions import get_session
 logger = logging.getLogger(__name__)
 
 
-#async def update_user_permissions(telegram_user_id, is_superuser: bool):
-#
-#    with get_session() as session:
-#        user = await UserRepo(session).get_user_or_none(int(telegram_user_id))
-#        if user:
-#            await UserRepo(session).update_user(int(telegram_user_id),
-#                                                is_superuser=is_superuser)
-#        return True if user else False
-
 async def update_user_permissions(telegram_user_id, is_superuser: bool):
     async with get_session() as session:
         user_repo = UserRepo(session)

@@ -304,24 +304,6 @@ class RoomRepo:
         )
         return result.scalar()
 
-    async def get_all_rooms(self) -> Sequence[Room]:
-        """
-        Get all rooms
-        :return: List of Room instances
-        """
-        result = await self.session.execute(select(Room))
-        return result.scalars().all()
-
-    async def count_rooms(self) -> int:
-        """
-        Count the total number of rooms
-        :return: Total number of rooms
-        """
-        result = await self.session.execute(
-            select(func.count()).select_from(Room)
-        )
-        return result.scalar()
-
     async def get_count_user_rooms(self, user_id: int) -> int:
         """
         The open rooms a user owns: the room limit counts them, a finished

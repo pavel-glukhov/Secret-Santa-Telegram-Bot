@@ -16,7 +16,7 @@ def _from(language_code=None):
 
 @pytest.mark.parametrize("code, expected", [
     ("en", "eng"), ("en-US", "eng"), ("ru", "ru"), ("uk", "uk"), ("kk", "kaz"),
-    ("de", "ru"), (None, "ru"), ("", "ru"),
+    ("de", "eng"), (None, "eng"), ("", "eng"),
 ])
 def test_resolve_language(code, expected):
     assert resolve_language(code) == expected
@@ -34,7 +34,7 @@ async def test_new_user_language_is_taken_from_telegram_and_saved(tg, session):
 
 async def test_new_user_with_unsupported_language_gets_default(tg, session):
     await tg.send(USER, "/start", **{"from": _from("de")})
-    assert (await get_user(session, USER)).language == "ru"
+    assert (await get_user(session, USER)).language == "eng"
 
 
 async def test_chosen_language_is_not_overwritten_by_telegram_language(tg, session):

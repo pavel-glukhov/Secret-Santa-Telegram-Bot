@@ -9,9 +9,9 @@ from aiogram.types import InlineKeyboardButton
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot.communication.exchange_reminder import remove_exchange_reminder, schedule_exchange_reminder
+from app.bot.dates import show_date
 from app.bot.filters.rooms import RoomAccess, room_action
 from app.bot.formatting import format_html
-from app.bot.handlers.formatters import EXCHANGE_DATE_FORMAT
 from app.bot.handlers.game.startgame_main import generate_calendar
 from app.bot.keyboards.common import back_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
@@ -95,7 +95,7 @@ async def exchange_day_selected(callback: types.CallbackQuery,
     logger.info(f'The gift day of the room [{room_number}] is {selected_day}')
     await callback.message.edit_text(
         text=format_html(lang.messages.rooms_menu.exchange_date.changed,
-                         date=selected_day.strftime(EXCHANGE_DATE_FORMAT)),
+                         date=show_date(selected_day)),
         reply_markup=back_keyboard(lang, f'room_config_{room_number}'),
     )
 
@@ -118,7 +118,7 @@ async def exchange_date_remove(callback: types.CallbackQuery,
 
 def _menu_text(room, lang: TranslationMainSchema) -> str:
     texts = lang.messages.rooms_menu.exchange_date
-    current = room.exchange_date.strftime(EXCHANGE_DATE_FORMAT) if room.exchange_date else texts.not_set
+    current = show_date(room.exchange_date) if room.exchange_date else texts.not_set
     return format_html(texts.menu, current=current)
 
 

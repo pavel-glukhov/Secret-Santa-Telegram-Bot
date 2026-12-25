@@ -38,5 +38,5 @@ async def test_confirmation_shows_the_time_the_game_menu_shows(tg, session):
     confirmation = tg.last_text(OWNER)
     await tg.click(OWNER, f"room_start-game_{ROOM}")
 
-    shown = when.strftime("%b-%d-%Y 10:00")
+    shown = when.strftime("%d.%m.%Y 10:00")
     assert shown in confirmation and shown in tg.last_text(OWNER)

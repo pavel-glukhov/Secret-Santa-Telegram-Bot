@@ -42,3 +42,9 @@ async def test_invalid_dictionary_is_refused_at_loading(tmp_path):
     (tmp_path / "xx.json").write_text(json.dumps({"xx": {"messages": {}}}), encoding="utf-8")
     with pytest.raises(ValidationError):
         await loader.load_language_files_to_redis(str(tmp_path), fakeredis.FakeRedis(decode_responses=True))
+
+
+async def test_a_broken_file_stops_the_start_and_names_itself(tmp_path):
+    (tmp_path / "xx.json").write_text('{"xx": {', encoding="utf-8")
+    with pytest.raises(ValueError, match="xx.json"):
+        await loader.load_language_files_to_redis(str(tmp_path), fakeredis.FakeRedis(decode_responses=True))

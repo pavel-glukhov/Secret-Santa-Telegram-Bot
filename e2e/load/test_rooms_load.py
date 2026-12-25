@@ -300,7 +300,7 @@ def test_owners_schedule_the_draws_at_different_times():
         owner.click(data=f"room_start-game_{room.number}")
         owner.click(data=f"room_change-game-dt_{room.number}")
         answer = owner.send(room.typed_time)[-1].text
-        assert draw_at.strftime("%b-%d-%Y %H:%M") in answer, f"{room.name}: {answer}"
+        assert draw_at.strftime("%d.%m.%Y %H:%M") in answer, f"{room.name}: {answer}"
         job = stored_job(str(room.number))
         assert job.startswith("app.bot.communication.result_mailing:send_result_of_game"), job
         run_at = job.split(" ", 1)[1]

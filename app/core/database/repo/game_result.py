@@ -11,35 +11,6 @@ class GameResultRepo:
     def __init__(self, session: AsyncSession):
         self.session = session
 
-    async def insert(self, room_id: int,
-                     recipient_id: int,
-                     sender_id: int) -> GameResult:
-        """Create game result record"""
-        room_result = await self.session.execute(
-            select(Room).filter_by(number=room_id)
-        )
-        room = room_result.scalars().first()
-
-        recipient_result = await self.session.execute(
-            select(User).filter_by(user_id=recipient_id)
-        )
-        recipient = recipient_result.scalars().first()
-
-        sender_result = await self.session.execute(
-            select(User).filter_by(user_id=sender_id)
-        )
-        sender = sender_result.scalars().first()
-
-        result = GameResult(
-            room_id=room.id,
-            recipient_id=recipient.user_id,
-            sender_id=sender.user_id
-        )
-        self.session.add(result)
-        await self.session.commit()
-        await self.session.refresh(result)
-        return result
-
     async def get_recipient(self,
                             room_id: int,
                             user_id: int

@@ -1,3 +1,4 @@
+from app.bot.dates import show_date
 from app.bot.formatting import SafeHtml, escape, format_html
 from app.bot.languages.schemes import TranslationMainSchema
 from app.core.database.models import Room, User
@@ -33,15 +34,12 @@ def delivery_mode_line(room: Room, lang: TranslationMainSchema) -> str:
     return texts.delivery_mail_line if room.gifts_are_sent else texts.delivery_in_person_line
 
 
-EXCHANGE_DATE_FORMAT = "%d.%m.%Y"
-
-
 def exchange_date_line(room: Room, lang: TranslationMainSchema) -> SafeHtml | None:
     """The gift day of the room as one line, None when it is not set."""
     if room.exchange_date is None:
         return None
     return format_html(lang.messages.rooms_menu.exchange_date.line,
-                       date=room.exchange_date.strftime(EXCHANGE_DATE_FORMAT))
+                       date=show_date(room.exchange_date))
 
 
 def recipient_name_line(user: User, lang: TranslationMainSchema) -> SafeHtml:

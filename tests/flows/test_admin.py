@@ -37,7 +37,7 @@ async def _broadcast(tg, text):
     await tg.send(ADMIN, "/broadcast")
     await tg.send(ADMIN, text)
     await tg.click(ADMIN, "admin_broadcast_send")
-    await asyncio.gather(*admin.broadcast_tasks)
+    await asyncio.gather(*broadcast.tasks)
 
 
 async def test_stats_for_the_admin(tg, session):
@@ -87,7 +87,7 @@ async def test_broadcast_reaches_every_active_user(tg, session):
     assert tg.messages(U1) == [], "nothing is sent before the confirmation"
 
     await tg.click(ADMIN, "admin_broadcast_send")
-    await asyncio.gather(*admin.broadcast_tasks)
+    await asyncio.gather(*broadcast.tasks)
 
     for uid in (SUPER, U1, U2):
         assert tg.last_text(uid) == "New season &amp; new rooms!"
@@ -113,7 +113,7 @@ async def test_cancelled_broadcast_sends_nothing(tg, session):
     await tg.send(ADMIN, "Hello")
     await tg.click(ADMIN, "cancel")
     await tg.click(ADMIN, "admin_broadcast_send")
-    await asyncio.gather(*admin.broadcast_tasks)
+    await asyncio.gather(*broadcast.tasks)
 
     assert tg.messages(U1) == []
 
@@ -152,7 +152,7 @@ async def test_a_broadcast_is_kept_in_redis_until_it_is_over(tg, session, monkey
     await tg.send(ADMIN, "/broadcast")
     await tg.send(ADMIN, "Hello")
     await tg.click(ADMIN, "admin_broadcast_send")
-    await asyncio.gather(*admin.broadcast_tasks)
+    await asyncio.gather(*broadcast.tasks)
 
     assert [(p["total"], p["left"]) for p in seen] == [(4, 4), (4, 3), (4, 2), (4, 1)]
     assert broadcast.progress() is None
@@ -165,7 +165,7 @@ async def test_a_broadcast_interrupted_by_a_restart_goes_on(tg, session):
     _interrupted(queue=[U2], delivered=2)
 
     assert broadcast.resume_broadcast()
-    await asyncio.gather(*admin.broadcast_tasks)
+    await asyncio.gather(*broadcast.tasks)
 
     assert tg.last_text(U2) == "Season greetings"
     assert tg.messages(U1) == [] and tg.messages(SUPER) == []
@@ -177,7 +177,7 @@ async def test_a_broadcast_interrupted_by_a_restart_goes_on(tg, session):
 
 async def test_nothing_to_resume_without_a_stored_broadcast(tg, session):
     assert not broadcast.resume_broadcast()
-    assert not admin.broadcast_tasks
+    assert not broadcast.tasks
 
 
 async def test_a_second_broadcast_waits_for_the_running_one(tg, session):
@@ -201,7 +201,7 @@ async def test_the_admin_stops_the_broadcast(tg, session):
     assert "Stopping the broadcast" in tg.last_text(ADMIN)
     assert broadcast.progress()["status"] == broadcast.STOPPING
     broadcast.resume_broadcast()
-    await asyncio.gather(*admin.broadcast_tasks)
+    await asyncio.gather(*broadcast.tasks)
     assert tg.messages(U1) == [] and tg.messages(U2) == []
     report = tg.last_text(ADMIN)
     assert "Delivered: 1" in report and "not sent: 2" in report
@@ -225,7 +225,7 @@ async def test_a_user_who_blocked_the_bot_meanwhile_is_disabled_on_resume(tg, se
     _interrupted(queue=[U1, U2])
 
     broadcast.resume_broadcast()
-    await asyncio.gather(*admin.broadcast_tasks)
+    await asyncio.gather(*broadcast.tasks)
 
     assert (await get_user(session, U2)).is_active is False
     assert "Blocked the bot: 1" in tg.last_text(ADMIN)
@@ -247,6 +247,6 @@ async def test_a_shutdown_in_the_middle_of_a_send_keeps_the_user_in_the_queue(tg
 
     await broadcast.cancel_broadcast()
 
-    assert not admin.broadcast_tasks
+    assert not broadcast.tasks
     assert get_redis_client().lrange(broadcast.QUEUE_KEY, 0, -1) == [str(U1), str(U2)]
     assert broadcast.progress()["delivered"] == 0

@@ -190,7 +190,7 @@ async def test_cancel_returns_to_main_menu_and_clears_state(tg, session):
     assert "menu_user_profile" in tg.callback_data(USER)
 
 
-async def _lang(tg, code="ru"):
+async def _lang(tg, code="eng"):
     from app.bot.languages.loader import language_return_dataclass
     from app.core.redis import get_redis_client
     return await language_return_dataclass(get_redis_client(), code)

@@ -15,10 +15,11 @@ from pydantic import AwareDatetime, BaseModel, Field
 
 from app.bot.communication.result_mailing import MIN_PLAYERS
 from app.bot.communication.telegram_messaging import broadcaster
+from app.bot.dates import show_datetime
 from app.bot.filters.admin import is_admin
 from app.bot.formatting import format_html
 from app.bot.handlers.donate import refund_donation, tell_donor_about_refund
-from app.bot.handlers.game.startgame_main import DRAW_TIME_FORMAT, set_draw
+from app.bot.handlers.game.startgame_main import set_draw
 from app.bot.keyboards.common import generate_inline_keyboard
 from app.bot.languages.loader import language_return_dataclass
 from app.bot.loader import bot
@@ -73,7 +74,7 @@ async def _notices(room: Room, users: list[User], key: str, draw_at: datetime | 
     notices = []
     for user in users:
         lang = await language_return_dataclass(get_redis_client(), user.language)
-        values = {'draw_at': to_user_timezone(draw_at, user.timezone).strftime(DRAW_TIME_FORMAT)} if draw_at else {}
+        values = {'draw_at': show_datetime(to_user_timezone(draw_at, user.timezone))} if draw_at else {}
         notices.append({
             'user_id': user.user_id,
             'text': format_html(getattr(lang.messages.admin, key), room_name=room.name, **values),

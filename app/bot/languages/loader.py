@@ -16,7 +16,7 @@ from app.bot.languages.schemes import TranslationMainSchema
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_LANGUAGE = 'ru'
+DEFAULT_LANGUAGE = 'eng'
 
 # Telegram sends IETF language tags (e.g. "en", "en-US", "kk").
 TELEGRAM_LANGUAGE_CODES = {
@@ -42,8 +42,9 @@ def resolve_language(telegram_language_code: str | None) -> str:
 async def load_language_files_to_redis(directory: str, redis_client) -> None:
     """
     Validate the dictionaries of directory and load them into Redis and
-    into memory. A file that is not valid JSON is skipped; a dictionary
-    that does not match TranslationMainSchema raises ValidationError.
+    into memory. The bot does not start without one of its languages: a file
+    that is not valid JSON raises ValueError, a dictionary that does not
+    match TranslationMainSchema raises ValidationError.
     """
     global _selection_text
     dictionaries: dict[str, dict] = {}
@@ -54,8 +55,7 @@ async def load_language_files_to_redis(directory: str, redis_client) -> None:
             with open(os.path.join(directory, filename), encoding='utf-8') as f:
                 content: dict = json.load(f)
         except json.decoder.JSONDecodeError as ex:
-            logger.error(f'{filename}: {ex.msg}')
-            continue
+            raise ValueError(f'{filename} is not valid JSON: {ex}') from ex
         name, dictionary = next(iter(content.items()))
         dictionaries[name] = dictionary
 

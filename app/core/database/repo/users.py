@@ -1,9 +1,7 @@
-from collections.abc import Sequence
-
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.database.models import Room, User
+from app.core.database.models import User
 
 
 class UserRepo:
@@ -70,24 +68,6 @@ class UserRepo:
         )
         await self.session.commit()
 
-    async def list_rooms_where_owner(self, user: User) -> Sequence[Room]:
-        """
-        Get list of rooms where user is owner
-        """
-        result = await self.session.execute(
-            select(Room).filter_by(owner_id=user.user_id)
-        )
-        return result.scalars().all()
-
-    async def is_room_owner(self, user: User, room_number) -> bool:
-        """
-        Check if user is owner of room
-        """
-        result = await self.session.execute(
-            select(Room.id).filter_by(number=room_number, owner_id=user.user_id)
-        )
-        return result.first() is not None
-
     async def disable_user(self, user_id: int) -> None:
         """
         Disable user
@@ -99,15 +79,6 @@ class UserRepo:
         Enable user
         """
         await self.update_user(user_id, is_active=True)
-
-    async def delete_user(self, user_id: int) -> None:
-        """
-        Delete user
-        """
-        user = await self.session.get(User, user_id)
-        if user:
-            await self.session.delete(user)
-            await self.session.commit()
 
     async def get_user_language(self, user_id):
         """

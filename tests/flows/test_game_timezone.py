@@ -21,4 +21,4 @@ async def test_game_menu_shows_draw_time_in_owner_timezone(tg, session):
     await tg.send(OWNER, local.strftime("%Y-%m-%d %H:%M"))
     await tg.click(OWNER, f"room_start-game_{ROOM}")
 
-    assert local.strftime("%b-%d-%Y 10:00") in tg.last_text(OWNER)
+    assert local.strftime("%d.%m.%Y 10:00") in tg.last_text(OWNER)

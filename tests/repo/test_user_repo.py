@@ -1,3 +1,4 @@
+from app.core.database.models import User
 from app.core.database.repo.users import UserRepo
 from tests.factories import get_user, make_room, make_user
 
@@ -35,18 +36,6 @@ async def test_disable_and_enable(session):
     assert (await get_user(session, 1)).is_active is True
 
 
-async def test_rooms_where_owner_and_is_room_owner(session):
-    owner = await make_user(session, 1)
-    await make_user(session, 2)
-    await make_room(session, owner_id=1, number=111111)
-    await make_room(session, owner_id=2, number=222222, members=(1,))
-    repo = UserRepo(session)
-    assert [r.number for r in await repo.list_rooms_where_owner(owner)] == [111111]
-    assert await repo.is_room_owner(owner, 111111) is True
-    assert await repo.is_room_owner(owner, 222222) is False
-    assert await repo.is_room_owner(owner, 999999) is False
-
-
 async def test_get_user_language(session):
     await make_user(session, 1, language="kaz")
     await make_user(session, 2)
@@ -56,17 +45,17 @@ async def test_get_user_language(session):
     assert await repo.get_user_language(3) is None
 
 
-async def test_delete_user_without_history(session):
-    await make_user(session, 1)
-    await UserRepo(session).delete_user(1)
-    assert await get_user(session, 1) is None
+async def _delete_user(session, user_id):
+    """As the database does it: these tests check the ON DELETE rules of the models."""
+    await session.delete(await session.get(User, user_id))
+    await session.commit()
 
 
 async def test_delete_user_who_owns_room_and_is_member(session):
     await make_user(session, 1)
     await make_user(session, 2)
     await make_room(session, owner_id=1, number=111111, members=(2,), wishes={1: "x"})
-    await UserRepo(session).delete_user(1)
+    await _delete_user(session, 1)
     from tests.factories import get_room, member_ids
     room = await get_room(session, 111111)
     assert room is not None and room.owner_id is None
@@ -83,5 +72,5 @@ async def test_delete_user_who_took_part_in_a_draw(session):
     room = await make_room(session, owner_id=1, number=111111, members=(2,))
     await session.execute(insert(GameResult).values(room_id=room.id, sender_id=1, recipient_id=2))
     await session.commit()
-    await UserRepo(session).delete_user(2)
+    await _delete_user(session, 2)
     assert await get_user(session, 2) is None

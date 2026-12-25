@@ -114,6 +114,16 @@ async def test_typed_garbage_explains_the_format(tg, session):
     await _room(session)
     await tg.click(OWNER, f"room_change-game-dt_{ROOM}")
     await tg.send(OWNER, "tomorrow evening")
-    tomorrow = (_owner_today() + timedelta(days=1)).strftime("%Y-%m-%d")
+    tomorrow = (_owner_today() + timedelta(days=1)).strftime("%d.%m.%Y")
     assert f"{tomorrow} 18:00" in tg.last_text(OWNER)
     assert await tg.state(OWNER) == DateTimePicker.picking_datetime.state
+
+
+async def test_a_date_typed_as_the_bot_shows_it_is_understood(tg, session):
+    await _room(session)
+    day = _owner_today() + timedelta(days=2)
+    await tg.click(OWNER, f"room_change-game-dt_{ROOM}")
+    await tg.send(OWNER, f"{day:%d.%m.%Y} 18:30")
+    local = TaskScheduler().get_task(ROOM).next_run_time.astimezone(pytz.timezone(TZ))
+    assert (local.date(), local.hour, local.minute) == (day, 18, 30)
+    assert f"{day:%d.%m.%Y} 18:30" in tg.last_text(OWNER)
