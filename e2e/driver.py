@@ -170,12 +170,16 @@ def run_job(function: str, **kwargs) -> None:
     """
     Run a scheduler job now in the bot container, as the scheduler would at
     its time. The scheduler is started paused: a job looks up other jobs in
-    the Redis store as in the running bot, and runs nothing else.
+    the Redis store as in the running bot, and runs nothing else. The texts
+    are loaded as at the start of the bot: this is a process of its own.
     """
     module, name = function.rsplit(".", 1)
     in_bot("import asyncio\n"
+           "from app.bot.languages.loader import load_translations\n"
+           "from app.core.config.app_config import load_config\n"
            "from app.core.scheduler import scheduler\n"
            f"from {module} import {name}\n"
+           "load_translations(load_config().bot.language_folder)\n"
            "async def main():\n"
            "    scheduler.start(paused=True)\n"
            f"    await {name}(**{json.dumps(kwargs)})\n"
