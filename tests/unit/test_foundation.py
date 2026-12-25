@@ -2,6 +2,8 @@
 from datetime import datetime, timedelta, timezone
 
 from app.bot.readiness import ADDRESS, WISH, missing_details
+from app.core.config.app_config import load_config
+from app.core.encryption import CryptData
 from app.core.database.models import User
 from app.core.scheduler.operations import EXCHANGE, REMINDER, TaskScheduler, room_task_id
 
@@ -29,9 +31,11 @@ def test_draw_job_id_is_the_room_number():
 
 
 def test_missing_details_for_sent_gifts():
-    user = User(user_id=1, encrypted_address=None, encrypted_number=b"x")
+    user = User(user_id=1, encrypted_address=None, encrypted_number=CryptData(load_config().encryption.key).encrypt("x"))
     assert missing_details(user, wish=None) == [WISH, ADDRESS]
-    assert missing_details(User(user_id=2, encrypted_address=b"a", encrypted_number=b"n"), wish="socks") == []
+    encrypt = CryptData(load_config().encryption.key).encrypt
+    ready = User(user_id=2, encrypted_address=encrypt("a"), encrypted_number=encrypt("n"))
+    assert missing_details(ready, wish="socks") == []
 
 
 def test_address_and_phone_are_not_needed_when_gifts_are_handed_over():

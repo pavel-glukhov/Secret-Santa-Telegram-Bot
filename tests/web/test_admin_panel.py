@@ -20,8 +20,10 @@ from app.core.redis import get_redis_client
 from app.core.scheduler.operations import TaskScheduler
 from app.web.register_routers import register_fastapi_routers
 from app.web.routers import admin as panel
+from app.core.encryption import CryptData
 from tests.factories import make_room, make_user
 
+CRYPT = CryptData(load_config().encryption.key)
 ADMIN, SUPER, U1, U2 = 1001, 1002, 2001, 2002
 ROOM = 791401
 
@@ -54,7 +56,8 @@ async def users(session):
     await make_user(session, ADMIN, language="ru", first_name="Dan")
     await make_user(session, SUPER, language="eng", is_superuser=True)
     await make_user(session, U1, language="eng", first_name="Alice", last_name="Smith", username="alice_s",
-                    encrypted_address=b"secret-address", encrypted_number=b"secret-phone")
+                    encrypted_address=CRYPT.encrypt("secret-address"),
+                    encrypted_number=CRYPT.encrypt("secret-phone"))
     await make_user(session, U2, language="uk", first_name="Boris", is_active=False)
 
 

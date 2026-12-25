@@ -8,6 +8,7 @@ broadcast running at the same time stay below it together.
 """
 import asyncio
 import logging
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 
 from aiogram.exceptions import (TelegramAPIError, TelegramBadRequest,
@@ -135,10 +136,12 @@ class SendStats:
             self.undelivered_ids.append(user_id)
 
 
-async def send_many(messages: list[dict]) -> SendStats:
+async def send_many(messages: list[dict],
+                    on_delivered: Callable[[int], Awaitable[None]] | None = None) -> SendStats:
     """
     Messages {'user_id', 'text', 'reply_markup'?} sent concurrently, paced by
     the limiter: a slow request does not hold back the next one.
+    on_delivered(user_id) is awaited right after each message that arrived.
     """
     stats = SendStats()
     valid = []
@@ -147,8 +150,14 @@ async def send_many(messages: list[dict]) -> SendStats:
             valid.append(message)
         else:
             logger.error(f"Incorrect message data: {message}")
-    outcomes = await asyncio.gather(*(
-        send_message(m['user_id'], m['text'], reply_markup=m.get('reply_markup')) for m in valid))
+
+    async def send(message: dict) -> str:
+        outcome = await send_message(message['user_id'], message['text'], reply_markup=message.get('reply_markup'))
+        if outcome == DELIVERED and on_delivered is not None:
+            await on_delivered(message['user_id'])
+        return outcome
+
+    outcomes = await asyncio.gather(*(send(message) for message in valid))
     for message, outcome in zip(valid, outcomes):
         stats.add(message['user_id'], outcome)
     logger.info(f"Sending statistics: delivered {stats.delivered}, blocked {stats.blocked}, failed {stats.failed}")

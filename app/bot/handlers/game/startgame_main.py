@@ -1,7 +1,7 @@
 import logging
 import random
 from calendar import monthrange
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 
 import pytz
 from aiogram import F, Router, types
@@ -278,10 +278,12 @@ async def set_draw(session: AsyncSession, room: Room, draw_at: datetime, draw_da
     is the day of the draw for the owner: a gift day before it is reset.
     Returns that reset gift day and the notices for the members but the owner.
     """
-    previous_draw_at = None
-    if task := TaskScheduler().get_task(task_id=room.number):
-        previous_draw_at = task.next_run_time
-        task.remove()
+    task = TaskScheduler().get_task(task_id=room.number)
+    previous_draw_at = task.next_run_time if task else None
+    # the database first: a job lost after it is restored from draw_at (draw_recovery)
+    await RoomRepo(session).update(room.number, started_at=datetime.now(),
+                                   draw_at=draw_at.astimezone(timezone.utc))
+    TaskScheduler().remove_task(room.number)
     job = TaskScheduler().add_task(
         task_func=send_result_of_game,
         date_time=draw_at,
@@ -289,7 +291,6 @@ async def set_draw(session: AsyncSession, room: Room, draw_at: datetime, draw_da
         room_number=room.number,
     )
     schedule_draw_reminder(room.number, job.next_run_time)
-    await RoomRepo(session).update(room.number, started_at=datetime.now())
 
     reset_gift_day = None
     if room.exchange_date and room.exchange_date < draw_day:

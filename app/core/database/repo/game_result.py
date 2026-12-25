@@ -115,6 +115,7 @@ class GameResultRepo:
         """
         Store the (sender_id, recipient_id) pairs of a draw and close the
         room in one transaction: either the whole draw is stored or none.
+        draw_at stays set until the results are sent (finish_draw).
         """
         self.session.add_all(
             GameResult(room_id=room.id, sender_id=sender_id, recipient_id=recipient_id)
@@ -122,6 +123,12 @@ class GameResultRepo:
         )
         room.is_closed = True
         room.closed_at = datetime.now(timezone.utc)
+        room.draw_at = room.draw_at or room.closed_at
+        await self.session.commit()
+
+    async def finish_draw(self, room_db_id: int) -> None:
+        """The results were sent, the owner was told: there is nothing left to go on with."""
+        await self.session.execute(update(Room).where(Room.id == room_db_id).values(draw_at=None))
         await self.session.commit()
 
     async def mark_delivered(self, room_db_id: int, sender_ids: list[int]) -> None:
@@ -137,20 +144,25 @@ class GameResultRepo:
         await self.session.commit()
 
     async def undelivered_of(self, santa_id: int) -> list[GameResult]:
-        """The results the Santa did not get, with the room and the recipient loaded."""
+        """
+        The results the Santa did not get, with the room and the recipient
+        loaded. A draw still being sent (draw_at) is not among them.
+        """
         result = await self.session.execute(
-            select(GameResult)
-            .filter(GameResult.sender_id == santa_id, GameResult.result_delivered_at.is_(None))
+            select(GameResult).join(Room)
+            .filter(GameResult.sender_id == santa_id, GameResult.result_delivered_at.is_(None),
+                    Room.draw_at.is_(None))
             .options(selectinload(GameResult.room), selectinload(GameResult.recipient))
             .order_by(GameResult.id)
         )
         return list(result.scalars().all())
 
     async def undelivered_santas(self) -> list[int]:
-        """The Santas waiting for the result of a draw."""
+        """The Santas a finished draw did not reach."""
         result = await self.session.execute(
-            select(GameResult.sender_id).distinct()
-            .filter(GameResult.result_delivered_at.is_(None), GameResult.sender_id.isnot(None))
+            select(GameResult.sender_id).distinct().join(Room)
+            .filter(GameResult.result_delivered_at.is_(None), GameResult.sender_id.isnot(None),
+                    Room.draw_at.is_(None))
         )
         return list(result.scalars().all())
 

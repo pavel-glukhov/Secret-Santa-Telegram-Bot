@@ -53,13 +53,13 @@ class User(Base):
     def get_address(self) -> str | None:
         if self.encrypted_address:
             crypt = CryptData(key=load_config().encryption.key)
-            return crypt.decrypt(self.encrypted_address).decode('UTF8')
+            return crypt.decrypt_text(self.encrypted_address)
         return None
 
     def get_number(self) -> str | None:
         if self.encrypted_number:
             crypt = CryptData(key=load_config().encryption.key)
-            return crypt.decrypt(self.encrypted_number).decode('UTF8')
+            return crypt.decrypt_text(self.encrypted_number)
         return None
 
     def __str__(self):
@@ -82,6 +82,8 @@ class Room(Base):
     is_closed = Column(Boolean, default=False)
     started_at = Column(DateTime(timezone=True), nullable=True)
     closed_at = Column(DateTime(timezone=True), nullable=True)
+    # when the draw is due; emptied once its results are sent, or when it is cancelled
+    draw_at = Column(DateTime(timezone=True), nullable=True)
     owner_id = Column(BigInteger, ForeignKey('users.user_id', ondelete='SET NULL'), nullable=True)
     delivery_mode = Column(String(16), nullable=False, default=DELIVERY_MAIL, server_default=DELIVERY_MAIL)
     # the day the gifts are given, a calendar day without a timezone

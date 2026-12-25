@@ -25,6 +25,7 @@ from typing import Any
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import Default
 from aiogram.client.session.base import BaseSession
+from aiogram.exceptions import TelegramNetworkError
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.storage.base import StorageKey
 from aiogram.methods import TelegramMethod
@@ -109,6 +110,8 @@ class FakeTelegramSession(BaseSession):
         self.blocked: set[int] = set()
         # chats where only sendMessage fails (400 "chat not found"): the check before the draw passes
         self.unreachable: set[int] = set()
+        # no connection to Telegram: every request fails
+        self.down = False
         self.violations: list[str] = []
         self.errors: list[str] = []
         self._ids = itertools.count(1)
@@ -121,6 +124,8 @@ class FakeTelegramSession(BaseSession):
 
     async def make_request(self, bot: Bot, method: TelegramMethod, timeout: int | None = None):
         self.requests.append(method)
+        if self.down:
+            raise TelegramNetworkError(method=method, message="ClientConnectorError")
         try:
             result = self._handle(bot, method)
             payload = {"ok": True, "result": result}

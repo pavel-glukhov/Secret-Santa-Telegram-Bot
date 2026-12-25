@@ -54,8 +54,10 @@ docker compose start redis
 docker compose exec redis redis-cli -a "$REDIS_PASSWORD" --no-auth-warning BGREWRITEAOF
 ```
 
-Then start the bot: `docker compose start backend`. Draws scheduled after the
-snapshot was taken are lost and have to be set again by the room owners.
+Then start the bot: `docker compose start backend`. The draws and
+their reminders are restored from PostgreSQL (`rooms.draw_at`) at the start, the
+ones scheduled after the snapshot too. The reminders of the gift day set after
+the snapshot are lost.
 
 ## Upgrading PostgreSQL to a new major version
 

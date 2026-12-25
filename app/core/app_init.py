@@ -12,6 +12,7 @@ from redis.exceptions import RedisError
 
 from app.bot.communication.broadcast import resume_broadcast
 from app.bot.communication.contacts_cleanup import schedule_contacts_cleanup
+from app.bot.communication.draw_recovery import restore_draws
 from app.bot.communication.exchange_reminder import schedule_missing_followups
 from app.bot.communication.result_delivery import find_waiting_santas
 from app.bot.languages.loader import load_language_files_to_redis
@@ -71,6 +72,8 @@ async def init_application(config: AppConfig) -> None:
     register_middlewares(dp)
     scheduler.start()
     allow_late_runs()
+    # the draws an outage or a crash interrupted
+    await restore_draws()
     schedule_contacts_cleanup()
     await schedule_missing_followups()
     monitor.start()

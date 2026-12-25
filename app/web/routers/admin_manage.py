@@ -145,8 +145,11 @@ async def cancel_draw(background: BackgroundTasks, number: int = RoomNumber,
                       admin: Admin = Depends(admin_user)) -> dict:
     async with get_session() as session:
         room = await _open_room(session, number)
-        if not TaskScheduler().remove_task(number):
+        if not TaskScheduler().get_task(number):
             raise HTTPException(status_code=409, detail='no_draw')
+        # the database first: a draw without its job is restored while draw_at is set
+        await RoomRepo(session).update(number, draw_at=None)
+        TaskScheduler().remove_task(number)
         TaskScheduler().remove_task(room_task_id(number, REMINDER))
         notices = await _notices(room, room.members, 'room_draw_cancelled')
         await AdminLogRepo(session).add(admin.user_id, 'draw_cancel', number)
@@ -161,7 +164,7 @@ async def close_room(background: BackgroundTasks, number: int = RoomNumber,
     """Close a room before its draw, as for lack of players: it can be opened again."""
     async with get_session() as session:
         room = await _open_room(session, number)
-        await RoomRepo(session).update(number, is_closed=True, closed_at=datetime.now(timezone.utc))
+        await RoomRepo(session).update(number, is_closed=True, closed_at=datetime.now(timezone.utc), draw_at=None)
         TaskScheduler().remove_room_tasks(number)
         notices = await _notices(room, room.members, 'room_closed')
         await AdminLogRepo(session).add(admin.user_id, 'room_close', number)

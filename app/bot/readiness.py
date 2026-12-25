@@ -9,12 +9,13 @@ NUMBER = 'number'
 def missing_details(user: User, wish: str | None, gifts_are_sent: bool = True) -> list[str]:
     """
     WISH, ADDRESS, NUMBER that the member has not given, in this order.
-    The address and the phone are needed only when the gifts are sent.
+    The address and the phone are needed only when the gifts are sent; ones
+    that cannot be decrypted have to be entered again.
     """
     missing = [] if wish else [WISH]
     if gifts_are_sent:
-        if not user.encrypted_address:
+        if not user.get_address():
             missing.append(ADDRESS)
-        if not user.encrypted_number:
+        if not user.get_number():
             missing.append(NUMBER)
     return missing

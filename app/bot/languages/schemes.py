@@ -428,6 +428,7 @@ class ResultMailing(BaseModel):
     left_out: str
     organizer_draw_done: str
     not_delivered: str
+    exclusions_ignored: str
     delivered_late: str
     separator: str
 

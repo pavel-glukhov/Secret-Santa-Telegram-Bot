@@ -1,7 +1,7 @@
 import logging
 
 from cryptography.exceptions import AlreadyFinalized, InternalError, InvalidKey
-from cryptography.fernet import Fernet
+from cryptography.fernet import Fernet, InvalidToken
 
 logger = logging.getLogger(__name__)
 
@@ -29,3 +29,12 @@ class CryptData:
             logger.error(
                 f'decrypt error: {ex}'
             )
+
+    def decrypt_text(self, enc_data: bytes) -> str | None:
+        """None when the data was encrypted with another key or is damaged: as if it was not entered."""
+        try:
+            decrypted = self.decrypt(enc_data)
+        except InvalidToken:
+            logger.error('decrypt error: the data does not match ENCRYPT_SECRET_KEY')
+            return None
+        return None if decrypted is None else decrypted.decode('UTF8')

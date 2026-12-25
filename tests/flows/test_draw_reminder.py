@@ -2,14 +2,17 @@
 from datetime import datetime, timedelta
 
 from app.bot.communication.draw_reminder import send_draw_reminder
+from app.core.config.app_config import load_config
 from app.core.database.models import DELIVERY_IN_PERSON
+from app.core.encryption import CryptData
 from app.core.scheduler.operations import REMINDER, TaskScheduler, room_task_id
 from tests.factories import make_room, make_user
 
 OWNER, U2, U3, U4 = 1001, 2002, 3003, 4004
 ROOM = 790877
 TYPED = "%Y-%m-%d %H:%M"
-CONTACTS = {"encrypted_address": b"address", "encrypted_number": b"number"}
+CRYPT = CryptData(load_config().encryption.key)
+CONTACTS = {"encrypted_address": CRYPT.encrypt("address"), "encrypted_number": CRYPT.encrypt("number")}
 
 
 def job():

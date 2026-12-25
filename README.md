@@ -335,6 +335,8 @@ answer pauses every send.
 - FSM states are kept in Redis: a restart or a deploy does not interrupt the dialogs users are in.
   Unfinished dialogs expire after 7 days.
 - Redis runs with AOF (`--appendonly yes`): after a crash at most about one second of changes is lost.
+- The time of a draw is kept in PostgreSQL too (`rooms.draw_at`) until its results are sent: a draw interrupted
+  by a crash or an outage, or lost with Redis, is found within a minute and goes on. Nobody gets a second recipient.
 - `scripts/db_backup.sh`, `scripts/redis_backup.sh` and `scripts/rclone_sync.sh` back up PostgreSQL and
   Redis daily (cron, installed by `setup.sh`), keep `BACKUP_KEEP_DAYS` days locally and copy the backups
   to Google Drive.
@@ -422,6 +424,15 @@ python scripts/e2e.py broadcast   # a broadcast to 150 users, the limits of send
 ---
 
 ## Changelog
+
+**Unreleased**
+* A draw interrupted by a crash or a database outage is held or finished when the bot is back: the time of
+  the draw is kept in PostgreSQL (migration `a8c0d2e4f6b9`), the results not sent yet are sent.
+* Without a connection to Telegram at the draw time the draw waits for it: the room is no longer closed for lack
+  of players.
+* An address or a phone that cannot be decrypted no longer leaves the whole room without results: it counts as
+  not entered, and its owner is reminded to enter it.
+* The owner is told when the exclusions could not be kept with the players in reach at the draw time.
 
 **v 0.9.0**
 * An owner who only organizes is shown apart from the players in the list of members and is not counted among

@@ -72,6 +72,7 @@ async def test_the_draw_is_set_moved_and_cancelled(client, tg, room, session):  
 
     assert (await post(client, f"rooms/{ROOM}/draw/cancel")).status_code == 200
     assert TaskScheduler().get_all_tasks() == []
+    assert (await get_room(session, ROOM)).draw_at is None, "a cancelled draw is not restored"
     assert "cancelled the draw" in tg.last_text(U1) and "cancelled the draw" in tg.last_text(U3)
     again = await post(client, f"rooms/{ROOM}/draw/cancel")
     assert again.status_code == 409 and again.json()["detail"] == "no_draw"

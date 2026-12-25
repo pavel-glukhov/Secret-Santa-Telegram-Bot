@@ -1,7 +1,8 @@
 import random
 from collections.abc import Sequence
+from datetime import datetime, timezone
 
-from sqlalchemy import delete, func, insert, or_, select
+from sqlalchemy import delete, func, insert, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql import exists
 
@@ -70,6 +71,25 @@ class RoomRepo:
             for key, value in kwargs.items():
                 setattr(room, key, value)
             await self.session.commit()
+
+    async def planned_draws(self, numbers: list[int] | None = None) -> dict[int, datetime]:
+        """Room number -> draw_at of the draws that are ahead or not finished (among numbers, if given)."""
+        query = select(Room.number, Room.draw_at).where(Room.draw_at.is_not(None))
+        if numbers is not None:
+            query = query.where(Room.number.in_(numbers))
+        rows = (await self.session.execute(query)).all()
+        # always stored in UTC; SQLite does not return the timezone
+        return {number: draw_at if draw_at.tzinfo else draw_at.replace(tzinfo=timezone.utc)
+                for number, draw_at in rows}
+
+    async def fill_draw_at(self, room_number: int, draw_at: datetime) -> None:
+        """Set draw_at of an open room that has none."""
+        await self.session.execute(
+            update(Room)
+            .where(Room.number == room_number, Room.draw_at.is_(None), Room.is_closed.isnot(True))
+            .values(draw_at=draw_at.astimezone(timezone.utc))
+        )
+        await self.session.commit()
 
     async def add_member(self, user_id: int, room_number: int, user_wish: str) -> bool:
         """

@@ -35,6 +35,12 @@ data, in any shown message, as a person can scroll up), and access to the
 database, Redis and the bot container. `run_job` runs a scheduler job now in
 the bot container, so the tests do not wait for the draw time.
 
+## A draw killed in the middle
+
+`e2e/test_unfinished_draw.py` (part of `run`): a draw that is due but has no job is found
+within a minute; the bot is killed with SIGKILL after three results of four. After the
+start the fourth is sent, the pairs are the same and nobody gets a result twice.
+
 ## Many rooms at once
 
 `e2e/load/test_rooms_load.py` plays several games at the same time: 5 ordinary

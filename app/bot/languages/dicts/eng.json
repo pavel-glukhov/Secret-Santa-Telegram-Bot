@@ -413,6 +413,7 @@
       "left_out": "ℹ️ <b>The draw in “{room_name}” took place without: {names}</b>\n\nThe bot couldn't reach them at the draw time: they blocked the bot or deleted the chat with it. In this game they have no Santa and give no gift.",
       "organizer_draw_done": "🎄 <b>The draw in “{room_name}” has taken place!</b>\n\nPlayers who got their recipients: {count}. You'll see in the room how the gifts are going.",
       "not_delivered": "⚠️ <b>The result of the draw in “{room_name}” did not reach: {names}</b>\n\nTelegram did not deliver it: they may have blocked the bot or deleted the chat with it. Ask them to open the bot and press /start: the result will come at once, and you'll be told.",
+      "exclusions_ignored": "⚠️ <b>The exclusions in “{room_name}” could not be kept</b>\n\nWith the players the bot could reach at the draw time, no draw fits all of them. The draw took place anyway, so a player may have got someone you excluded.",
       "delivered_late": "✅ {name} has got the result of the draw in “{room_name}”.",
       "message_text": "😔 <b>The draw in “{room_name}” didn't happen</b>\n\nAt the scheduled time, fewer than three players in the room could be reached by the bot.\n\nInvite more friends, reopen the room and pick a new date 🎄"
     }
