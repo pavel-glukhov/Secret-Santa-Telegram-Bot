@@ -2,7 +2,8 @@ import asyncio
 import logging
 
 from aiogram.exceptions import (TelegramAPIError, TelegramBadRequest,
-                                TelegramForbiddenError, TelegramRetryAfter,
+                                TelegramForbiddenError, TelegramNetworkError,
+                                TelegramRetryAfter,
                                 TelegramServerError)
 from aiohttp import ClientError
 
@@ -41,7 +42,7 @@ async def checking_user_is_active(user_id: int, session) -> bool:
             logger.warning(f"Target [ID:{user_id}]: flood limit, retry in {e.retry_after} s")
             await asyncio.sleep(e.retry_after)
 
-        except (TelegramServerError, ClientError) as e:
+        except (TelegramServerError, TelegramNetworkError, ClientError) as e:
             logger.warning(f"Target [ID:{user_id}]: {type(e).__name__} (attempt {attempt})")
             await asyncio.sleep(2 ** attempt)
 

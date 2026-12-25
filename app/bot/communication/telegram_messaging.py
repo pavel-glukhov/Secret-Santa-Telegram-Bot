@@ -11,7 +11,7 @@ import logging
 from dataclasses import dataclass, field
 
 from aiogram.exceptions import (TelegramAPIError, TelegramBadRequest,
-                                TelegramForbiddenError, TelegramNotFound,
+                                TelegramForbiddenError, TelegramNetworkError, TelegramNotFound,
                                 TelegramRetryAfter, TelegramServerError,
                                 TelegramUnauthorizedError)
 from aiohttp import ClientError
@@ -87,7 +87,8 @@ async def send_message(user_id: int,
             logger.warning(f"Target [ID:{user_id}]: too many requests, everyone waits {e.retry_after} s")
             limiter.hold(e.retry_after)
 
-        except (TelegramServerError, ClientError) as e:
+        # aiogram wraps the errors of the connection and the timeouts in TelegramNetworkError
+        except (TelegramServerError, TelegramNetworkError, ClientError) as e:
             logger.warning(f"Target [ID:{user_id}]: {type(e).__name__}, retrying")
             await asyncio.sleep(min(2 ** attempt, 60))
 

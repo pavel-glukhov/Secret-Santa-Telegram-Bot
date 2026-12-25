@@ -106,3 +106,19 @@ async def test_blocked_and_failed_are_counted(monkeypatch):
 
     assert (stats.delivered, stats.blocked, stats.failed) == (2, 1, 1)
     assert stats.blocked_ids == [1]
+
+
+async def test_a_broken_connection_is_retried(monkeypatch):
+    """aiogram raises its own TelegramNetworkError, not aiohttp's ClientError."""
+    from unittest.mock import AsyncMock
+
+    from aiogram.exceptions import TelegramNetworkError
+
+    from app.bot.communication import telegram_messaging
+
+    send = AsyncMock(side_effect=[TelegramNetworkError(method=None, message="ServerDisconnectedError"), True])
+    monkeypatch.setattr(telegram_messaging.bot, "send_message", send)
+    monkeypatch.setattr(telegram_messaging.asyncio, "sleep", AsyncMock())
+
+    assert await telegram_messaging.send_message(42, "hello") == telegram_messaging.DELIVERED
+    assert send.await_count == 2

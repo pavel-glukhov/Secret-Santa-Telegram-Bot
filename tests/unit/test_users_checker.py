@@ -1,5 +1,5 @@
 """The check before the draw: temporary troubles of Telegram do not leave a player out."""
-from aiogram.exceptions import TelegramBadRequest, TelegramRetryAfter, TelegramServerError
+from aiogram.exceptions import TelegramBadRequest, TelegramNetworkError, TelegramRetryAfter, TelegramServerError
 
 from app.bot.communication import users_checker
 from app.bot.communication.users_checker import MAX_ATTEMPTS, checking_user_is_active
@@ -32,6 +32,15 @@ def _server_error():
 
 async def test_a_server_error_is_retried(monkeypatch):
     calls, sleeps = _telegram(monkeypatch, [_server_error()])
+
+    assert await checking_user_is_active(USER, session=None)
+    assert len(calls) == 2
+    assert sleeps == [2]
+
+
+async def test_a_broken_connection_is_retried(monkeypatch):
+    """aiogram raises its own TelegramNetworkError, not aiohttp's ClientError."""
+    calls, sleeps = _telegram(monkeypatch, [TelegramNetworkError(method=None, message="ServerDisconnectedError")])
 
     assert await checking_user_is_active(USER, session=None)
     assert len(calls) == 2

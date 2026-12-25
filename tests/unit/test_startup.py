@@ -65,6 +65,8 @@ async def test_a_stop_signal_shuts_the_application_down(started, monkeypatch):
 
     # aiogram's handlers would take SIGTERM away from PollingApp.stop
     assert start_polling.await_args.kwargs.get("handle_signals") is False
+    # nor may aiogram close the session: the broadcast is paused first, its message on the way is not cut off
+    assert start_polling.await_args.kwargs.get("close_bot_session") is False
     started.scheduler.assert_called_once()
     started.storage.assert_awaited_once()
 
