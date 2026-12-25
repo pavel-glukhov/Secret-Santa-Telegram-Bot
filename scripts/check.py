@@ -55,6 +55,8 @@ CHECKS = [
       "from alembic.config import Config; from alembic.script import ScriptDirectory; "
       "heads = ScriptDirectory.from_config(Config('alembic.ini')).get_heads(); "
       "print('heads:', heads); raise SystemExit(len(heads) != 1)"], None),
+    ("Translations: the schema is generated from the dictionary",
+     [PYTHON, "scripts/translations.py", "--check"], None),
     # the coverage must not fall below this number
     ("Test suite (pytest), coverage",
      [PYTHON, "-m", "pytest", "-q", "-p", "no:cacheprovider", "--cov=app", "--cov-report=term:skip-covered",

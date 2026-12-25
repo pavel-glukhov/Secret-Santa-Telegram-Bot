@@ -1,0 +1,70 @@
+# What both modes share, not a file to start: docker-compose.yaml (webhook) and
+# docker-compose_long_polling.yaml (polling) extend it.
+services:
+  db:
+    image: postgres:18.7
+    restart: always
+    env_file:
+      - .env
+    environment:
+      POSTGRES_DB: ${DATABASE_NAME}
+      POSTGRES_USER: ${DATABASE_USER}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
+    volumes:
+      - ./deploy/postgres/create_schema.sql:/docker-entrypoint-initdb.d/create_schema.sql:ro
+      # postgres 18+ keeps the data in /var/lib/postgresql/<major>/docker
+      - postgres_data_18:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DATABASE_USER} -d ${DATABASE_NAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:8.12.2
+    restart: always
+    env_file:
+      - .env
+    command:
+      - redis-server
+      - --appendonly yes
+      - --appendfsync everysec
+      - --loglevel ${REDIS_LOGLEVEL:-warning}
+      - --maxmemory ${REDIS_MAXMEM:-300mb}
+      # draw jobs and FSM states must never be evicted
+      - --maxmemory-policy ${REDIS_POLICY:-noeviction}
+      - --requirepass ${REDIS_PASSWORD}
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "--no-auth-warning", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  migrate:
+    build: .
+    command: alembic upgrade head
+    env_file:
+      - .env
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  backend:
+    build: .
+    restart: always
+    env_file:
+      - .env
+    environment:
+      - TZ=${SERVER_TIMEZONE}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+volumes:
+  postgres_data_18:
+  redis_data:

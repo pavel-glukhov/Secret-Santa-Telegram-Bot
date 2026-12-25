@@ -39,7 +39,7 @@ async def process_changing_budget(message: types.Message,
     texts = lang.messages.rooms_menu.change_budget
 
     if len(new_budget) > ROOM_BUDGET_MAX_LENGTH:
-        return await edit_prompt(state, message, texts.long_budget, cancel_keyboard(lang))
+        return await edit_prompt(state, message, lang.messages.validation.long_budget, cancel_keyboard(lang))
 
     room_number = (await state.get_data())['room_number']
     await RoomRepo(session).update(room_number, budget=new_budget)

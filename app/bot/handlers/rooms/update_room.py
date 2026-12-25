@@ -39,7 +39,7 @@ async def update_room_name_get_value(message: types.Message,
     texts = lang.messages.rooms_menu.update_room
 
     if len(new_room_name) > ROOM_NAME_MAX_LENGTH:
-        return await edit_prompt(state, message, texts.long_name, cancel_keyboard(lang))
+        return await edit_prompt(state, message, lang.messages.validation.long_room_name, cancel_keyboard(lang))
 
     room_number = (await state.get_data())['room_number']
     await RoomRepo(session).update(room_number=room_number, name=new_room_name)

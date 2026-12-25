@@ -289,7 +289,8 @@ Telegram → HTTPS → Caddy → backend
 | Polling | `docker compose -f docker-compose_long_polling.yaml up -d` |
 | Webhook (Caddy) | `docker compose up -d` |
 
-Database migrations are applied by the `migrate` service on every `up`.
+Database migrations are applied by the `migrate` service on every `up`. What the two files share is in
+`docker-compose.base.yaml`, it is not started by itself.
 
 ---
 
@@ -398,13 +399,21 @@ Bot commands for administrators (for everyone else they do not exist):
 ## Development
 
 All checks (compilation, `ruff`, migrations, the test suite with its coverage, the same suite on PostgreSQL, known
-vulnerabilities in the dependencies) run locally with one command, no external CI is needed:
+vulnerabilities in the dependencies) run locally with one command:
 
 ```bash
 pip install -r requirements-dev.txt
 python scripts/check.py                  # everything
 python scripts/check.py --fast           # without the test suites and the vulnerability audit
 python scripts/check.py --install-hook   # run the checks before every git push
+```
+
+The same checks run on every push to a local Forgejo server, on the Python of the Docker image, see
+[ci/README.md](ci/README.md):
+
+```bash
+python scripts/ci.py setup       # once
+python scripts/ci.py run         # push the current branch to the local CI and wait for the result
 ```
 
 The tests need neither PostgreSQL, Redis nor Telegram: they are emulated in-process.
@@ -427,11 +436,39 @@ python scripts/e2e.py load        # many rooms drawing at different times, Teleg
 python scripts/e2e.py broadcast   # a broadcast to 150 users, the limits of sending
 ```
 
+Where the code is:
+
+| Folder | What |
+|--|--|
+| `app/core` | the database, Redis, the scheduler, the draw itself; knows nothing about the bot |
+| `app/services` | the rules shared by the bot and the admin panel: a draw scheduled or cancelled, a room closed, a refund |
+| `app/bot` | Telegram: `handlers`, `views` (the menu of a room), `keyboards`, `communication` (messages and jobs) |
+| `app/web` | the webhook, `/health`, the admin panel |
+| `app/runtimes` | the two entry points and the startup |
+
+`tests/unit/test_architecture.py` keeps the layers apart. The functions the scheduler calls (`send_result_of_game`,
+the reminders) must stay where they are: Redis keeps their address.
+
+A new text of the bot goes into the four dictionaries `app/bot/languages/dicts/*.json`, then
+`python scripts/translations.py` writes the schema. The texts of the admin panel are in
+`app/web/admin_app/texts/*.json`.
+
 An API for other services is only planned: [docs/api-plan.ru.md](docs/api-plan.ru.md) (in Russian).
 
 ---
 
 ## Changelog
+
+**Unreleased**
+* Dates look the same everywhere and in every language: `25.12.2026 18:00`. A date typed in this form is
+  understood, `2026-12-25 18:00` as before.
+* A user whose Telegram language the bot does not know gets English, not Russian.
+* The texts about donations address the user as informally as the others (Russian, Ukrainian, Kazakh).
+* The bot does not start with a broken language file; before, the language silently disappeared.
+* Translations are not copied to Redis any more. The schema of the texts is generated from the dictionary.
+* Local CI on Forgejo: `python scripts/ci.py`.
+* Code: a layer of services shared by the bot and the admin panel, unused code removed. No migrations, no new
+  settings.
 
 **v 0.9.1**
 * "Post in a group": an invitation card in a group chat with the number of players and a button to join.

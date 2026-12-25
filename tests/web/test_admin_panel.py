@@ -3,6 +3,7 @@ import asyncio
 import hashlib
 import hmac
 import json
+import re
 import time
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlencode
@@ -80,6 +81,28 @@ async def test_the_page_is_served_with_a_strict_policy(client):
     assert "script-src 'self' https://telegram.org;" in policy and "unsafe-inline" not in policy.split("style")[0]
     script = await client.get("/admin/app.js")
     assert script.status_code == 200 and "textContent" in script.text
+
+
+async def test_the_page_gets_its_texts_before_its_script(client):
+    page = (await client.get("/admin")).text
+    assert 0 < page.index("/admin/texts.js") < page.index("/admin/app.js")
+    script = await client.get("/admin/texts.js")
+    assert script.headers["content-type"].startswith("text/javascript")
+    texts = json.loads(script.text.split("const TEXTS = ", 1)[1].rstrip().removesuffix(";"))
+    assert set(texts) == {"eng", "ru", "uk", "kaz"}
+
+
+def test_the_panel_has_every_text_in_every_language():
+    texts = {file.stem: json.loads(file.read_text(encoding="utf-8"))
+             for file in (panel.APP_DIR / "texts").glob("*.json")}
+    page = (panel.APP_DIR / "app.js").read_text(encoding="utf-8") \
+        + (panel.APP_DIR / "index.html").read_text(encoding="utf-8")
+    used = set(re.findall(r'\bt\("(\w+)"', page)) | set(re.findall(r'data-t(?:-\w+)?="(\w+)"', page))
+    assert used <= set(texts["eng"])
+    for language, body in texts.items():
+        assert set(body) == set(texts["eng"]), language
+        for key, text in body.items():
+            assert set(re.findall(r"{\w+}", text)) == set(re.findall(r"{\w+}", texts["eng"][key])), (language, key)
 
 
 async def test_the_api_needs_init_data_signed_with_the_bot_token(client, users):

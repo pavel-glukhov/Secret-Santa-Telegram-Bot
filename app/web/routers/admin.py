@@ -7,13 +7,14 @@ signature with the bot token, its age, and that the user is an administrator
 (TELEGRAM_CHAT_ID or a superuser). No address, phone, wish or pair is served.
 """
 import html
+import json
 import logging
 import time
 from pathlib import Path
 
 from aiogram.utils.web_app import WebAppInitData, safe_parse_webapp_init_data
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
 from app.bot import status as bot_status
@@ -90,6 +91,15 @@ def with_draw_time(found: list[dict]) -> list[dict]:
 @router.get('/', include_in_schema=False)
 async def page() -> FileResponse:
     return FileResponse(APP_DIR / 'index.html', media_type='text/html', headers=PAGE_HEADERS)
+
+
+@router.get('/texts.js', include_in_schema=False)
+async def texts() -> Response:
+    """The texts of the page: admin_app/texts/<language>.json, all at once."""
+    languages = {file.stem: json.loads(file.read_text(encoding='utf-8'))
+                 for file in sorted((APP_DIR / 'texts').glob('*.json'))}
+    return Response(f'"use strict";\nconst TEXTS = {json.dumps(languages, ensure_ascii=False)};\n',
+                    media_type='text/javascript', headers=PAGE_HEADERS)
 
 
 @router.get('/app.js', include_in_schema=False)

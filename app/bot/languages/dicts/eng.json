@@ -7,7 +7,9 @@
       "validation": {
         "text_expected": "Please send a text message 🙂",
         "text_too_long": "That's a bit long 🙂 Please keep it under {max_length} characters and try again.",
-        "room_unavailable": "This room isn't available: it was deleted or you no longer have access to it."
+        "room_unavailable": "This room isn't available: it was deleted or you no longer have access to it.",
+        "long_room_name": "That's a bit long 🙂 Room names are 16 characters max. Try something shorter.",
+        "long_budget": "The budget must be 16 characters or less. Try something shorter, like “$50”."
       },
       "main_menu": {
         "menu": "🎄 <b>Main menu</b>\nYour rooms, your profile and the rules of the game — all here 👇",
@@ -65,7 +67,6 @@
           "activate_msg": "✅ The room is open again. Invite your friends and pick a draw date."
         },
         "change_budget": {
-          "long_budget": "The budget must be 16 characters or less. Try something shorter, like “$50”.",
           "change_budget_first_msg": "💰 What's the gift budget? Write it any way you like, for example: $30, $50 or 100 USD\n\n<i>16 characters max.</i>",
           "change_budget_second_msg": "✅ The budget of room {room_number} is now <b>{new_budget}</b> — players will see it in the room menu."
         },
@@ -142,8 +143,6 @@
         },
         "create_new_room": {
           "limit": "😔 <b>You can't create another room</b>\n\nYou can own up to {maximal_count_rooms} open rooms at a time — finished games don't count.",
-          "long_room_name": "That's a bit long 🙂 Room names are 16 characters max. Try something shorter.",
-          "long_budget": "The budget must be 16 characters or less. Try something shorter, like “$50”.",
           "create_new_room_first_msg": "🎁 Let's create a new room!\n\nWhat shall we call it? For example: “Office”, “Family” or “Friends 2026”.\n\n<i>16 characters max.</i>",
           "create_new_room_second_msg": "Great! 🎄 The room is called <b>{room_name}</b>.\n\n💰 Now the gift budget. Write it any way you like, for example: $30, $50 or 100 USD\n\n<i>16 characters max.</i>",
           "choose_delivery": "📦 How will you exchange gifts?\n\n<b>By post</b> — everyone sends their gift to the address in the recipient's profile.\n<b>In person</b> — you hand gifts over yourselves, no address or phone needed.",
@@ -200,7 +199,6 @@
           "unsubscribe_second_msg": "Changed your mind? Come back any time with room number <b>{room_number}</b> 🙂"
         },
         "update_room": {
-          "long_name": "That's a bit long 🙂 Room names are 16 characters max. Try something shorter.",
           "update_room_first_msg": "✏️ Send the new room name — all players will see it.\n\n<i>16 characters max.</i>",
           "update_room_second_msg": "✅ The room is now called <b>{new_room_name}</b> — players will see the new name."
         }
@@ -337,7 +335,6 @@
       },
       "room_menu": {
         "main_buttons": {
-          "menu": "◀️ Menu",
           "return_to_room_menu": "◀️ Back to the room",
           "root_menu": "◀️ Main menu"
         },

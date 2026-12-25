@@ -1,63 +1,24 @@
 # Polling mode: no domain and no open ports needed.
 services:
   db:
-    image: postgres:18.7
-    restart: always
-    env_file:
-      - .env
-    environment:
-      POSTGRES_DB: ${DATABASE_NAME}
-      POSTGRES_USER: ${DATABASE_USER}
-      POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
-    volumes:
-      - ./deploy/postgres/create_schema.sql:/docker-entrypoint-initdb.d/create_schema.sql:ro
-      # postgres 18+ keeps the data in /var/lib/postgresql/<major>/docker
-      - postgres_data_18:/var/lib/postgresql
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DATABASE_USER} -d ${DATABASE_NAME}"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
+    extends:
+      file: docker-compose.base.yaml
+      service: db
 
   redis:
-    image: redis:8.12.2
-    restart: always
-    env_file:
-      - .env
-    command:
-      - redis-server
-      - --appendonly yes
-      - --appendfsync everysec
-      - --loglevel ${REDIS_LOGLEVEL:-warning}
-      - --maxmemory ${REDIS_MAXMEM:-300mb}
-      # draw jobs and FSM states must never be evicted
-      - --maxmemory-policy ${REDIS_POLICY:-noeviction}
-      - --requirepass ${REDIS_PASSWORD}
-    volumes:
-      - redis_data:/data
-    healthcheck:
-      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "--no-auth-warning", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
+    extends:
+      file: docker-compose.base.yaml
+      service: redis
 
   migrate:
-    build: .
-    command: alembic upgrade head
-    env_file:
-      - .env
-    depends_on:
-      db:
-        condition: service_healthy
-    restart: "no"
+    extends:
+      file: docker-compose.base.yaml
+      service: migrate
 
   backend:
-    build: .
-    restart: always
-    env_file:
-      - .env
-    environment:
-      - TZ=${SERVER_TIMEZONE}
+    extends:
+      file: docker-compose.base.yaml
+      service: backend
     command: python -m app.runtimes.polling
     # "unhealthy" in docker ps when the bot stops touching its heartbeat file
     # (PostgreSQL or Redis do not answer, or the process hangs); start_period
@@ -68,11 +29,6 @@ services:
       timeout: 10s
       start_period: 90s
       retries: 3
-    depends_on:
-      migrate:
-        condition: service_completed_successfully
-      redis:
-        condition: service_healthy
 
 volumes:
   postgres_data_18:

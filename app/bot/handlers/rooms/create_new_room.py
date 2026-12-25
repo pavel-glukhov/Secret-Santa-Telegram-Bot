@@ -53,7 +53,7 @@ async def process_name(message: types.Message,
     texts = lang.messages.rooms_menu.create_new_room
 
     if len(room_name) > ROOM_NAME_MAX_LENGTH:
-        return await edit_prompt(state, message, texts.long_room_name, cancel_keyboard(lang))
+        return await edit_prompt(state, message, lang.messages.validation.long_room_name, cancel_keyboard(lang))
 
     await state.update_data(room_name=room_name)
     await state.set_state(CreateRoom.waiting_for_room_budget)
@@ -72,7 +72,7 @@ async def process_budget(message: types.Message,
 
     if len(room_budget) > ROOM_BUDGET_MAX_LENGTH:
         logger.info(f'Too long budget from [{message.from_user.id}]')
-        return await edit_prompt(state, message, texts.long_budget, cancel_keyboard(lang))
+        return await edit_prompt(state, message, lang.messages.validation.long_budget, cancel_keyboard(lang))
 
     await state.update_data(room_budget=room_budget)
     await state.set_state(CreateRoom.waiting_for_delivery_mode)
@@ -166,7 +166,7 @@ async def _create(message: types.Message,
         next_step = texts.create_new_room_additional_msg_in_person
     await message.answer(
         text=next_step,
-        reply_markup=generate_inline_keyboard({lang.buttons.room_menu.main_buttons.menu: 'root_menu'}),
+        reply_markup=generate_inline_keyboard({lang.buttons.menu: 'root_menu'}),
     )
 
 
