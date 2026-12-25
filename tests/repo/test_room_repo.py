@@ -109,13 +109,13 @@ async def test_change_owner_only_to_member(session):
     assert (await get_room(session, 111111)).owner_id == 2
 
 
-async def test_get_all_users_of_room(session):
+async def test_get_rooms_of_user(session):
     await make_user(session, 1)
     await make_user(session, 2)
     await make_room(session, owner_id=1, number=111111)
     await make_room(session, owner_id=2, number=222222, members=(1,))
     await make_room(session, owner_id=2, number=333333)
-    rooms = await RoomRepo(session).get_all_users_of_room(1)
+    rooms = await RoomRepo(session).get_rooms_of_user(1)
     assert {r.number for r in rooms} == {111111, 222222}
 
 

@@ -11,6 +11,9 @@ SHUFFLE_ATTEMPTS = 1000
 # the search gives up after this many steps (a cycle may not exist)
 SEARCH_STEPS = 200_000
 
+# fewer players: everyone would know who their Santa is
+MIN_PLAYERS = 3
+
 Exclusions = set[frozenset[int]]
 # (santa, recipient): the other way round is allowed
 Repeats = set[tuple[int, int]]

@@ -5,7 +5,7 @@ Santa needs are reminded, and the owner learns how many players are ready.
 import logging
 from datetime import datetime, timedelta, timezone
 
-from app.bot.communication.result_mailing import MIN_PLAYERS
+from app.core.draw import MIN_PLAYERS
 from app.bot.communication.telegram_messaging import broadcaster
 from app.bot.formatting import format_html
 from app.bot.formatters import get_full_name
@@ -51,7 +51,7 @@ async def send_draw_reminder(room_number: int) -> None:
 
     async with get_session() as session:
         room = await RoomRepo(session).get(room_number)
-        if room is None or room.is_closed or await GameResultRepo(session).get_room_id_count(room_number) > 0:
+        if room is None or room.is_closed or await GameResultRepo(session).has_draw(room_number):
             logger.info(f'The reminder for the room [{room_number}] was skipped: the room is not open.')
             return
 

@@ -13,13 +13,10 @@ from aiogram.exceptions import TelegramAPIError
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Path, Query
 from pydantic import AwareDatetime, BaseModel, Field
 
-from app.bot.communication.result_mailing import MIN_PLAYERS
 from app.bot.communication.telegram_messaging import broadcaster
 from app.bot.dates import show_datetime
 from app.bot.filters.admin import is_admin
 from app.bot.formatting import format_html
-from app.bot.handlers.donate import refund_donation, tell_donor_about_refund
-from app.bot.handlers.game.startgame_main import set_draw
 from app.bot.keyboards.common import generate_inline_keyboard
 from app.bot.languages.loader import translation
 from app.bot.loader import bot
@@ -36,7 +33,10 @@ from app.core.database.repo.stats import StatsRepo
 from app.core.database.repo.users import UserRepo
 from app.core.database.repo.wishes import WishRepo
 from app.core.database.sessions import get_session
-from app.core.scheduler.operations import REMINDER, TaskScheduler, room_task_id
+from app.core.draw import MIN_PLAYERS
+from app.services.donations import refund_donation, tell_donor_about_refund
+from app.services.draws import cancel_draw, set_draw
+from app.services.rooms import close_room, reopen_room
 from app.web.routers.admin import Admin, Offset, admin_user, with_draw_time
 
 logger = logging.getLogger(__name__)
@@ -56,7 +56,7 @@ async def _room(session, number: int) -> Room:
 async def _undrawn_room(session, number: int) -> Room:
     """After a draw nothing of the room may change: its results are out."""
     room = await _room(session, number)
-    if await GameResultRepo(session).get_room_id_count(number) > 0:
+    if await GameResultRepo(session).has_draw(number):
         raise HTTPException(status_code=409, detail='drawn')
     return room
 
@@ -141,16 +141,12 @@ async def move_draw(body: DrawIn, background: BackgroundTasks, number: int = Roo
 
 
 @router.post('/rooms/{number}/draw/cancel')
-async def cancel_draw(background: BackgroundTasks, number: int = RoomNumber,
+async def draw_cancel(background: BackgroundTasks, number: int = RoomNumber,
                       admin: Admin = Depends(admin_user)) -> dict:
     async with get_session() as session:
         room = await _open_room(session, number)
-        if not TaskScheduler().get_task(number):
+        if not await cancel_draw(session, number):
             raise HTTPException(status_code=409, detail='no_draw')
-        # the database first: a draw without its job is restored while draw_at is set
-        await RoomRepo(session).update(number, draw_at=None)
-        TaskScheduler().remove_task(number)
-        TaskScheduler().remove_task(room_task_id(number, REMINDER))
         notices = await _notices(room, room.members, 'room_draw_cancelled')
         await AdminLogRepo(session).add(admin.user_id, 'draw_cancel', number)
     logger.info(f'Admin panel: [ID:{admin.user_id}] cancelled the draw of the room [{number}]')
@@ -159,13 +155,12 @@ async def cancel_draw(background: BackgroundTasks, number: int = RoomNumber,
 
 
 @router.post('/rooms/{number}/close')
-async def close_room(background: BackgroundTasks, number: int = RoomNumber,
+async def room_close(background: BackgroundTasks, number: int = RoomNumber,
                      admin: Admin = Depends(admin_user)) -> dict:
     """Close a room before its draw, as for lack of players: it can be opened again."""
     async with get_session() as session:
         room = await _open_room(session, number)
-        await RoomRepo(session).update(number, is_closed=True, closed_at=datetime.now(timezone.utc), draw_at=None)
-        TaskScheduler().remove_room_tasks(number)
+        await close_room(session, number)
         notices = await _notices(room, room.members, 'room_closed')
         await AdminLogRepo(session).add(admin.user_id, 'room_close', number)
     logger.info(f'Admin panel: [ID:{admin.user_id}] closed the room [{number}]')
@@ -174,14 +169,14 @@ async def close_room(background: BackgroundTasks, number: int = RoomNumber,
 
 
 @router.post('/rooms/{number}/reopen')
-async def reopen_room(background: BackgroundTasks, number: int = RoomNumber,
+async def room_reopen(background: BackgroundTasks, number: int = RoomNumber,
                       admin: Admin = Depends(admin_user)) -> dict:
     """The room limit of the owner is not checked: the administrator decides."""
     async with get_session() as session:
         room = await _undrawn_room(session, number)
         if not room.is_closed:
             raise HTTPException(status_code=409, detail='open')
-        await RoomRepo(session).update(number, is_closed=False, closed_at=None)
+        await reopen_room(session, number)
         notices = await _notices(room, room.members, 'room_reopened')
         await AdminLogRepo(session).add(admin.user_id, 'room_reopen', number)
     logger.info(f'Admin panel: [ID:{admin.user_id}] reopened the room [{number}]')

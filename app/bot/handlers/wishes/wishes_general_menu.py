@@ -6,13 +6,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot.filters.rooms import RoomAccess, room_action
 from app.bot.formatting import format_html
-from app.bot.handlers.rooms.rooms_general_menu import closed_room_view, show_room_menu
+from app.bot.handlers.rooms.rooms_general_menu import show_room_menu
 from app.bot.keyboards.common import back_keyboard, cancel_keyboard, generate_inline_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
 from app.bot.prompt import edit_prompt, start_flow
 from app.bot.states.wishes_states import ChangeWish
 from app.bot.utils import prompt_text_too_long, safe_delete_message
 from app.bot.validation import WISH_MAX_LENGTH
+from app.bot.views.rooms import closed_room_view
 from app.core.database.repo.rooms import RoomRepo
 from app.core.database.repo.wishes import WishRepo
 
@@ -80,7 +81,7 @@ async def process_updating_wishes(message: types.Message,
         await state.clear()
         return
 
-    await WishRepo(session).create_or_update_wish_for_room(wish=wish, user_id=user_id, room_id=room_number)
+    await WishRepo(session).create_or_update_wish_for_room(wish=wish, user_id=user_id, room_number=room_number)
     await edit_prompt(state, message,
                       format_html(lang.messages.wishes_menu.changed_wishes, room_name=room.name, wish=wish),
                       back_keyboard(lang, f'room_menu_{room_number}'))

@@ -96,4 +96,4 @@ async def play_again(callback: types.CallbackQuery,
 
 
 async def _draw_held(session: AsyncSession, room_number: int) -> bool:
-    return await GameResultRepo(session).get_room_id_count(room_number) > 0
+    return await GameResultRepo(session).has_draw(room_number)

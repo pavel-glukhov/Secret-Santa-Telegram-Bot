@@ -19,7 +19,7 @@ async def test_save_draw_stores_pairs_and_closes_room(session):
     assert {(r.sender_id, r.recipient_id) for r in await game_results(session, ROOM)} == {(1, 2), (2, 3), (3, 1)}
     stored = await get_room(session, ROOM)
     assert stored.is_closed and stored.closed_at is not None
-    assert await GameResultRepo(session).get_room_id_count(ROOM) == 3
+    assert await GameResultRepo(session).count_results(ROOM) == 3
 
 
 async def test_room_wishes(session):

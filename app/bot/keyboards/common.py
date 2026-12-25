@@ -32,7 +32,7 @@ async def create_common_keyboards(message: types.Message,
         )
         
     user_id = message.chat.id
-    user_rooms = await RoomRepo(session).get_all_users_of_room(user_id)
+    user_rooms = await RoomRepo(session).get_rooms_of_user(user_id)
 
     if user_rooms:
         for room in user_rooms:

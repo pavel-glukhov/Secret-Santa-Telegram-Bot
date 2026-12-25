@@ -12,7 +12,7 @@ class GameResultRepo:
         self.session = session
 
     async def get_recipient(self,
-                            room_id: int,
+                            room_number: int,
                             user_id: int
                             ) -> User | None:
         """Get result for specific user"""
@@ -20,7 +20,7 @@ class GameResultRepo:
             select(GameResult)
             .filter_by(sender_id=user_id)
             .join(Room)
-            .filter_by(number=room_id)
+            .filter_by(number=room_number)
             .options(selectinload(GameResult.recipient))
         )
         result = results.scalars().first()
@@ -156,22 +156,26 @@ class GameResultRepo:
         )
         return result.scalar_one()
 
-    async def get_room_id_count(self, room_id: int) -> int:
-        """The number of draw results of the room with the number room_id."""
+    async def count_results(self, room_number: int) -> int:
+        """The number of draw results of the room; 0 before the draw."""
         result = await self.session.execute(
             select(func.count(GameResult.id))
             .join(Room)
-            .filter(Room.number == room_id)
+            .filter(Room.number == room_number)
         )
         return result.scalar_one()
 
-    async def get_sender(self, room_id: int, user_id: int) -> User | None:
+    async def has_draw(self, room_number: int) -> bool:
+        """The draw of the room took place."""
+        return await self.count_results(room_number) > 0
+
+    async def get_sender(self, room_number: int, user_id: int) -> User | None:
         """Get result for specific user"""
         results = await self.session.execute(
             select(GameResult)
             .filter_by(recipient_id=user_id)
             .join(Room)
-            .filter_by(number=room_id)
+            .filter_by(number=room_number)
             .options(selectinload(GameResult.sender))
         )
         result = results.scalars().first()

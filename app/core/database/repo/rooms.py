@@ -128,7 +128,7 @@ class RoomRepo:
         )
         await WishRepo(self.session).create_or_update_wish_for_room(
             user_id=user_id,
-            room_id=room.number,  # WishRepo takes the room number
+            room_number=room.number,
             wish=user_wish
         )
 
@@ -259,9 +259,9 @@ class RoomRepo:
             await self.remove_member(previous_owner_id, room_number)
         return user
 
-    async def get_all_users_of_room(self, user_id: int) -> Sequence[Room]:
+    async def get_rooms_of_user(self, user_id: int) -> Sequence[Room]:
         """
-        Get all rooms where the user is a member (the name is historical)
+        Get all rooms where the user is a member
         :param user_id: Telegram user ID of the user
         :return: List of Room instances
         """

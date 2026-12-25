@@ -9,17 +9,14 @@ part and is told the draw took place.
 """
 import asyncio
 import logging
-from dataclasses import dataclass
 from datetime import datetime, timezone
 
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.bot.communication.result_delivery import mark_pending, result_keyboard, result_text
-from app.bot.communication.telegram_messaging import safe_send_message, send_many
+from app.bot.communication.result_delivery import mark_pending, result_keyboard, result_text, tell_owner
+from app.bot.communication.telegram_messaging import send_many
 from app.bot.communication.users_checker import TelegramUnavailable, checking_user_is_active
-from app.bot.formatting import format_html
 from app.bot.formatters import get_full_name
-from app.bot.keyboards.common import generate_inline_keyboard
 from app.bot.languages.loader import translation
 from app.bot.languages.schemes import TranslationMainSchema
 from app.core.database.models import GameResult, Room, User
@@ -28,18 +25,10 @@ from app.core.database.repo.game_result import GameResultRepo
 from app.core.database.repo.rooms import RoomRepo
 from app.core.database.repo.wishes import WishRepo
 from app.core.database.sessions import get_session
-from app.core.draw import Exclusions, Repeats, random_cycle
-from app.core.scheduler.operations import TaskScheduler
+from app.core.draw import MIN_PLAYERS, Exclusions, Repeats, random_cycle
+from app.services.rooms import close_room
 
 logger = logging.getLogger(__name__)
-
-MIN_PLAYERS = 3
-
-
-@dataclass
-class Player:
-    user: User
-
 
 # the rooms whose draw runs now: their job is already gone from the scheduler
 _running: set[int] = set()
@@ -78,7 +67,7 @@ async def _hold_draw(room_number: int) -> int | None:
         if room is None:
             logger.warning(f'The draw for the room [{room_number}] was skipped: the room does not exist anymore.')
             return None
-        drawn = await GameResultRepo(session).get_room_id_count(room_number) > 0
+        drawn = await GameResultRepo(session).has_draw(room_number)
         if drawn and room.draw_at is not None:
             logger.warning(f'The draw for the room [{room_number}] was interrupted: the other results are sent.')
             return room.id
@@ -102,7 +91,7 @@ async def _hold_draw(room_number: int) -> int | None:
         excluded = {frozenset(pair) for pair in await ExclusionRepo(session).pairs(room_number)}
         pairs = draw_pairs(players, excluded, await GameResultRepo(session).pairs_of(room.previous_id))
         await GameResultRepo(session).save_draw(
-            room, [(santa.user.user_id, recipient.user.user_id) for santa, recipient in pairs])
+            room, [(santa.user_id, recipient.user_id) for santa, recipient in pairs])
         logger.info(f'The draw for the room [{room_number}] took place: {len(pairs)} players.')
         return room.id
 
@@ -168,24 +157,25 @@ async def _report_to_owner(room: Room, pairs: list[GameResult], undelivered: set
     lang = translation(owner.language)
     texts = lang.result_mailing
     if not room.owner_plays:
-        await safe_send_message(
-            user_id=owner.user_id,
-            text=format_html(texts.organizer_draw_done, room_name=room.name, count=len(pairs)),
-            reply_markup=generate_inline_keyboard({lang.buttons.menu: 'start_menu'}),
-        )
+        await tell_owner(owner.user_id, lang, texts.organizer_draw_done, room_name=room.name, count=len(pairs))
     members = await RoomRepo(session).get_list_members(room.number)
     if left_out := [user for user in members if room.is_player(user.user_id) and user.user_id not in santas]:
-        await _tell_owner(owner.user_id, lang, texts.left_out, room.name, left_out)
+        await tell_owner(owner.user_id, lang, texts.left_out, room_name=room.name, names=_names(left_out, lang))
     # which pair it is stays a secret of the draw
     if any(frozenset((pair.sender_id, pair.recipient_id)) in excluded for pair in pairs):
-        await _tell_owner(owner.user_id, lang, texts.exclusions_ignored, room.name)
+        await tell_owner(owner.user_id, lang, texts.exclusions_ignored, room_name=room.name)
     if not_reached := [pair.sender for pair in pairs
                        if pair.sender_id in undelivered and pair.sender_id != owner.user_id]:
-        await _tell_owner(owner.user_id, lang, texts.not_delivered, room.name, not_reached)
+        await tell_owner(owner.user_id, lang, texts.not_delivered, room_name=room.name,
+                         names=_names(not_reached, lang))
 
 
-def draw_pairs(players: list[Player], excluded: Exclusions = frozenset(),
-               repeats: Repeats = frozenset()) -> list[tuple[Player, Player]]:
+def _names(users: list[User], lang: TranslationMainSchema) -> str:
+    return ', '.join(get_full_name(user) or lang.formatter.name_is_not_specified for user in users)
+
+
+def draw_pairs(players: list[User], excluded: Exclusions = frozenset(),
+               repeats: Repeats = frozenset()) -> list[tuple[User, User]]:
     """
     (santa, recipient) pairs: one random cycle, nobody draws themselves and
     the excluded pairs of user ids do not draw each other. Nobody draws the
@@ -193,7 +183,7 @@ def draw_pairs(players: list[Player], excluded: Exclusions = frozenset(),
     When the players present leave no such cycle, the repeats are allowed
     first, then the exclusions are ignored.
     """
-    by_id = {player.user.user_id: player for player in players}
+    by_id = {player.user_id: player for player in players}
     ids = list(by_id)
     cycle = random_cycle(ids, excluded, repeats)
     if cycle is None and repeats:
@@ -206,7 +196,7 @@ def draw_pairs(players: list[Player], excluded: Exclusions = frozenset(),
     return [(santa, order[(index + 1) % len(order)]) for index, santa in enumerate(order)]
 
 
-async def _active_players(room: Room, session) -> list[Player]:
+async def _active_players(room: Room, session) -> list[User]:
     """
     Members the bot can reach right now. The others blocked the bot, deleted
     the chat or are blocked by an administrator, and take no part in the
@@ -218,23 +208,12 @@ async def _active_players(room: Room, session) -> list[Player]:
             continue
         # a user blocked by an administrator cannot see the result or mark the gift
         if member.banned_at is None and await checking_user_is_active(member.user_id, session):
-            players.append(Player(user=member))
+            players.append(member)
     return players
 
 
-async def _tell_owner(owner_id: int, lang: TranslationMainSchema, template: str, room_name: str,
-                      users: list[User] | None = None) -> None:
-    names = ', '.join(get_full_name(user) or lang.formatter.name_is_not_specified for user in users or [])
-    await safe_send_message(
-        user_id=owner_id,
-        text=format_html(template, room_name=room_name, names=names),
-        reply_markup=generate_inline_keyboard({lang.buttons.menu: 'start_menu'}),
-    )
-
-
 async def _insufficient_number_players(room: Room, session) -> None:
-    await RoomRepo(session).update(room.number, is_closed=True, closed_at=datetime.now(timezone.utc), draw_at=None)
-    TaskScheduler().remove_room_tasks(room.number)
+    await close_room(session, room.number)
     logger.info(f'Insufficient number of players for the room [{room.number}]. The room was closed.')
 
     # The owner may have deleted the account (rooms.owner_id is SET NULL).
@@ -242,8 +221,4 @@ async def _insufficient_number_players(room: Room, session) -> None:
     if owner is None:
         return
     lang = translation(owner.language)
-    await safe_send_message(
-        user_id=owner.user_id,
-        text=format_html(lang.result_mailing.message_text, room_name=room.name),
-        reply_markup=generate_inline_keyboard({lang.buttons.menu: 'start_menu'}),
-    )
+    await tell_owner(owner.user_id, lang, lang.result_mailing.message_text, room_name=room.name)

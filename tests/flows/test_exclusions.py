@@ -106,26 +106,26 @@ async def test_the_draw_keeps_the_exclusions(tg, session):
 
 
 def _players(*ids):
-    return [SimpleNamespace(user=SimpleNamespace(user_id=uid)) for uid in ids]
+    return [SimpleNamespace(user_id=uid) for uid in ids]
 
 
 def test_draw_pairs_never_pair_the_excluded():
     excluded = {frozenset((1, 2)), frozenset((3, 4))}
     for _ in range(200):
         pairs = draw_pairs(_players(1, 2, 3, 4, 5), excluded)
-        given = {(santa.user.user_id, recipient.user.user_id) for santa, recipient in pairs}
+        given = {(santa.user_id, recipient.user_id) for santa, recipient in pairs}
         assert len(given) == 5
         assert not given & {(1, 2), (2, 1), (3, 4), (4, 3)}
 
 
 def test_impossible_exclusions_are_ignored_not_fatal():
     pairs = draw_pairs(_players(1, 2, 3), {frozenset((1, 2))})
-    assert sorted(santa.user.user_id for santa, _ in pairs) == [1, 2, 3]
-    assert sorted(recipient.user.user_id for _, recipient in pairs) == [1, 2, 3]
+    assert sorted(santa.user_id for santa, _ in pairs) == [1, 2, 3]
+    assert sorted(recipient.user_id for _, recipient in pairs) == [1, 2, 3]
 
 
 def _given(pairs):
-    return {(santa.user.user_id, recipient.user.user_id) for santa, recipient in pairs}
+    return {(santa.user_id, recipient.user_id) for santa, recipient in pairs}
 
 
 def test_an_exclusion_matters_more_than_a_repeated_pair():

@@ -123,25 +123,26 @@ async def _deliver(user_id: int, session) -> int:
         await results.mark_delivered(room.id, [user_id])
         delivered += 1
         logger.info(f'The result of the room [{room.number}] was delivered to [ID:{user_id}] late.')
-        await _tell_owner(room, santa, session)
+        await _tell_owner_it_arrived(room, santa, session)
     if not left:
         get_redis_client().srem(PENDING_KEY, user_id)
     return delivered
 
 
-async def _tell_owner(room, santa: User, session) -> None:
+async def tell_owner(owner_id: int, lang: TranslationMainSchema, template: str, **values) -> None:
+    """A message about the results of a room with a button to the menu."""
+    await safe_send_message(user_id=owner_id, text=format_html(template, **values), reply_markup=result_keyboard(lang))
+
+
+async def _tell_owner_it_arrived(room, santa: User, session) -> None:
     if room.owner_id is None or room.owner_id == santa.user_id:
         return
     owner = await session.get(User, room.owner_id)
     if owner is None:
         return
     lang = translation(owner.language)
-    await safe_send_message(
-        user_id=owner.user_id,
-        text=format_html(lang.result_mailing.delivered_late, room_name=room.name,
-                         name=get_full_name(santa) or lang.formatter.name_is_not_specified),
-        reply_markup=result_keyboard(lang),
-    )
+    await tell_owner(owner.user_id, lang, lang.result_mailing.delivered_late, room_name=room.name,
+                     name=get_full_name(santa) or lang.formatter.name_is_not_specified)
 
 
 class PendingResultsMiddleware(BaseMiddleware):

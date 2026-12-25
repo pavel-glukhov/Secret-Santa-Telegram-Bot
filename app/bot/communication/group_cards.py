@@ -151,7 +151,7 @@ async def _view(room: Room | None, lang: TranslationMainSchema,
     if room is None:
         return texts.cancelled, None, True
     if room.is_closed:
-        if players := await GameResultRepo(session).get_room_id_count(room.number):
+        if players := await GameResultRepo(session).count_results(room.number):
             return format_html(texts.drawn, room_name=room.name, count=players), None, True
         # closed for lack of players or by an administrator: it may be opened again
         return format_html(texts.closed, room_name=room.name), None, False

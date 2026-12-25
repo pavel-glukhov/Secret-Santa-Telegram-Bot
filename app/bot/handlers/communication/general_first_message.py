@@ -44,8 +44,8 @@ class Direction:
     async def addressee(self, session: AsyncSession, room_number: int, user_id: int) -> User | None:
         results = GameResultRepo(session)
         if self is TO_RECIPIENT:
-            return await results.get_recipient(room_id=room_number, user_id=user_id)
-        return await results.get_sender(room_id=room_number, user_id=user_id)
+            return await results.get_recipient(room_number=room_number, user_id=user_id)
+        return await results.get_sender(room_number=room_number, user_id=user_id)
 
 
 TO_RECIPIENT = Direction('message_to_recipient', MessageToRecipient.waiting_message, 'room_closed-con-san')

@@ -15,8 +15,7 @@ from app.bot.communication.telegram_messaging import broadcaster, safe_send_mess
 from app.bot.filters.rooms import RoomAccess, room_action
 from app.bot.formatting import format_html
 from app.bot.formatters import get_full_name
-from app.bot.handlers.rooms.rooms_general_menu import (can_thank_santa, can_track, can_undo_received,
-                                                     can_undo_sent, show_room_menu)
+from app.bot.handlers.rooms.rooms_general_menu import show_room_menu
 from app.bot.keyboards.common import back_keyboard, cancel_keyboard, generate_inline_keyboard
 from app.bot.languages.loader import translation
 from app.bot.languages.schemes import TranslationMainSchema
@@ -24,6 +23,7 @@ from app.bot.prompt import edit_prompt, start_flow
 from app.bot.states.rooms_states import TrackingNumber
 from app.bot.utils import safe_delete_message
 from app.bot.validation import parse_tracking
+from app.bot.views.rooms import can_thank_santa, can_track, can_undo_received, can_undo_sent
 from app.core.database.models import User
 from app.core.database.repo.game_result import GameResultRepo
 from app.core.database.repo.rooms import RoomRepo
@@ -220,7 +220,7 @@ async def reveal(callback: types.CallbackQuery,
 async def _can_reveal(session: AsyncSession, room) -> bool:
     """Once, and only after the draw."""
     return (room.revealed_at is None
-            and await GameResultRepo(session).get_room_id_count(room.number) > 0)
+            and await GameResultRepo(session).has_draw(room.number))
 
 
 async def _notify(user: User, room, text_key: str, **values) -> None:

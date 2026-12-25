@@ -10,7 +10,7 @@ from aiogram.types import InlineKeyboardButton
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.bot.communication.result_mailing import MIN_PLAYERS
+from app.core.draw import MIN_PLAYERS
 from app.bot.filters.rooms import RoomAccess, room_action
 from app.bot.formatting import format_html
 from app.bot.formatters import get_full_name

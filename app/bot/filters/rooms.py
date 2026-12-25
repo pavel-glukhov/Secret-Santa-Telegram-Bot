@@ -98,7 +98,7 @@ class RoomAccess(Filter):
             return True
 
         if self.role == 'participant':
-            recipient = await GameResultRepo(session).get_recipient(room_id=room_number, user_id=user_id)
+            recipient = await GameResultRepo(session).get_recipient(room_number=room_number, user_id=user_id)
             return recipient is not None
 
         raise ValueError(f'Unknown role: {self.role}')

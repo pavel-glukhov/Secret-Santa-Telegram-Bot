@@ -117,7 +117,7 @@ async def _needs_contacts(user: User, session: AsyncSession) -> bool:
     """
     if user.encrypted_address and user.encrypted_number:
         return False
-    open_rooms = [room for room in await RoomRepo(session).get_all_users_of_room(user.user_id)
+    open_rooms = [room for room in await RoomRepo(session).get_rooms_of_user(user.user_id)
                   if not room.is_closed]
     return not open_rooms or any(room.gifts_are_sent for room in open_rooms)
 

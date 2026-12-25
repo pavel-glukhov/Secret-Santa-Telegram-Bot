@@ -12,7 +12,7 @@ from app.bot.communication.exchange_reminder import remove_exchange_reminder, sc
 from app.bot.dates import show_date
 from app.bot.filters.rooms import RoomAccess, room_action
 from app.bot.formatting import format_html
-from app.bot.handlers.game.startgame_main import generate_calendar
+from app.bot.keyboards.calendar import generate_calendar
 from app.bot.keyboards.common import back_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
 from app.bot.states.rooms_states import ExchangeDatePicker
@@ -143,7 +143,7 @@ async def _first_day(session: AsyncSession, user_id: int, room_number: int) -> d
 
 
 async def _draw_held(session: AsyncSession, room_number: int) -> bool:
-    return await GameResultRepo(session).get_room_id_count(room_id=room_number) > 0
+    return await GameResultRepo(session).has_draw(room_number)
 
 
 async def _show_locked(callback: types.CallbackQuery, lang: TranslationMainSchema, room_number: int) -> None:

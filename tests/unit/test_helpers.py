@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.bot.handlers.game.startgame_main import _get_random_time
+from app.services.draw_time import random_time
 from app.bot.handlers.pagination import Pagination
 from app.bot.handlers.rooms.members import _generate_user_name_list
 from app.bot.handlers.start.language import (build_language_dict,
@@ -84,7 +84,7 @@ def test_random_time_within_range(start, end):
     to_min = lambda s: int(s[:2]) * 60 + int(s[3:])  # noqa: E731
     lo, hi = to_min(start), to_min(end) or 24 * 60
     for _ in range(200):
-        assert lo <= to_min(_get_random_time(start, end)) < hi
+        assert lo <= to_min(random_time(start, end)) < hi
 
 
 def test_crypt_roundtrip():

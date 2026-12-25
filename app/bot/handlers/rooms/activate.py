@@ -10,6 +10,7 @@ from app.bot.keyboards.common import generate_inline_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
 from app.core.database.repo.game_result import GameResultRepo
 from app.core.database.repo.rooms import RoomRepo
+from app.services.rooms import reopen_room
 
 logger = logging.getLogger(__name__)
 router = Router()
@@ -22,9 +23,8 @@ async def activate_room(callback: types.CallbackQuery,
                         room_number: int):
     """Reopen a room closed for lack of players. A room after a draw stays
     closed: a second draw would mix its results with the first one."""
-    rooms = RoomRepo(session)
-    room = await rooms.get(room_number)
-    if not room.is_closed or await GameResultRepo(session).get_room_id_count(room_id=room_number) > 0:
+    room = await RoomRepo(session).get(room_number)
+    if not room.is_closed or await GameResultRepo(session).has_draw(room_number):
         logger.warning(f'Room [{room_number}] cannot be activated: it is open or had a draw')
         await show_room_menu(callback, session, lang, room_number)
         return
@@ -36,5 +36,5 @@ async def activate_room(callback: types.CallbackQuery,
         await callback.message.edit_text(text=limit_text(lang), reply_markup=back)
         return
 
-    await rooms.update(room_number, closed_at=None, is_closed=False)
+    await reopen_room(session, room_number)
     await callback.message.edit_text(text=lang.messages.rooms_menu.activate.activate_msg, reply_markup=back)

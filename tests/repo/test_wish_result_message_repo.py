@@ -17,9 +17,9 @@ async def test_wish_create_get_update(session):
     await _room(session)
     repo = WishRepo(session)
     assert await repo.get(2, ROOM) is None
-    await repo.create_or_update_wish_for_room(wish="Tea", user_id=2, room_id=ROOM)
+    await repo.create_or_update_wish_for_room(wish="Tea", user_id=2, room_number=ROOM)
     assert await repo.get(2, ROOM) == "Tea"
-    await repo.create_or_update_wish_for_room(wish="Coffee", user_id=2, room_id=ROOM)
+    await repo.create_or_update_wish_for_room(wish="Coffee", user_id=2, room_number=ROOM)
     assert await repo.get(2, ROOM) == "Coffee"
 
 
@@ -27,24 +27,24 @@ async def test_wish_is_per_room(session):
     await _room(session)
     await make_room(session, owner_id=1, number=222222, members=(2,))
     repo = WishRepo(session)
-    await repo.create_or_update_wish_for_room(wish="A", user_id=2, room_id=ROOM)
-    await repo.create_or_update_wish_for_room(wish="B", user_id=2, room_id=222222)
+    await repo.create_or_update_wish_for_room(wish="A", user_id=2, room_number=ROOM)
+    await repo.create_or_update_wish_for_room(wish="B", user_id=2, room_number=222222)
     assert (await repo.get(2, ROOM), await repo.get(2, 222222)) == ("A", "B")
 
 
 async def test_wish_for_unknown_room_or_user_is_ignored(session):
     await _room(session)
     repo = WishRepo(session)
-    await repo.create_or_update_wish_for_room(wish="x", user_id=99, room_id=ROOM)
-    await repo.create_or_update_wish_for_room(wish="x", user_id=2, room_id=999999)
+    await repo.create_or_update_wish_for_room(wish="x", user_id=99, room_number=ROOM)
+    await repo.create_or_update_wish_for_room(wish="x", user_id=2, room_number=999999)
     assert await wish_of(session, 99, ROOM) is None
 
 
 async def test_wish_delete_by_room_number(session):
     await _room(session)
     repo = WishRepo(session)
-    await repo.create_or_update_wish_for_room(wish="Tea", user_id=2, room_id=ROOM)
-    await repo.delete(user_id=2, room_id=ROOM)
+    await repo.create_or_update_wish_for_room(wish="Tea", user_id=2, room_number=ROOM)
+    await repo.delete(user_id=2, room_number=ROOM)
     assert await repo.get(2, ROOM) is None
 
 
@@ -53,8 +53,8 @@ async def test_game_result_lookups(session):
     repo = GameResultRepo(session)
     await repo.save_draw(await get_room(session, ROOM), [(1, 2), (2, 3), (3, 1)])
 
-    assert await repo.get_room_id_count(ROOM) == 3
-    assert await repo.get_room_id_count(999999) == 0
+    assert await repo.count_results(ROOM) == 3
+    assert await repo.count_results(999999) == 0
     assert (await repo.get_recipient(ROOM, 1)).user_id == 2
     assert (await repo.get_sender(ROOM, 1)).user_id == 3
     assert await repo.get_recipient(ROOM, 99) is None
