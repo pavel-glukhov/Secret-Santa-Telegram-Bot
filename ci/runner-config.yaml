@@ -1,0 +1,28 @@
+# Options of the runner; scripts/ci.py setup adds the connection to Forgejo and its token.
+# All options: docker run --rm --entrypoint forgejo-runner code.forgejo.org/forgejo/runner:13.3.0 generate-config
+log:
+  level: info
+  job_level: info
+
+runner:
+  # jobs at the same time
+  capacity: 2
+  timeout: 30m
+  shutdown_timeout: 0s
+  # a label of its own: this runner takes the jobs of this repository only, and no other
+  # runner of the server takes them
+  labels:
+    - "santa:docker://santa-ci:python-3.14"
+
+cache:
+  enabled: false
+
+container:
+  # a network of its own for each job, its services are reachable by name
+  network: ""
+  privileged: false
+  # the jobs cannot use the Docker of this machine
+  docker_host: "-"
+  valid_volumes: []
+  # the image is built by scripts/ci.py setup, not pulled
+  force_pull: false

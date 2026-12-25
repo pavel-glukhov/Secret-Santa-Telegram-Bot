@@ -1,0 +1,20 @@
+# The runner of the local CI (ci/README.md), started by scripts/ci.py setup.
+# The server is a Forgejo that already runs on this machine.
+name: santa-ci
+
+services:
+  runner:
+    image: code.forgejo.org/forgejo/runner:13.3.0
+    restart: unless-stopped
+    # root for the Docker socket: the runner starts a container for every job.
+    # The jobs themselves do not get the socket (docker_host in runner-config.yaml).
+    user: "0:0"
+    working_dir: /data
+    command: forgejo-runner daemon --config /data/config.yaml
+    volumes:
+      # config.yaml: runner-config.yaml and the runner's own token
+      - runner_data:/data
+      - /var/run/docker.sock:/var/run/docker.sock
+
+volumes:
+  runner_data:

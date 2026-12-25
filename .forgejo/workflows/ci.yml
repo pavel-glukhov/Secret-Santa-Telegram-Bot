@@ -1,0 +1,59 @@
+name: CI
+
+# The local CI for development and tests (ci/README.md): git push local. It deploys nothing.
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+
+env:
+  TOKEN: ${{ github.token }}
+
+jobs:
+  checks:
+    name: Lint, compile, migrations
+    runs-on: santa
+    steps:
+      - run: ci-checkout
+      - run: pip install -q -r requirements-dev.txt
+      - run: python scripts/check.py --fast
+
+  tests:
+    name: Tests, coverage
+    runs-on: santa
+    steps:
+      - run: ci-checkout
+      - run: pip install -q -r requirements-dev.txt
+      - run: >-
+          python -m pytest -q -p no:cacheprovider
+          --cov=app --cov-report=term:skip-covered --cov-fail-under=90
+
+  tests-postgres:
+    name: Tests on PostgreSQL
+    runs-on: santa
+    services:
+      postgres:
+        image: postgres:18.7
+        env:
+          POSTGRES_USER: santa
+          POSTGRES_PASSWORD: santa
+          POSTGRES_DB: santa_test
+        options: >-
+          --tmpfs /var/lib/postgresql
+          --health-cmd "pg_isready -h 127.0.0.1 -U santa -d santa_test"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    steps:
+      - run: ci-checkout
+      - run: pip install -q -r requirements-dev.txt
+      - run: python -m pytest -q -p no:cacheprovider
+        env:
+          TEST_POSTGRES_URL: postgresql+asyncpg://santa:santa@postgres:5432/santa_test
+
+  # a job of its own: a vulnerability published today does not hide the result of the tests
+  audit:
+    name: Dependencies without known vulnerabilities
+    runs-on: santa
+    steps:
+      - run: ci-checkout
+      - run: pip install -q -r requirements-dev.txt
+      - run: python -m pip_audit --progress-spinner off
