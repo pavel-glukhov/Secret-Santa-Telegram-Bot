@@ -8,7 +8,7 @@ and exchange gifts — by post or in person. Santas and recipients can chat anon
 
 Languages: Russian, English, Kazakh, Ukrainian.
 
-**Current version: 0.8.0**
+**Current version: 0.9.0**
 
 ## Contents
 
@@ -423,7 +423,7 @@ python scripts/e2e.py broadcast   # a broadcast to 150 users, the limits of send
 
 ## Changelog
 
-**Unreleased**
+**v 0.9.0**
 * An owner who only organizes is shown apart from the players in the list of members and is not counted among
   them in the notices and the admin panel.
 * The reminder before the draw warns the owner when fewer than 3 players are left.
@@ -431,6 +431,9 @@ python scripts/e2e.py broadcast   # a broadcast to 150 users, the limits of send
 * The tracking number of a parcel, passed to the recipient anonymously.
 * The day after the gift day the bot asks about the gifts not marked as received.
 * A QR code of the invitation.
+* A broken connection to Telegram is retried: a player no longer drops out of the draw and a message is not lost
+  because of it.
+* A restart in the middle of a broadcast no longer counts the message on the way as not delivered.
 * Admin panel: charts by day, a log of the administrators' actions, settings.
 * Old addresses and phones are deleted after the number of days an administrator sets (0, the default: never).
 * Migrations: the lengths of four old columns are brought in line with the models. Nothing is cut: if a longer
