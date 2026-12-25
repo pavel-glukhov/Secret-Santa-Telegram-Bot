@@ -8,7 +8,7 @@ and exchange gifts — by post or in person. Santas and recipients can chat anon
 
 Languages: Russian, English, Kazakh, Ukrainian.
 
-**Current version: 0.9.0**
+**Current version: 0.9.1**
 
 ## Contents
 
@@ -433,7 +433,7 @@ An API for other services is only planned: [docs/api-plan.ru.md](docs/api-plan.r
 
 ## Changelog
 
-**Unreleased**
+**v 0.9.1**
 * "Post in a group": an invitation card in a group chat with the number of players and a button to join.
 * "Play again" does not repeat the pairs of the last game (migration `b9d1e3f5a7c0`).
 * A draw interrupted by a crash or a database outage is held or finished when the bot is back: the time of
