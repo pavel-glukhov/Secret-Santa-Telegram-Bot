@@ -15,13 +15,18 @@ from app.core.database.repo.wishes import WishRepo
 RANDOM_NUMBER_ATTEMPTS = 5
 
 
+def with_utc(moment: datetime) -> datetime:
+    """A stored time with its timezone: always kept in UTC, SQLite does not return it."""
+    return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
+
+
 class RoomRepo:
     def __init__(self, session: AsyncSession):
         self.session = session
 
     async def create(self, name: str, owner_id: int, budget: str,
                      user_wish: str | None, delivery_mode: str = DELIVERY_MAIL,
-                     owner_plays: bool = True) -> Room:
+                     owner_plays: bool = True, previous_id: int | None = None) -> Room:
         """
         Create a new room for The Secret Santa Game
         :param name: Name of the new room
@@ -30,6 +35,7 @@ class RoomRepo:
         :param user_wish: The wishes of the creator of the room (None: an owner who does not play)
         :param delivery_mode: DELIVERY_MAIL or DELIVERY_IN_PERSON
         :param owner_plays: False: the owner organizes and takes no part in the draw
+        :param previous_id: rooms.id of the game that is played again
         :return: Room instance
         """
         result = await self.session.execute(
@@ -42,7 +48,7 @@ class RoomRepo:
         unique_number = await self._free_room_number()
 
         room = Room(name=name, budget=budget, owner_id=owner_id, number=unique_number,
-                    delivery_mode=delivery_mode, owner_plays=owner_plays)
+                    delivery_mode=delivery_mode, owner_plays=owner_plays, previous_id=previous_id)
         self.session.add(room)
         await self.session.flush()
 
@@ -78,9 +84,7 @@ class RoomRepo:
         if numbers is not None:
             query = query.where(Room.number.in_(numbers))
         rows = (await self.session.execute(query)).all()
-        # always stored in UTC; SQLite does not return the timezone
-        return {number: draw_at if draw_at.tzinfo else draw_at.replace(tzinfo=timezone.utc)
-                for number, draw_at in rows}
+        return {number: with_utc(draw_at) for number, draw_at in rows}
 
     async def fill_draw_at(self, room_number: int, draw_at: datetime) -> None:
         """Set draw_at of an open room that has none."""

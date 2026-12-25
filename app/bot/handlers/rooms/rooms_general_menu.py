@@ -61,6 +61,22 @@ async def invitation_qr(callback: types.CallbackQuery,
         caption=format_html(lang.messages.rooms_menu.main.qr_caption, room_name=room.name, url=url))
 
 
+@router.callback_query(room_action('group'), RoomAccess('owner'))
+async def invitation_group(callback: types.CallbackQuery,
+                           session: AsyncSession,
+                           lang: TranslationMainSchema,
+                           room_number: int):
+    """What the card in a group shows, and the button that opens the choice of the group in Telegram."""
+    if (await RoomRepo(session).get(room_number)).is_closed:
+        return await show_room_menu(callback, session, lang, room_number)
+    await callback.message.edit_text(
+        text=lang.messages.rooms_menu.group_card.about,
+        reply_markup=generate_inline_keyboard({
+            lang.buttons.room_menu.user_room_buttons.group_choose: {'url': group_url(room_number)},
+            lang.buttons.return_back_button: f'room_menu_{room_number}',
+        }))
+
+
 def qr_png(text: str) -> bytes:
     picture = io.BytesIO()
     # quiet zone of 4 modules, as the standard asks; "m" survives a slightly damaged print
@@ -70,6 +86,11 @@ def qr_png(text: str) -> bytes:
 
 def invitation_url(room_number: int) -> str:
     return f'https://t.me/{load_config().bot.telegram_login}?start=room_{room_number}'
+
+
+def group_url(room_number: int) -> str:
+    """Telegram asks for a group, adds the bot to it and sends /start group_<number> there."""
+    return f'https://t.me/{load_config().bot.telegram_login}?startgroup=group_{room_number}'
 
 
 async def _open_room_view(room: Room,
@@ -109,6 +130,7 @@ async def _open_room_view(room: Room,
             buttons.started_game if draw_task else buttons.start_game: f'room_start-game_{room.number}',
             buttons.room_member_list: f'room_member-list_{room.number}',
             buttons.invite_friend: {'is_invite': True, 'query': invite_text},
+            buttons.invite_group: f'room_group_{room.number}',
             buttons.invite_qr: f'room_qr_{room.number}',
             buttons.configuration: f'room_config_{room.number}',
         })

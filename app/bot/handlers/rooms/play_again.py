@@ -1,6 +1,7 @@
 """
 "Play again" (owner, after the draw): a new room with the same name, budget
-and delivery mode. The former members are invited, not added.
+and delivery mode. The former members are invited, not added. The draw avoids
+the pairs of the finished game (rooms.previous_id).
 """
 import logging
 
@@ -68,7 +69,7 @@ async def play_again(callback: types.CallbackQuery,
             if old_room.owner_plays else None)
     room = await rooms.create(name=old_room.name, owner_id=owner_id, budget=old_room.budget,
                               user_wish=wish, delivery_mode=old_room.delivery_mode,
-                              owner_plays=old_room.owner_plays)
+                              owner_plays=old_room.owner_plays, previous_id=old_room.id)
     logger.info(f'The room [{room.number}] has been created by {owner_id} to play room [{room_number}] again')
 
     redis_client = get_redis_client()

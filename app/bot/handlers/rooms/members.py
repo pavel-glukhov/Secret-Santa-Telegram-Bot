@@ -10,6 +10,7 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot.communication.draw_reminder import member_reminder
+from app.bot.communication.group_cards import refresh_cards
 from app.bot.communication.telegram_messaging import safe_send_message, send_many
 from app.bot.filters.rooms import RoomAccess, room_action
 from app.bot.formatting import SafeHtml, escape, format_html
@@ -160,6 +161,7 @@ async def remove_member(callback: types.CallbackQuery,
     await callback.message.edit_text(text=format_html(texts.removed, name=name, room_name=room.name),
                                      reply_markup=back_keyboard(lang, f'room_member-list_{room_number}'))
     await _tell_removed_member(target, room)
+    await refresh_cards(room_number)
 
 
 def _can_remove_members(room: Room) -> bool:

@@ -92,6 +92,8 @@ class Room(Base):
     revealed_at = Column(DateTime(timezone=True), nullable=True)
     # False: the owner organizes the room and takes no part in the draw
     owner_plays = Column(Boolean, nullable=False, default=True, server_default=true())
+    # "Play again": the game before this one, its pairs are not drawn again
+    previous_id = Column(Integer, ForeignKey('rooms.id', ondelete='SET NULL'), nullable=True)
 
     owner = relationship("User", back_populates="room_owner")
     members = relationship("User", secondary=rooms_users, back_populates="members", lazy="selectin")
@@ -140,6 +142,21 @@ class RoomExclusion(Base):
     room_id = Column(Integer, ForeignKey('rooms.id', ondelete='CASCADE'), nullable=False, index=True)
     first_id = Column(BigInteger, ForeignKey('users.user_id', ondelete='CASCADE'), nullable=False)
     second_id = Column(BigInteger, ForeignKey('users.user_id', ondelete='CASCADE'), nullable=False)
+
+
+class GroupCard(Base):
+    """An invitation to a room the bot posted in a group and keeps up to date."""
+    __tablename__ = 'group_cards'
+    __table_args__ = (UniqueConstraint('room_id', 'chat_id', name='uq_group_cards_room_chat'),)
+
+    id = Column(Integer, primary_key=True)
+    # empty: the room was deleted, the card has to say so
+    room_id = Column(Integer, ForeignKey('rooms.id', ondelete='SET NULL'), nullable=True)
+    chat_id = Column(BigInteger, nullable=False)
+    message_id = Column(BigInteger, nullable=False)
+    language = Column(String(3), nullable=True)
+    # a hash of what the card shows: it is edited only when that changes
+    shown = Column(String(64), nullable=False)
 
 
 class GameResult(Base):

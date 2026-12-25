@@ -14,6 +14,7 @@ from app.bot.communication.broadcast import resume_broadcast
 from app.bot.communication.contacts_cleanup import schedule_contacts_cleanup
 from app.bot.communication.draw_recovery import restore_draws
 from app.bot.communication.exchange_reminder import schedule_missing_followups
+from app.bot.communication.group_cards import schedule_group_cards
 from app.bot.communication.result_delivery import find_waiting_santas
 from app.bot.languages.loader import load_language_files_to_redis
 from app.bot.loader import bot, dp
@@ -75,6 +76,7 @@ async def init_application(config: AppConfig) -> None:
     # the draws an outage or a crash interrupted
     await restore_draws()
     schedule_contacts_cleanup()
+    schedule_group_cards()
     await schedule_missing_followups()
     monitor.start()
     # a broadcast a restart interrupted goes on

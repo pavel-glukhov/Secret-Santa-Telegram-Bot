@@ -2,7 +2,7 @@
 import asyncio
 from datetime import datetime, timedelta, timezone
 
-from app.bot.communication.result_mailing import send_result_of_game
+from app.bot.communication.result_mailing import draw_is_running, send_result_of_game
 from app.core.scheduler import allow_late_runs
 from app.core.scheduler.operations import TaskScheduler
 from tests.factories import game_results, make_room, make_user
@@ -18,10 +18,10 @@ async def _room(session):
 
 
 async def _wait_for_draw(tg, timeout=5.0):
-    """Until every member got the result (the results are saved before the mailing)."""
+    """Until every member got the result and the job is over: it writes to the database after the last message."""
     deadline = asyncio.get_running_loop().time() + timeout
     while asyncio.get_running_loop().time() < deadline:
-        if all(tg.messages(uid) for uid in (A, B, C)):
+        if all(tg.messages(uid) for uid in (A, B, C)) and not draw_is_running(ROOM):
             return
         await asyncio.sleep(0.1)
 

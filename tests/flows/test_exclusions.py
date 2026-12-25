@@ -124,6 +124,25 @@ def test_impossible_exclusions_are_ignored_not_fatal():
     assert sorted(recipient.user.user_id for _, recipient in pairs) == [1, 2, 3]
 
 
+def _given(pairs):
+    return {(santa.user.user_id, recipient.user.user_id) for santa, recipient in pairs}
+
+
+def test_an_exclusion_matters_more_than_a_repeated_pair():
+    # without 1-2 and 3-4 only 1-3-2-4 and its reverse are left, and each has a pair of the game before
+    excluded = {frozenset((1, 2)), frozenset((3, 4))}
+    repeats = {(1, 3), (1, 4)}
+    for _ in range(50):
+        given = _given(draw_pairs(_players(1, 2, 3, 4), excluded, repeats))
+        assert not any(frozenset(pair) in excluded for pair in given)
+
+
+def test_repeats_are_avoided_even_when_the_exclusions_cannot_be_kept():
+    for _ in range(50):
+        assert _given(draw_pairs(_players(1, 2, 3), {frozenset((1, 2))}, {(1, 2), (2, 3), (3, 1)})) \
+            == {(2, 1), (3, 2), (1, 3)}
+
+
 def test_a_cycle_is_found_when_random_orders_rarely_fit():
     # player 0 may neighbour only 8 and 9
     ids = list(range(10))

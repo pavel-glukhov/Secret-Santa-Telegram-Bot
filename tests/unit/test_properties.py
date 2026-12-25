@@ -28,6 +28,15 @@ def test_excluded_pairs_never_draw_each_other(ids, data):
     assert pairs not in neighbours
 
 
+@given(st.lists(st.integers(1, 10 ** 12), min_size=3, max_size=30, unique=True))
+def test_the_pairs_of_the_game_before_are_not_drawn_again(ids):
+    """Always possible with the same players: at least the reverse circle has none of them."""
+    before = set(zip(ids, ids[1:] + ids[:1]))
+    cycle = random_cycle(ids, repeats=before)
+    assert sorted(cycle) == sorted(ids)
+    assert not before & set(zip(cycle, cycle[1:] + cycle[:1]))
+
+
 @given(st.text())
 def test_a_value_of_a_user_never_breaks_the_html(value):
     text = format_html("<b>{name}</b>", name=value)

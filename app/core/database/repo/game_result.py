@@ -67,6 +67,16 @@ class GameResultRepo:
         )
         return list(result.scalars().all())
 
+    async def pairs_of(self, room_db_id: int | None) -> set[tuple[int, int]]:
+        """(sender_id, recipient_id) of the draw of a room (rooms.id); users deleted since are left out."""
+        if room_db_id is None:
+            return set()
+        result = await self.session.execute(
+            select(GameResult.sender_id, GameResult.recipient_id)
+            .where(GameResult.room_id == room_db_id, GameResult.sender_id.isnot(None),
+                   GameResult.recipient_id.isnot(None)))
+        return {(sender_id, recipient_id) for sender_id, recipient_id in result.all()}
+
     async def get_given(self, room_number: int, santa_id: int) -> GameResult | None:
         """The result in which the user is the Santa, with the recipient loaded."""
         result = await self.session.execute(

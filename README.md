@@ -41,8 +41,8 @@ Languages: Russian, English, Kazakh, Ukrainian.
 
 ## Features
 
-The bot works in private chats only: in a group it stays silent, so that nobody's rooms
-are shown to everybody.
+The bot works in private chats only, so that nobody's rooms are shown to everybody. In a group it does one
+thing: it posts an invitation card when the owner of a room asks for it.
 
 ### Rooms
 
@@ -82,6 +82,10 @@ Address and phone number are encrypted in the database with Fernet.
       an exclusion that leaves no possible draw is refused
     - **Remove a player** — until the draw; the player is told
   - **Invite a friend** — a link to forward and its **QR code** to show or print
+  - **Post in a group** — the owner picks a group and the bot posts a card there: the name, the budget, the number
+    of players, the draw day and a button to join. The card updates by itself: the number of players at once, the
+    rest within a minute. It shows no names or wishes. Only the owner of the room can post it (not as an anonymous
+    administrator); the bot must be allowed to join groups in BotFather (`/setjoingroups`)
   - **Settings**
     - **Room name**
     - **Budget**
@@ -104,13 +108,14 @@ After a draw the room is closed for good: it cannot be activated or scheduled ag
 - The day after the gift day the players who have not marked their gift as received are asked whether it has come;
   the owner gets their names.
 - The owner is told when someone joins or leaves the room.
-- A draw missed while the bot was down runs as soon as it is back.
+- A draw missed while the bot was down runs as soon as it is back, an interrupted one goes on. Without a
+  connection to Telegram it waits for the connection.
 
 ### After the draw
 
 - Every Santa gets the recipient's name and wishes and, when gifts are sent by post, the address and phone.
 - Players the bot cannot reach at the draw time (they blocked it or deleted the chat) take no part;
-  the owner gets their names.
+  the owner gets their names, and is told if the exclusions could not be kept without them.
 - A result Telegram did not deliver (the player blocked the bot right after the check, 400 "chat not found")
   is not lost: the owner learns whose result did not arrive and sees in the room how many are waiting;
   as soon as the player writes to the bot or presses a button, the result comes, and the owner is told.
@@ -125,7 +130,8 @@ After a draw the room is closed for good: it cannot be activated or scheduled ag
 - The owner sees the progress and can **reveal the Santas**: once, after a confirmation,
   every player learns who their Secret Santa was.
 - **Play again**: the owner creates a new room with the same name, budget and delivery mode;
-  the former players get an invitation (they are not added automatically).
+  the former players get an invitation (they are not added automatically). Nobody gives to the same person as in
+  the last game if it can be avoided; the owner's exclusions matter more. Works until the last room is deleted.
 
 ### Anonymous chat
 
@@ -421,11 +427,15 @@ python scripts/e2e.py load        # many rooms drawing at different times, Teleg
 python scripts/e2e.py broadcast   # a broadcast to 150 users, the limits of sending
 ```
 
+An API for other services is only planned: [docs/api-plan.ru.md](docs/api-plan.ru.md) (in Russian).
+
 ---
 
 ## Changelog
 
 **Unreleased**
+* "Post in a group": an invitation card in a group chat with the number of players and a button to join.
+* "Play again" does not repeat the pairs of the last game (migration `b9d1e3f5a7c0`).
 * A draw interrupted by a crash or a database outage is held or finished when the bot is back: the time of
   the draw is kept in PostgreSQL (migration `a8c0d2e4f6b9`), the results not sent yet are sent.
 * Without a connection to Telegram at the draw time the draw waits for it: the room is no longer closed for lack

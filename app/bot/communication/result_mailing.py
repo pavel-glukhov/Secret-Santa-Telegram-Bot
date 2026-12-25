@@ -28,7 +28,7 @@ from app.core.database.repo.game_result import GameResultRepo
 from app.core.database.repo.rooms import RoomRepo
 from app.core.database.repo.wishes import WishRepo
 from app.core.database.sessions import get_session
-from app.core.draw import Exclusions, random_cycle
+from app.core.draw import Exclusions, Repeats, random_cycle
 from app.core.redis import get_redis_client
 from app.core.scheduler.operations import TaskScheduler
 
@@ -101,7 +101,7 @@ async def _hold_draw(room_number: int) -> int | None:
             return None
 
         excluded = {frozenset(pair) for pair in await ExclusionRepo(session).pairs(room_number)}
-        pairs = draw_pairs(players, excluded)
+        pairs = draw_pairs(players, excluded, await GameResultRepo(session).pairs_of(room.previous_id))
         await GameResultRepo(session).save_draw(
             room, [(santa.user.user_id, recipient.user.user_id) for santa, recipient in pairs])
         logger.info(f'The draw for the room [{room_number}] took place: {len(pairs)} players.')
@@ -186,17 +186,24 @@ async def _report_to_owner(room: Room, pairs: list[GameResult], undelivered: set
         await _tell_owner(owner.user_id, lang, texts.not_delivered, room.name, not_reached)
 
 
-def draw_pairs(players: list[Player], excluded: Exclusions = frozenset()) -> list[tuple[Player, Player]]:
+def draw_pairs(players: list[Player], excluded: Exclusions = frozenset(),
+               repeats: Repeats = frozenset()) -> list[tuple[Player, Player]]:
     """
     (santa, recipient) pairs: one random cycle, nobody draws themselves and
-    the excluded pairs of user ids do not draw each other. When the players
-    present leave no such cycle, the exclusions are ignored.
+    the excluded pairs of user ids do not draw each other. Nobody draws the
+    recipient they had in the game before (repeats) if it can be avoided.
+    When the players present leave no such cycle, the repeats are allowed
+    first, then the exclusions are ignored.
     """
     by_id = {player.user.user_id: player for player in players}
-    cycle = random_cycle(list(by_id), excluded)
+    ids = list(by_id)
+    cycle = random_cycle(ids, excluded, repeats)
+    if cycle is None and repeats:
+        logger.info(f'The pairs of the game before cannot all be avoided among {len(players)} players.')
+        cycle = random_cycle(ids, excluded)
     if cycle is None:
         logger.warning(f'No draw satisfies the exclusions of {len(players)} players: they are ignored.')
-        cycle = random_cycle(list(by_id))
+        cycle = random_cycle(ids, repeats=repeats) or random_cycle(ids)
     order = [by_id[user_id] for user_id in cycle]
     return [(santa, order[(index + 1) % len(order)]) for index, santa in enumerate(order)]
 

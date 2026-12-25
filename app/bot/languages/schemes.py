@@ -95,6 +95,17 @@ class PlayAgain(BaseModel):
     invitation: str
 
 
+class GroupCard(BaseModel):
+    about: str
+    failed: str
+    open: str
+    draw_day: str
+    draw_not_set: str
+    drawn: str
+    closed: str
+    cancelled: str
+
+
 class GiftStatus(BaseModel):
     sent_mark_mail: str
     sent_mark_in_person: str
@@ -220,6 +231,7 @@ class RoomsMenu(BaseModel):
     exchange_date: ExchangeDate
     gift_status: GiftStatus
     play_again: PlayAgain
+    group_card: GroupCard
     settings_menu: SettingsMenu
     create_new_room: CreateNewRoom
     delete_room: DeleteRoom
@@ -342,6 +354,9 @@ class RoomMenuUserButtons(BaseModel):
     gift_sent_undo_in_person: str
     gift_received_undo: str
     invite_qr: str
+    invite_group: str
+    group_choose: str
+    group_join: str
 
 
 class ConfigMenu(BaseModel):

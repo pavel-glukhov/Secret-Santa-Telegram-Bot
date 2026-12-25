@@ -3,6 +3,7 @@ import logging
 from aiogram import Router, types
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.bot.communication.group_cards import refresh_cards
 from app.bot.communication.room_notices import tell_owner_about_member
 from app.bot.filters.rooms import RoomAccess, room_action
 from app.bot.formatting import format_html
@@ -35,3 +36,4 @@ async def left_room(callback: types.CallbackQuery,
         reply_markup=back_keyboard(lang),
     )
     await tell_owner_about_member(session, room, await UserRepo(session).get_user_or_none(user_id), joined=False)
+    await refresh_cards(room_number)

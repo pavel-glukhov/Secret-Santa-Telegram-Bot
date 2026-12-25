@@ -8,6 +8,7 @@ from aiogram import F, Router, types
 from aiogram.fsm.context import FSMContext
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.bot.communication.group_cards import refresh_cards
 from app.bot.communication.room_notices import tell_owner_about_member
 from app.bot.filters.rooms import parse_room_number
 from app.bot.formatting import format_html
@@ -146,6 +147,7 @@ async def process_room_wishes(message: types.Message,
                       _to_room_keyboard(lang, room_number))
     await state.clear()
     await tell_owner_about_member(session, room, await UserRepo(session).get_user_or_none(user_id), joined=True)
+    await refresh_cards(room_number)
 
 
 def _is_open(room: Room | None) -> bool:

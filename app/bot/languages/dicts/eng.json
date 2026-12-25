@@ -120,8 +120,18 @@
           "sent_undone_notice": "↩️ Your Secret Santa in the room <b>{room_name}</b> marked the gift as sent by mistake: it is not on its way yet.",
           "received_undone_notice": "↩️ Your recipient in the room <b>{room_name}</b> marked the gift as received by mistake: it has not come yet."
         },
+        "group_card": {
+          "about": "📣 <b>Invitation for a group chat</b>\n\nPick a group: the bot will post a card there with the room name, budget, number of players, draw day and a button to join. The number of players updates by itself. Names, wishes and addresses stay in private chats.\n\nIf the bot isn't in the group yet, Telegram will add it. If you're an anonymous administrator there, turn anonymity off for a moment: otherwise the bot can't tell it's you.",
+          "failed": "⚠️ The card of “{room_name}” wasn't posted in the group. Check that the room is still open and that the bot is allowed to write there, then try again.",
+          "open": "🎅 <b>We're playing Secret Santa!</b>\n\nRoom: <b>{room_name}</b>\nBudget: {budget}\nPlayers so far: <b>{count}</b>\n{draw}\n\nTap the button to join: the bot will ask for your gift wishes in a private chat.",
+          "draw_day": "Draw day: {date}",
+          "draw_not_set": "The draw day isn't set yet",
+          "drawn": "🎄 <b>The draw in “{room_name}” has taken place!</b>\n\nPlayers: {count}. The bot sends each of them their recipient in a private chat.",
+          "closed": "🔒 <b>{room_name}</b>: joining is closed for now.",
+          "cancelled": "🔒 This game has been cancelled."
+        },
         "play_again": {
-          "confirm": "🔄 <b>Play again?</b>\n\nThe bot will create a new room “{room_name}” with the same budget ({budget}) and gift exchange, and invite everyone from this game. Your wishes carry over — you can change them later.",
+          "confirm": "🔄 <b>Play again?</b>\n\nThe bot will create a new room “{room_name}” with the same budget ({budget}) and gift exchange, and invite everyone from this game. The bot will try not to repeat this game's pairs. Your wishes carry over — you can change them later.",
           "done": "🎉 The new room <b>{room_name}</b> is ready, number {room_number}.\n\nInvitations sent: {count}. Those who accept will show up in the member list.",
           "invitation": "🔄 <b>Let's play again!</b>\n\n{owner_name} invites you to the new room <b>{room_name}</b> · budget {budget}. Join if you're in 🎄"
         },
@@ -359,7 +369,10 @@
           "gift_sent_undo_mail": "↩️ Not sent yet",
           "gift_sent_undo_in_person": "↩️ Not handed over yet",
           "gift_received_undo": "↩️ Not received yet",
-          "invite_qr": "📱 Invitation QR code"
+          "invite_qr": "📱 Invitation QR code",
+          "invite_group": "📣 Post in a group",
+          "group_choose": "📣 Choose a group",
+          "group_join": "🎄 Join the game"
         },
         "config_menu": {
           "room_change_name": "✏️ Rename the room",

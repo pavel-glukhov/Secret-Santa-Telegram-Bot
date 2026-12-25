@@ -10,7 +10,7 @@ from sqlalchemy.exc import OperationalError
 
 from app.bot.communication import users_checker
 from app.bot.communication.draw_recovery import JOB_ID, recover_draws, restore_draws
-from app.bot.communication.result_mailing import send_result_of_game
+from app.bot.communication.result_mailing import draw_is_running, send_result_of_game
 from app.core.database.repo.game_result import GameResultRepo
 from app.core.database.repo.rooms import RoomRepo
 from app.core.scheduler.operations import REMINDER, TaskScheduler, room_task_id
@@ -51,7 +51,7 @@ def _job():
 
 async def _until_finished(session, timeout=5.0):
     async with asyncio.timeout(timeout):
-        while await _planned(session) is not None:  # noqa: ASYNC110
+        while await _planned(session) is not None or draw_is_running(ROOM):  # noqa: ASYNC110
             await asyncio.sleep(0.05)
 
 
