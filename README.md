@@ -8,7 +8,7 @@ and exchange gifts — by post or in person. Santas and recipients can chat anon
 
 Languages: Russian, English, Kazakh, Ukrainian.
 
-**Current version: 0.9.1**
+**Current version: 0.9.2**
 
 ## Contents
 
@@ -459,7 +459,7 @@ An API for other services is only planned: [docs/api-plan.ru.md](docs/api-plan.r
 
 ## Changelog
 
-**Unreleased**
+**v 0.9.2**
 * Dates look the same everywhere and in every language: `25.12.2026 18:00`. A date typed in this form is
   understood, `2026-12-25 18:00` as before.
 * A user whose Telegram language the bot does not know gets English, not Russian.
