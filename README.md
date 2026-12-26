@@ -211,11 +211,11 @@ docker compose version
 
 ### Configuration
 
-The easiest way is the setup page: open the file [docs/setup/index.html](docs/setup/index.html) in a browser. It asks a
-few questions and gives a finished `.env` with new passwords and a key, `backup.json` for the copies in a cloud, the
-commands for your system and a list of what to check after the start. It can also open the `.env` of a bot that is
-already running and change it; the key and the passwords stay. The page works from the file, without the internet, and
-sends nothing anywhere.
+The easiest way is the [setup page](https://pavel-glukhov.github.io/Secret-Santa-Telegram-Bot/setup/). It asks a few
+questions and gives a finished `.env` with new passwords and a key, `backup.json` for the copies in a cloud, the commands
+for your system and a list of what to check after the start. It can also open the `.env` of a bot that is already running
+and change it; the key and the passwords stay. Everything happens in your browser, the page sends nothing anywhere. It
+also works without the internet: open the file `docs/setup/index.html` from the project folder.
 
 By hand: create `.env` from `.env.example` and fill it in (see the table below). The encryption key:
 
@@ -749,7 +749,7 @@ into the setup page.
 ## Changelog
 
 **Unreleased**
-* A setup page, `docs/setup/index.html`: it makes `.env` and `backup.json` and gives the commands to start and check the
+* A [setup page](https://pavel-glukhov.github.io/Secret-Santa-Telegram-Bot/setup/): it makes `.env` and `backup.json` and gives the commands to start and check the
   bot. It opens an existing `.env` too.
 
 **v 0.10.0**
