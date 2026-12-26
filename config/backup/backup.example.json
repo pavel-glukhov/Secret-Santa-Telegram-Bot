@@ -1,0 +1,24 @@
+{
+  "_help": "Copy to backup.json, keep what you need. The settings: README.md, Backups. Check: docker compose exec backup backup check",
+  "times": ["03:00"],
+  "destinations": [
+    {"type": "local"},
+    {"type": "local", "name": "second-disk", "enabled": false, "path": "/backups_extra", "keep_days": 30},
+    {
+      "type": "google", "name": "google-personal", "enabled": false, "folder": "db_backup", "keep_days": 30,
+      "client_id": "", "client_secret": "", "token_file": "google_token.json"
+    },
+    {
+      "type": "google", "name": "google-workspace", "enabled": false, "folder": "db_backup", "keep_days": 30,
+      "shared_drive": "ID of the shared drive", "service_account_file": "gdrive_key.json"
+    },
+    {
+      "type": "rclone", "name": "rclone-file", "enabled": false, "keep_days": 30,
+      "config_file": "rclone.conf", "remote": "nas:backups/santa"
+    },
+    {
+      "type": "rclone", "name": "rclone-direct", "enabled": false, "keep_days": 30, "path": "backups/santa",
+      "config": {"type": "sftp", "host": "nas.local", "user": "santa", "pass": "output of: rclone obscure"}
+    }
+  ]
+}

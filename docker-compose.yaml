@@ -47,8 +47,14 @@ services:
     depends_on:
       - backend
 
+  backup:
+    extends:
+      file: docker-compose.base.yaml
+      service: backup
+
 volumes:
   postgres_data_18:
   redis_data:
+  backup_extra:
   caddy_data:
   caddy_config:

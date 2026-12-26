@@ -2,7 +2,9 @@
 .env
 .env.*
 !.env.example
-config/rclone/*.json
+config/backup
+config/rclone
+backups
 
 # local and generated files
 .git

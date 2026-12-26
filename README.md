@@ -204,19 +204,150 @@ python manage.py generate_key
 |  | `WEBHOOK_SECRET` | Secret Telegram sends with every webhook request | *(empty)* | Optional. 1–256 chars `A-Z a-z 0-9 _ -`; requests without it are rejected when set |
 |  | `EMAIL` | Email for SSL certificates | ❌ *none* | Required for webhook |
 | **System** | `SERVER_TIMEZONE` | Server time zone | `Asia/Almaty` |  |
-|  | `BACKUP_ROOT` | Local folder for PostgreSQL and Redis backups | `/var/backups/secret-santa-bot` |  |
-|  | `BACKUP_KEEP_DAYS` | Days the local backups are kept | `7` |  |
-|  | `COMPOSE_FILE` | Compose file used by `docker compose` and the backup scripts | `docker-compose.yaml` | e.g. `docker-compose_long_polling.yaml` for polling |
+|  | `BACKUP_ROOT` | Folder of this computer for the [backups](#backups) | `./backups` | Example: `D:/backups/santa` |
+|  | `BACKUP_EXTRA_ROOT` | A second folder for the backups | *(empty)* |  |
+|  | `BACKUP_KEEP_DAYS` | Days the backups are kept, `0`: forever | `7` |  |
+|  | `COMPOSE_FILE` | Compose file used by `docker compose` | `docker-compose.yaml` | e.g. `docker-compose_long_polling.yaml` for polling |
 
 ### Backups
 
-With Docker, run **setup.sh** first: it creates the backup folders and installs the daily backup cron jobs.
-Backups are kept locally and copied to Google Drive; for that you need a Google service account and its JSON key.
+The `backup` container copies PostgreSQL and Redis every day and starts together with the bot. Without any settings the
+copies go to the folder `./backups` daily at 03:00 and are kept for 7 days.
+
+#### How it works
+
+1. `pg_dump` and a snapshot of Redis are taken over the network, the bot keeps working. Each file is checked and
+   compressed: `postgres/db_backup_<time>.sql.gz` and `redis/redis_<time>.rdb.gz`.
+2. The files are copied to every destination: folders of this computer, Google Drive, anything
+   [rclone supports](https://rclone.org/overview/) (S3, SFTP, WebDAV, Yandex Disk and so on). One that fails does not
+   stop the others.
+3. Copies older than `keep_days` are deleted in each destination, only after a new pair has arrived. Other files in the
+   folder are not touched.
+
+If the computer was off at the time of a backup, it is made at the next start. What failed is tried again every hour,
+and a message goes to `TELEGRAM_CHAT_ID`. `docker compose ps` shows the container as `unhealthy` until it succeeds.
+
+> **Keep `ENCRYPT_SECRET_KEY` apart from the backups**, e.g. in a password manager. It is not in them, and without
+> it the addresses and phones cannot be decrypted. The files are not encrypted: names and wishes can be read by anyone
+> who has them. To encrypt the copies in a cloud, use a [crypt](https://rclone.org/crypt/) remote of rclone.
+
+#### Commands
 
 ```bash
-chmod +x setup.sh
-./setup.sh
+docker compose exec backup backup run       # make a backup now
+docker compose exec backup backup check     # check the settings, the databases and every destination
+docker compose exec backup backup list      # the backups in every destination
+docker compose logs backup                  # what was done
 ```
+
+#### Settings
+
+In `.env`:
+
+| Variable | Description |
+|--|--|
+| `BACKUP_ROOT` | The folder of this computer, a direct path: `/var/backups/secret-santa-bot`, `D:/backups/santa`. On Windows give a Windows path, otherwise the files stay inside Docker Desktop |
+| `BACKUP_EXTRA_ROOT` | A second folder, e.g. on another disk; in `backup.json` it is `"path": "/backups_extra"` |
+| `BACKUP_KEEP_DAYS` | Days the copies are kept, `0`: forever |
+
+After a change in `.env`: `docker compose up -d backup`.
+
+Everything else is in `config/backup/backup.json`. Take the parts you need from
+[backup.example.json](config/backup/backup.example.json); a change is applied without a restart. Git ignores everything
+else in this folder, so keys and tokens are safe there.
+
+```json
+{
+  "times": ["03:00", "15:00"],
+  "destinations": [
+    {"type": "local"},
+    {"type": "google", "folder": "db_backup", "keep_days": 30, "token_file": "google_token.json"}
+  ]
+}
+```
+
+- `times`: in the time zone `SERVER_TIMEZONE`.
+- Any destination may have `keep_days`, `enabled` (`false` turns it off) and `name` (required when there are two of
+  one type).
+- A secret is given either as a file in `config/backup` (`token_file`, `service_account_file`, `config_file`) or directly
+  in `backup.json` (`token`, `service_account`, `config`).
+
+**`local`**: a folder of this computer. `path` is `/backups` (`BACKUP_ROOT`, the default) or `/backups_extra`.
+
+**`google`, a personal account.** Install [rclone](https://rclone.org/downloads/) on a computer with a browser, create
+[your own client ID](https://rclone.org/drive/#making-your-own-client-id) and run:
+
+```bash
+rclone authorize "drive" "<client_id>" "<client_secret>"
+```
+
+Save the JSON it prints as `config/backup/google_token.json`, or put it into `token`:
+
+```json
+{"type": "google", "client_id": "...", "client_secret": "...", "token_file": "google_token.json"}
+```
+
+**`google`, Google Workspace.** Create a service account in a Google Cloud project with the Drive API enabled and add its
+email to a shared drive as a content manager. A service account has no storage of its own, so a shared drive is required:
+
+```json
+{"type": "google", "shared_drive": "<ID of the shared drive>", "service_account_file": "gdrive_key.json"}
+```
+
+`folder` is `db_backup` by default; `folder_id` places it inside another folder.
+
+**`rclone`**: any other storage. With a ready `rclone.conf`, or with one of its sections written directly:
+
+```json
+{"type": "rclone", "config_file": "rclone.conf", "remote": "nas:backups/santa"}
+```
+
+```json
+{
+  "type": "rclone", "path": "backups/santa",
+  "config": {"type": "sftp", "host": "nas.local", "user": "santa", "pass": "<obscured password>"}
+}
+```
+
+rclone expects passwords obscured: `docker compose exec backup rclone obscure '<password>'`.
+
+#### Restoring
+
+**The current data are replaced.** The dump is first loaded into a separate database: if it is damaged, the current one
+stays as it is. While the bot is running, restoring is refused.
+
+```bash
+docker compose stop backend
+docker compose exec backup backup list
+docker compose exec backup backup restore 20261226_030000
+docker compose up -d
+```
+
+- `latest` instead of the time takes the newest backup, `--from google` another destination (the first one by default),
+  `--only postgres` or `--only redis` one of the databases.
+- The migrations an older dump lacks are applied by `docker compose up -d`.
+- Without Redis the draws and their reminders are restored from PostgreSQL; only unfinished dialogs, a running broadcast
+  and the reminders of the gift day are lost.
+
+On a new server put `.env` with the same `ENCRYPT_SECRET_KEY` and `config/backup` in place and start only the databases:
+`docker compose up -d db redis backup`. Then restore as above. Choose the backup by its time, not `latest`: the container
+may already have made a copy of the new, empty database.
+
+#### Upgrading PostgreSQL to a new major version
+
+A major version cannot read the data of the previous one. The volume is named after the version (`postgres_data_18`), so
+an upgrade starts with an empty database and the old volume stays untouched:
+
+```bash
+docker compose exec backup backup run       # still on the old version, note the time
+git pull                                    # compose files with the new version
+docker compose stop backend
+docker compose up -d --build db redis backup
+docker compose exec backup backup restore <time> --only postgres
+docker compose up -d
+```
+
+When everything works, remove the old volume (`docker volume ls`, then `docker volume rm <name>`).
 
 ---
 
@@ -337,17 +468,15 @@ answer pauses every send.
 | Storage | Contents |
 |--|--|
 | PostgreSQL | users, rooms, wishes, draw results and gift marks, messages |
-| Redis | scheduled draws and reminders, FSM states (dialogs in progress), translations |
+| Redis | scheduled draws and reminders, FSM states (dialogs in progress), a running broadcast |
 
 - FSM states are kept in Redis: a restart or a deploy does not interrupt the dialogs users are in.
   Unfinished dialogs expire after 7 days.
 - Redis runs with AOF (`--appendonly yes`): after a crash at most about one second of changes is lost.
 - The time of a draw is kept in PostgreSQL too (`rooms.draw_at`) until its results are sent: a draw interrupted
   by a crash or an outage, or lost with Redis, is found within a minute and goes on. Nobody gets a second recipient.
-- `scripts/db_backup.sh`, `scripts/redis_backup.sh` and `scripts/rclone_sync.sh` back up PostgreSQL and
-  Redis daily (cron, installed by `setup.sh`), keep `BACKUP_KEEP_DAYS` days locally and copy the backups
-  to Google Drive.
-- Restoring, and upgrading PostgreSQL to a new major version: [scripts/README.md](scripts/README.md).
+- The `backup` container copies PostgreSQL and Redis daily to a folder, Google Drive or any storage of rclone:
+  [Backups](#backups).
 - Alerts: CRITICAL errors of the bot (for example, it cannot start) and failed backups are sent to
   `TELEGRAM_CHAT_ID`; the same alert at most once an hour.
 
@@ -426,6 +555,12 @@ back. The script starts a temporary server in Docker and removes it at the end:
 python scripts/postgres_tests.py
 ```
 
+The backup container with real databases, restoring included (needs Docker):
+
+```bash
+python scripts/backup_test.py
+```
+
 End-to-end tests run the bot in its container with real PostgreSQL and Redis against an emulator of
 the Telegram Bot API: a whole game from the first /start to "Play again", flood limits, a blocked
 player, a restart, a Redis outage. See [e2e/README.md](e2e/README.md):
@@ -445,6 +580,7 @@ Where the code is:
 | `app/bot` | Telegram: `handlers`, `views` (the menu of a room), `keyboards`, `communication` (messages and jobs) |
 | `app/web` | the webhook, `/health`, the admin panel |
 | `app/runtimes` | the two entry points and the startup |
+| `deploy/backup` | the backup container; does not depend on the bot |
 
 `tests/unit/test_architecture.py` keeps the layers apart. The functions the scheduler calls (`send_result_of_game`,
 the reminders) must stay where they are: Redis keeps their address.
@@ -458,6 +594,16 @@ An API for other services is only planned: [docs/api-plan.ru.md](docs/api-plan.r
 ---
 
 ## Changelog
+
+**Unreleased**
+* Backups are made by a container of their own, `backup`, instead of `setup.sh`, cron and shell scripts. It works on
+  Windows too. Destinations: folders of the computer, Google Drive, any storage of rclone; the settings are in
+  `config/backup/backup.json`, keys as files or directly.
+* Restoring with one command. The former way of restoring Redis gave an empty Redis.
+* In polling mode the daily backups from cron failed: they did not find the compose file.
+* Old copies are deleted in the cloud as well (`keep_days`).
+* Upgrading: delete the three lines of the bot with `crontab -e`. The Google key moves from `config/rclone` to
+  `config/backup`.
 
 **v 0.9.2**
 * Dates look the same everywhere and in every language: `25.12.2026 18:00`. A date typed in this form is

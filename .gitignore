@@ -172,3 +172,7 @@ Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
 ===================================================================
 /config/rclone/gdrive_key.json
 
+# backups and the settings of the backup container: keys and tokens
+/backups/
+/config/backup/*
+!/config/backup/backup.example.json

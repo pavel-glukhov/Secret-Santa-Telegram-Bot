@@ -65,6 +65,46 @@ services:
       redis:
         condition: service_healthy
 
+  # daily copies of both databases, see "Backups" in README.md; the settings are in config/backup
+  backup:
+    build: ./deploy/backup
+    restart: always
+    init: true
+    # not env_file: ENCRYPT_SECRET_KEY and the other secrets are of no use here
+    environment:
+      TZ: ${SERVER_TIMEZONE:-UTC}
+      DATABASE_HOST: ${DATABASE_HOST:-db}
+      DATABASE_PORT: ${DATABASE_PORT:-5432}
+      DATABASE_NAME: ${DATABASE_NAME}
+      DATABASE_USER: ${DATABASE_USER}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD}
+      REDIS_HOST: ${REDIS_HOST:-redis}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      REDIS_DB: ${REDIS_DB:-0}
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      TELEGRAM_TOKEN: ${TELEGRAM_TOKEN}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      TELEGRAM_TEST_SERVER: ${TELEGRAM_TEST_SERVER:-}
+      TELEGRAM_API_SERVER: ${TELEGRAM_API_SERVER:-}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-7}
+      BACKUP_EXTRA_ROOT: ${BACKUP_EXTRA_ROOT:-}
+    volumes:
+      - ./config/backup:/config:ro
+      - ${BACKUP_ROOT:-./backups}:/backups
+      # a second folder of this computer; a volume that is not used when it is not set
+      - ${BACKUP_EXTRA_ROOT:-backup_extra}:/backups_extra
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "backup", "health"]
+      interval: 60s
+      timeout: 10s
+      retries: 1
+
 volumes:
   postgres_data_18:
   redis_data:
+  backup_extra:

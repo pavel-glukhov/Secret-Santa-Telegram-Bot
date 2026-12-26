@@ -205,20 +205,151 @@ python manage.py generate_key
 |  | `WEBHOOK_SECRET` | Секрет, который Telegram передаёт с каждым запросом webhook | *(пусто)* | Необязательна. 1–256 символов `A-Z a-z 0-9 _ -`; если задана, запросы без неё отклоняются |
 |  | `EMAIL` | Email для SSL-сертификатов | ❌ *нет* | Обязательна для webhook |
 | **Система** | `SERVER_TIMEZONE` | Часовой пояс сервера | `Asia/Almaty` |  |
-|  | `BACKUP_ROOT` | Локальная папка для бэкапов PostgreSQL и Redis | `/var/backups/secret-santa-bot` |  |
-|  | `BACKUP_KEEP_DAYS` | Сколько дней хранить локальные бэкапы | `7` |  |
-|  | `COMPOSE_FILE` | Compose-файл для `docker compose` и скриптов бэкапа | `docker-compose.yaml` | Например, `docker-compose_long_polling.yaml` для polling |
+|  | `BACKUP_ROOT` | Папка на этом компьютере для [бэкапов](#бэкапы) | `./backups` | Пример: `D:/backups/santa` |
+|  | `BACKUP_EXTRA_ROOT` | Вторая папка для бэкапов | *(пусто)* |  |
+|  | `BACKUP_KEEP_DAYS` | Сколько дней хранить бэкапы, `0` — всегда | `7` |  |
+|  | `COMPOSE_FILE` | Compose-файл для `docker compose` | `docker-compose.yaml` | Например, `docker-compose_long_polling.yaml` для polling |
 
 ### Бэкапы
 
-При запуске в Docker сначала выполните **setup.sh**: он создаёт папки для бэкапов и ставит ежедневные
-задачи cron. Бэкапы хранятся локально и копируются в Google Drive; для этого нужен сервисный аккаунт Google
-и его JSON-ключ.
+Контейнер `backup` каждый день копирует PostgreSQL и Redis и запускается вместе с ботом. Без всяких настроек копии
+складываются в папку `./backups` ежедневно в 03:00 и хранятся 7 дней.
+
+#### Как это устроено
+
+1. Дамп `pg_dump` и снимок Redis снимаются по сети, бот продолжает работать. Каждый файл проверяется и сжимается:
+   `postgres/db_backup_<время>.sql.gz` и `redis/redis_<время>.rdb.gz`.
+2. Файлы копируются во все указанные места: папки на этом компьютере, Google Диск, любое хранилище, которое
+   [поддерживает rclone](https://rclone.org/overview/) (S3, SFTP, WebDAV, Яндекс Диск и другие). Ошибка в одном месте не
+   мешает остальным.
+3. В каждом месте удаляются копии старше `keep_days` дней, и только после того, как дошла новая пара файлов. Другие
+   файлы в папке не затрагиваются.
+
+Если компьютер был выключен во время бэкапа, копия делается при следующем запуске. То, что не удалось, повторяется
+каждый час, а в `TELEGRAM_CHAT_ID` приходит сообщение. До успешной попытки `docker compose ps` показывает контейнер как
+`unhealthy`.
+
+> **Храните `ENCRYPT_SECRET_KEY` отдельно от бэкапов**, например в менеджере паролей. В бэкапах его нет, а без него
+> адреса и телефоны не расшифровать. Сами файлы не зашифрованы: имена и пожелания прочтёт любой, у кого они есть. Чтобы
+> шифровать копии в облаке, используйте хранилище rclone типа [crypt](https://rclone.org/crypt/).
+
+#### Команды
 
 ```bash
-chmod +x setup.sh
-./setup.sh
+docker compose exec backup backup run       # сделать бэкап сейчас
+docker compose exec backup backup check     # проверить настройки, обе базы и каждое место хранения
+docker compose exec backup backup list      # какие бэкапы где лежат
+docker compose logs backup                  # что было сделано
 ```
+
+#### Настройки
+
+В `.env`:
+
+| Переменная | Описание |
+|--|--|
+| `BACKUP_ROOT` | Папка на этом компьютере, прямой путь: `/var/backups/secret-santa-bot`, `D:/backups/santa`. На Windows указывайте путь Windows, иначе файлы останутся внутри Docker Desktop |
+| `BACKUP_EXTRA_ROOT` | Вторая папка, например на другом диске; в `backup.json` это `"path": "/backups_extra"` |
+| `BACKUP_KEEP_DAYS` | Сколько дней хранить копии, `0` — всегда |
+
+После изменения `.env`: `docker compose up -d backup`.
+
+Всё остальное — в файле `config/backup/backup.json`. Возьмите нужные части из
+[backup.example.json](config/backup/backup.example.json); изменения применяются без перезапуска. Остальные файлы в этой
+папке git не видит, поэтому ключи и токены можно хранить там.
+
+```json
+{
+  "times": ["03:00", "15:00"],
+  "destinations": [
+    {"type": "local"},
+    {"type": "google", "folder": "db_backup", "keep_days": 30, "token_file": "google_token.json"}
+  ]
+}
+```
+
+- `times` — время по часовому поясу `SERVER_TIMEZONE`.
+- У любого места можно указать `keep_days`, `enabled` (`false` выключает его) и `name` (обязательно, если мест одного
+  типа несколько).
+- Секреты задаются файлом в `config/backup` (`token_file`, `service_account_file`, `config_file`) или прямо в
+  `backup.json` (`token`, `service_account`, `config`).
+
+**`local`** — папка на этом компьютере. `path`: `/backups` (`BACKUP_ROOT`, по умолчанию) или `/backups_extra`.
+
+**`google`, личный аккаунт.** Установите [rclone](https://rclone.org/downloads/) на компьютер с браузером, создайте
+[свой client ID](https://rclone.org/drive/#making-your-own-client-id) и выполните:
+
+```bash
+rclone authorize "drive" "<client_id>" "<client_secret>"
+```
+
+Напечатанный JSON сохраните как `config/backup/google_token.json` или вставьте в `token`:
+
+```json
+{"type": "google", "client_id": "...", "client_secret": "...", "token_file": "google_token.json"}
+```
+
+**`google`, Google Workspace.** Создайте сервисный аккаунт в проекте Google Cloud с включённым Drive API и добавьте его
+email на общий диск с ролью контент-менеджера. Своего места у сервисного аккаунта нет, поэтому нужен именно общий диск:
+
+```json
+{"type": "google", "shared_drive": "<ID общего диска>", "service_account_file": "gdrive_key.json"}
+```
+
+Папка `folder` по умолчанию `db_backup`; `folder_id` помещает её внутрь другой папки.
+
+**`rclone`** — любое другое хранилище. С готовым `rclone.conf` или с его разделом, записанным прямо здесь:
+
+```json
+{"type": "rclone", "config_file": "rclone.conf", "remote": "nas:backups/santa"}
+```
+
+```json
+{
+  "type": "rclone", "path": "backups/santa",
+  "config": {"type": "sftp", "host": "nas.local", "user": "santa", "pass": "<преобразованный пароль>"}
+}
+```
+
+Пароли rclone принимает в преобразованном виде: `docker compose exec backup rclone obscure '<пароль>'`.
+
+#### Восстановление
+
+**Текущие данные заменяются.** Дамп сначала загружается в отдельную базу: если он повреждён, текущая останется как есть.
+Пока бот работает, восстановление не начнётся.
+
+```bash
+docker compose stop backend
+docker compose exec backup backup list
+docker compose exec backup backup restore 20261226_030000
+docker compose up -d
+```
+
+- `latest` вместо времени берёт самый новый бэкап, `--from google` — другое место хранения (по умолчанию первое),
+  `--only postgres` или `--only redis` — только одну из баз.
+- Миграции, которых нет в старом дампе, применит `docker compose up -d`.
+- Без Redis жеребьёвки и напоминания о них восстановятся из PostgreSQL; потеряются только незавершённые диалоги, идущая
+  рассылка и напоминания о дне вручения.
+
+На новом сервере положите на место `.env` с тем же `ENCRYPT_SECRET_KEY` и папку `config/backup`, затем запустите только
+базы: `docker compose up -d db redis backup`. Дальше восстанавливайте как выше. Выбирайте бэкап по времени, а не
+`latest`: контейнер мог уже сделать копию новой, пустой базы.
+
+#### Переход PostgreSQL на новую мажорную версию
+
+Новая мажорная версия не читает данные предыдущей. Том назван по версии (`postgres_data_18`), поэтому после обновления
+база пуста, а старый том остаётся нетронутым:
+
+```bash
+docker compose exec backup backup run       # ещё на старой версии, запомните время
+git pull                                    # compose-файлы с новой версией
+docker compose stop backend
+docker compose up -d --build db redis backup
+docker compose exec backup backup restore <время> --only postgres
+docker compose up -d
+```
+
+Когда всё заработает, удалите старый том (`docker volume ls`, затем `docker volume rm <имя>`).
 
 ---
 
@@ -339,7 +470,7 @@ Application startup aborted, unavailable services:
 | Хранилище | Что хранит |
 |--|--|
 | PostgreSQL | пользователи, комнаты, пожелания, результаты жеребьёвок и отметки о подарках, сообщения |
-| Redis | запланированные жеребьёвки и напоминания, состояния FSM (незавершённые диалоги), переводы |
+| Redis | запланированные жеребьёвки и напоминания, состояния FSM (незавершённые диалоги), идущая рассылка |
 
 - Состояния FSM хранятся в Redis: перезапуск или деплой не прерывает диалоги пользователей.
   Незавершённые диалоги забываются через 7 дней.
@@ -347,11 +478,8 @@ Application startup aborted, unavailable services:
 - Время жеребьёвки хранится и в PostgreSQL (`rooms.draw_at`), пока не разосланы результаты: жеребьёвка,
   прерванная сбоем или потерянная вместе с Redis, находится в течение минуты и продолжается. Второго
   получателя никто не получит.
-- `scripts/db_backup.sh`, `scripts/redis_backup.sh` и `scripts/rclone_sync.sh` ежедневно копируют
-  PostgreSQL и Redis (cron ставит `setup.sh`), хранят локально `BACKUP_KEEP_DAYS` дней и выгружают копии
-  в Google Drive.
-- Восстановление и переход PostgreSQL на новую мажорную версию: [scripts/README.md](scripts/README.md)
-  (на английском).
+- Контейнер `backup` ежедневно копирует PostgreSQL и Redis в папку, на Google Диск или в любое хранилище rclone:
+  [Бэкапы](#бэкапы).
 - Алерты: критические ошибки бота (например, он не может запуститься) и неудачные бэкапы приходят в
   `TELEGRAM_CHAT_ID`; один и тот же алерт — не чаще раза в час.
 
@@ -431,6 +559,12 @@ python scripts/ci.py run         # отправить текущую ветку 
 python scripts/postgres_tests.py
 ```
 
+Контейнер бэкапов с настоящими базами, включая восстановление (нужен Docker):
+
+```bash
+python scripts/backup_test.py
+```
+
 Сквозные (e2e) тесты запускают бота в его контейнере с настоящими PostgreSQL и Redis против эмулятора
 Telegram Bot API: целая игра от первого /start до «Сыграть ещё раз», лимиты Telegram, заблокировавший
 бота игрок, перезапуск, отказ Redis. Подробнее — [e2e/README.md](e2e/README.md):
@@ -450,6 +584,7 @@ python scripts/e2e.py broadcast   # рассылка на 150 пользоват
 | `app/bot` | Telegram: `handlers`, `views` (меню комнаты), `keyboards`, `communication` (сообщения и задания) |
 | `app/web` | webhook, `/health`, админка |
 | `app/runtimes` | две точки входа и запуск |
+| `deploy/backup` | контейнер бэкапов, от бота не зависит |
 
 `tests/unit/test_architecture.py` следит, чтобы слои не смешивались. Функции, которые вызывает планировщик
 (`send_result_of_game`, напоминания), переносить нельзя: их адрес хранится в Redis.
@@ -462,6 +597,16 @@ API для других сервисов пока только в планах: 
 ---
 
 ## Changelog
+
+**Не выпущено**
+* Бэкапы делает отдельный контейнер `backup` вместо `setup.sh`, cron и shell-скриптов. Он работает и на Windows. Места
+  хранения: папки на компьютере, Google Диск, любое хранилище rclone; настройки в `config/backup/backup.json`, ключи
+  файлом или прямо в нём.
+* Восстановление одной командой. По прежней инструкции Redis после восстановления оказывался пустым.
+* В режиме polling ежедневные бэкапы из cron не работали: они не находили compose-файл.
+* Старые копии удаляются и в облаке (`keep_days`).
+* При обновлении удалите три строки бота через `crontab -e`. Ключ Google переносится из `config/rclone` в
+  `config/backup`.
 
 **v 0.9.2**
 * Даты везде и на всех языках выглядят одинаково: `25.12.2026 18:00`. В этом же виде дату можно ввести,

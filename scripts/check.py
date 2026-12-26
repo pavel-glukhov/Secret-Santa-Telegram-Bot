@@ -47,7 +47,7 @@ OFFLINE_ENV = {
 CHECKS = [
     ("Lint (ruff)", [PYTHON, "-m", "ruff", "check", "."], None),
     ("Python files compile",
-     [PYTHON, "-m", "compileall", "-q", "app", "migration", "manage.py", "tests"], None),
+     [PYTHON, "-m", "compileall", "-q", "app", "migration", "manage.py", "tests", "deploy", "scripts"], None),
     ("Migrations: upgrade SQL renders",
      [PYTHON, "-m", "alembic", "upgrade", "head", "--sql"], OFFLINE_ENV),
     ("Migrations: only one head",
