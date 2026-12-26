@@ -8,7 +8,7 @@ and exchange gifts — by post or in person. Santas and recipients can chat anon
 
 Languages: Russian, English, Kazakh, Ukrainian.
 
-**Current version: 0.9.2**
+**Current version: 0.9.3**
 
 ## Contents
 
@@ -701,7 +701,7 @@ An API for other services is only planned: [docs/api-plan.ru.md](docs/api-plan.r
 
 ## Changelog
 
-**Unreleased**
+**v 0.9.3**
 * Metrics for Prometheus and `/health` with the reason of a failure in both modes, turned on with `METRICS_ENABLED`;
   examples of alerts and of sending the logs to Loki.
 * Logs: every record is valid JSON (quotes and tracebacks used to break it), says which user, room or job it belongs
