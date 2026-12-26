@@ -3,23 +3,54 @@
 [![en](https://img.shields.io/badge/lang-en-green.svg)](README.md)
 [![ru](https://img.shields.io/badge/lang-ru-yellow.svg)](README.ru.md)
 
-A Telegram bot for the Secret Santa game: create a room, invite friends, collect wishes and hold the draw.
+A Telegram bot for the Secret Santa game. Create a room, invite friends, collect wishes, and the bot holds the draw and
+secretly tells everyone whom they give a gift to. It suits friends, families and colleagues, even when everybody lives in
+a different city.
 
 Languages: Russian, English, Kazakh, Ukrainian.
 
 **Current version: 0.10.1**
 
+## How a game goes
+
+1. The owner creates a room: a name, a budget, and how the gifts are given, by post or in person.
+2. Players join by an invitation and write what they would like to get.
+3. The owner sets the day of the draw. The bot picks the exact time itself, it is a surprise.
+4. Every Santa gets the name and the wishes of their recipient and, when gifts are sent by post, the address and phone.
+5. Players mark the gifts as sent and received and thank their Santa.
+6. In the end the owner can reveal who was whose Santa and start a new game.
+
 ## Features
 
-- Rooms with a budget and a draw day; gifts are sent by post or handed over in person
-- Invitations by number, link, QR code or a card in a group
+**Rooms and invitations**
+- Any number of players, one person can own several rooms
+- An invitation by the room number, a link or a QR code
+- A card in a group chat with the number of players and a button to join, it updates itself
+- Protection from guessing the number: a limit of attempts and an optional PIN of the room
+
+**For the owner**
+- Play with everybody or only organize the game
+- See who has not filled in the wishes or the address yet and remind them with one button
 - Exclusions: a couple, for example, will not draw each other
-- Reminders about wishes, the draw and the gifts
-- Anonymous chat between a Santa and the recipient
-- Marks "sent" and "received", the tracking number of a parcel
-- A new game with the same players, without last year's pairs
-- An admin panel inside Telegram
-- Daily backups; addresses and phone numbers are encrypted
+- Remove a player, hand the room over, move the draw
+- "Play again": the former players get an invitation, and the pairs are not repeated when possible
+
+**For the players**
+- An anonymous chat with your Santa and with your recipient
+- The tracking number of a parcel: the recipient gets it without learning who sent it
+- Reminders: to fill in the wishes before the draw, to prepare the gift for the gift day, to mark it as received
+- Your own language and time zone
+
+**Reliability and personal data**
+- Addresses and phone numbers are stored encrypted, you can delete your data at any time
+- A draw is not lost if the bot was off or had no connection: it takes place when the bot is back
+- If a player blocked the bot and did not get the result, the bot gives it as soon as the player returns
+- Daily backups to the computer, Google Drive or another storage
+
+**For the administrator of the bot**
+- An admin panel inside Telegram: users, rooms, draws, charts, broadcasts, settings
+- Messages about errors and failed backups in a private chat
+- Donations in Telegram Stars, metrics for Prometheus
 
 ## Getting started
 
