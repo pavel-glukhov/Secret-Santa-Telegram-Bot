@@ -8,7 +8,7 @@ and exchange gifts — by post or in person. Santas and recipients can chat anon
 
 Languages: Russian, English, Kazakh, Ukrainian.
 
-**Current version: 0.9.3**
+**Current version: 0.10.0**
 
 ## Contents
 
@@ -741,7 +741,7 @@ An API for other services is only planned: [docs/api-plan.ru.md](docs/api-plan.r
 
 ## Changelog
 
-**Unreleased**
+**v 0.10.0**
 * The PIN of a room: the owner sets it in the settings when the administrator has turned the feature on. The invitation
   link lets in without the PIN.
 * Next to the link, the QR code and the card for a group the bot warns that they let people in automatically.
