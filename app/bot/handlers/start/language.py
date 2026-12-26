@@ -8,13 +8,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.bot.formatting import format_html
 from app.bot.keyboards.common import generate_inline_keyboard
 from app.bot.languages.loader import language_selection_text, translation
+from app.bot.links import INVITATION
 from app.core.database.repo.users import UserRepo
 
 logger = logging.getLogger(__name__)
 router = Router()
 
 LANGUAGE_CALLBACK_RE = re.compile(
-    r"slct_lang_([a-z]{2,3})(?:_f_(profile_edit|room_invite_\d+|inv_wlc_msg_\d+))?"
+    rf"slct_lang_([a-z]{{2,3}})(?:_f_(profile_edit|(?:room_invite|inv_wlc_msg)_{INVITATION}))?"
 )
 
 
@@ -49,12 +50,12 @@ async def update_language(callback: types.CallbackQuery,
 
 async def send_language_selection(event: types.Message | types.CallbackQuery,
                                   available_languages: list[str],
-                                  room_number: int | None = None) -> None:
+                                  invitation: str | None = None) -> None:
     """
     Language buttons. After the choice the user continues to the invitation
-    of room_number, to the profile (from a button) or to the main menu.
+    (the room number and the key), to the profile (from a button) or to the main menu.
     """
-    source_menu = determine_source_menu(event, room_number)
+    source_menu = determine_source_menu(event, invitation)
     keyboard = generate_inline_keyboard(build_language_dict(available_languages, source_menu))
     text = language_selection_text()
 
@@ -65,9 +66,9 @@ async def send_language_selection(event: types.Message | types.CallbackQuery,
 
 
 def determine_source_menu(event: types.Message | types.CallbackQuery,
-                          room_number: int | None) -> str | None:
-    if room_number:
-        return f"inv_wlc_msg_{room_number}"
+                          invitation: str | None) -> str | None:
+    if invitation:
+        return f"inv_wlc_msg_{invitation}"
     if isinstance(event, types.CallbackQuery):
         return "profile_edit"
     return None

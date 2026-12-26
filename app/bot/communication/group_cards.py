@@ -163,7 +163,7 @@ async def _view(room: Room | None, lang: TranslationMainSchema,
         draw = format_html(texts.draw_day, date=show_date(day))
     text = format_html(texts.open, room_name=room.name, budget=room.budget, count=len(room.players), draw=draw)
     keyboard = generate_inline_keyboard(
-        {lang.buttons.room_menu.user_room_buttons.group_join: {'url': invitation_url(room.number)}})
+        {lang.buttons.room_menu.user_room_buttons.group_join: {'url': invitation_url(room.number, room.join_key)}})
     return text, keyboard, False
 
 

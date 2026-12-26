@@ -6,7 +6,8 @@ import pytest
 from app.bot.communication.contacts_cleanup import delete_old_contacts
 from app.core.database.models import GameResult
 from app.core.database.repo.admin_log import AdminLogRepo
-from tests.factories import get_user, make_room, make_user
+from app.services.room_pin import set_pin
+from tests.factories import get_room, get_user, make_room, make_user
 from tests.web.test_admin_manage import post
 from tests.web.test_admin_panel import ADMIN, U1, admin_chat, auth, client  # noqa: F401
 
@@ -40,7 +41,7 @@ async def set_days(client, days):  # noqa: F811
 
 async def test_nothing_is_deleted_until_an_administrator_sets_the_days(client, tg, admin, session):  # noqa: F811
     await player(session, U1, entered=2000)
-    assert (await client.get("/admin/api/settings", headers=auth())).json() == {"contacts_days": 0}
+    assert (await client.get("/admin/api/settings", headers=auth())).json()["contacts_days"] == 0
     assert await delete_old_contacts() == 0
     await set_days(client, 30)
     await set_days(client, 0)
@@ -116,3 +117,30 @@ async def test_the_charts_count_every_day(client, admin, session):  # noqa: F811
     assert sum(d["users"] for d in days) == 1 and days[-1]["users"] == 1, "U1 came 400 days ago"
     assert [d["rooms"] for d in days] == [0, 0, 0, 1, 0, 0, 0]
     assert [d["draws"] for d in days] == [0, 0, 0, 0, 1, 0, 0], "a draw is one, whatever the players"
+
+
+async def test_the_pin_and_the_limit_of_attempts(client, tg, admin, session):  # noqa: F811
+    async def stored():
+        answer = (await client.get("/admin/api/settings", headers=auth())).json()
+        return {name: answer[name] for name in ("pin_enabled", "join_attempts", "join_pause")}
+
+    assert await stored() == {"pin_enabled": False, "join_attempts": 5, "join_pause": 60}
+    for wrong in ({"attempts": 2}, {"attempts": 101}, {"pause": 0}, {"pause": 10081}, {"pin_enabled": None}):
+        body = {"pin_enabled": True, "attempts": 5, "pause": 60, **wrong}
+        assert (await post(client, "settings/join", body)).status_code == 422, wrong
+    body = {"pin_enabled": True, "attempts": 10, "pause": 30}
+    assert (await post(client, "settings/join", body, user=U1)).status_code == 403
+    assert (await post(client, "settings/join", body)).status_code == 200
+    assert await stored() == {"pin_enabled": True, "join_attempts": 10, "join_pause": 30}
+    entry = (await AdminLogRepo(session).list())[0]
+    assert entry["action"] == "join_settings" and entry["details"] == "PIN on · 10 · 30 min"
+
+
+async def test_the_panel_shows_that_a_room_has_a_pin_but_not_the_pin(client, tg, admin, session):  # noqa: F811
+    await player(session, U1)
+    await make_room(session, owner_id=U1, number=ROOM)
+    await set_pin(session, ROOM, "31415926")
+    answer = await client.get(f"/admin/api/rooms/{ROOM}", headers=auth())
+    assert answer.json()["pin"] is True
+    key = (await get_room(session, ROOM)).join_key
+    assert "31415926" not in answer.text and key not in answer.text

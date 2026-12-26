@@ -12,7 +12,7 @@ from app.bot.handlers.start.language import send_language_selection
 from app.bot.keyboards.common import create_common_keyboards
 from app.bot.languages.loader import resolve_language
 from app.bot.languages.schemes import TranslationMainSchema
-from app.bot.validation import parse_room_number
+from app.bot.links import INVITATION, invitation, parse_invitation
 from app.core.database.models import User
 from app.core.database.repo.rooms import RoomRepo
 from app.core.database.repo.users import UserRepo
@@ -20,7 +20,7 @@ from app.core.database.repo.users import UserRepo
 logger = logging.getLogger(__name__)
 router = Router()
 
-INVITATION_PAYLOAD_RE = re.compile(r'room_([0-9]+)')
+INVITATION_PAYLOAD_RE = re.compile(rf'room_{INVITATION}')
 
 
 @router.message(CommandStart())
@@ -32,15 +32,15 @@ async def start(message: types.Message,
                 event_from_user: types.User):
     await state.clear()
     _, is_new_user = await create_user_or_enable(event_from_user, session)
-    payload = check_payload(message)
-    room_number = payload['room_id'] if payload else None
+    room_number, key = check_payload(message)
 
     if is_new_user:
         # A new user chooses the language first (until then the language
         # detected from Telegram is used); the invitation follows the choice.
-        await send_language_selection(message, available_languages, room_number=room_number)
+        await send_language_selection(message, available_languages,
+                                      invitation=invitation(room_number, key) if room_number else None)
     elif room_number:
-        await join_to_room_inv_welcome_message(message, lang, session, room_number)
+        await join_to_room_inv_welcome_message(message, lang, session, room_number, key, event_from_user.id)
     else:
         await message.answer(text=lang.messages.main_menu.start_message)
         await show_main_menu(message, event_from_user, session, lang, edit=False)
@@ -80,15 +80,14 @@ async def start_menu(callback: types.CallbackQuery,
     await show_main_menu(callback.message, event_from_user, session, lang, edit=False)
 
 
-def check_payload(message: types.Message) -> dict | None:
-    """Room number of an invitation link: /start room_<number>."""
+def check_payload(message: types.Message) -> tuple[int | None, str | None]:
+    """The room number and the key of an invitation link: /start room_<number>[_<key>]."""
     parts = (message.text or '').split(" ", maxsplit=1)
     if len(parts) == 2:
-        match = INVITATION_PAYLOAD_RE.fullmatch(parts[1].strip())
-        room_number = parse_room_number(match.group(1)) if match else None
-        if room_number is not None:
-            return {'room_id': room_number}
-    return None
+        payload = parts[1].strip()
+        if INVITATION_PAYLOAD_RE.fullmatch(payload):
+            return parse_invitation(payload)
+    return None, None
 
 
 async def show_main_menu(message: types.Message,

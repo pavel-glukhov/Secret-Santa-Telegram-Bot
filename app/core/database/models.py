@@ -94,6 +94,9 @@ class Room(Base):
     owner_plays = Column(Boolean, nullable=False, default=True, server_default=true())
     # "Play again": the game before this one, its pairs are not drawn again
     previous_id = Column(Integer, ForeignKey('rooms.id', ondelete='SET NULL'), nullable=True)
+    # who enters by the number has to know the PIN; who has the link with join_key does not
+    encrypted_pin = Column(LargeBinary, nullable=True)
+    join_key = Column(String(16), nullable=True)
 
     owner = relationship("User", back_populates="room_owner")
     members = relationship("User", secondary=rooms_users, back_populates="members", lazy="selectin")
@@ -109,6 +112,10 @@ class Room(Base):
     @property
     def players(self) -> list["User"]:
         return [member for member in self.members if self.is_player(member.user_id)]
+
+    @property
+    def has_pin(self) -> bool:
+        return self.encrypted_pin is not None
 
     @property
     def gifts_are_sent(self) -> bool:

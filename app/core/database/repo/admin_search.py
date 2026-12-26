@@ -138,6 +138,7 @@ class AdminSearchRepo:
             'delivery_mode': room.delivery_mode,
             'members': member_count,
             'closed': bool(room.is_closed),
+            'pin': room.has_pin,
             'drawn': pairs > 0,
             'pairs': pairs,
             'sent': sent,

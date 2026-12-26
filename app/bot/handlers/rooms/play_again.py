@@ -17,10 +17,12 @@ from app.bot.handlers.rooms.rooms_general_menu import show_room_menu
 from app.bot.keyboards.common import back_keyboard, generate_inline_keyboard
 from app.bot.languages.loader import translation
 from app.bot.languages.schemes import TranslationMainSchema
+from app.bot.links import invitation
 from app.core.database.repo.game_result import GameResultRepo
 from app.core.database.repo.rooms import RoomRepo
 from app.core.database.repo.users import UserRepo
 from app.core.database.repo.wishes import WishRepo
+from app.services.room_pin import pin_of, pins_are_enabled, set_pin
 
 logger = logging.getLogger(__name__)
 router = Router()
@@ -71,6 +73,11 @@ async def play_again(callback: types.CallbackQuery,
                               owner_plays=old_room.owner_plays, previous_id=old_room.id)
     logger.info(f'The room [{room.number}] has been created by {owner_id} to play room [{room_number}] again')
 
+    if (pin := pin_of(old_room)) and await pins_are_enabled(session):
+        # the new room is as protected as the old one
+        await set_pin(session, room.number, pin)
+        room = await rooms.get(room.number)
+
     owner_name = get_full_name(owner) if owner else None
     invitations = []
     for member in former_members:
@@ -81,7 +88,7 @@ async def play_again(callback: types.CallbackQuery,
                                 owner_name=owner_name or member_lang.formatter.name_is_not_specified,
                                 room_name=room.name, budget=room.budget),
             'reply_markup': generate_inline_keyboard(
-                {member_lang.buttons.enter_to_joined_room: f'room_invite_{room.number}'}),
+                {member_lang.buttons.enter_to_joined_room: f'room_invite_{invitation(room.number, room.join_key)}'}),
         })
     delivered = await broadcaster(invitations) if invitations else 0
 

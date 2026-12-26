@@ -56,3 +56,12 @@ def parse_room_number(text: str | None) -> int | None:
         return None
     text = text.strip()
     return int(text) if ROOM_NUMBER_RE.fullmatch(text) else None
+
+
+PIN_RE = re.compile(r'[0-9]{4,8}')
+
+
+def parse_pin(text: str | None) -> str | None:
+    """The PIN of a room: 4 to 8 digits, leading zeros matter; None if it is not one."""
+    text = (text or '').strip()
+    return text if PIN_RE.fullmatch(text) else None

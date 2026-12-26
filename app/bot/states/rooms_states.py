@@ -19,7 +19,12 @@ class ChangeOwner(StatesGroup):
 
 class JoinRoom(StatesGroup):
     waiting_for_room_number = State()
+    waiting_for_pin = State()
     waiting_for_wishes = State()
+
+
+class SetRoomPin(StatesGroup):
+    waiting_for_pin = State()
 
 
 class ChangeRoomName(StatesGroup):

@@ -100,6 +100,10 @@
     position: absolute; top: -8px; transform: translateX(-50%); pointer-events: none; white-space: nowrap;
     background: var(--text); color: var(--bg); border-radius: 6px; padding: 3px 8px; font-size: 12px;
   }
+  .check { display: flex; gap: 10px; align-items: center; margin: 0 0 12px; cursor: pointer; }
+  .check input { width: 20px; height: 20px; flex: none; margin: 0; }
+  .card input[type="number"] + label { display: block; margin-top: 12px; }
+  .card input[type="number"] + .primary { margin-top: 14px; }
   details summary { cursor: pointer; color: var(--link); }
   table { width: 100%; border-collapse: collapse; margin-top: 8px; font-variant-numeric: tabular-nums; }
   th, td { text-align: right; padding: 3px 0; font-size: 13px; }
@@ -165,6 +169,16 @@
   </section>
 
   <section id="settings" hidden>
+    <div class="card">
+      <h2 data-t="join_title">Entering rooms</h2>
+      <p data-t="join_text"></p>
+      <label class="check"><input type="checkbox" id="join-pin"> <span data-t="join_pin">Owners may set a PIN for their room</span></label>
+      <label for="join-attempts" data-t="join_attempts">Wrong attempts before the pause (3–100)</label>
+      <input type="number" id="join-attempts" min="3" max="100" step="1" inputmode="numeric">
+      <label for="join-pause" data-t="join_pause">Pause, minutes (1–10080)</label>
+      <input type="number" id="join-pause" min="1" max="10080" step="1" inputmode="numeric">
+      <button class="primary" id="join-save" data-t="save">Save</button>
+    </div>
     <div class="card">
       <h2 data-t="contacts_title">Old addresses and phones</h2>
       <p data-t="contacts_text"></p>

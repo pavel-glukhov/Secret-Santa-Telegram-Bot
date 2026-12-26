@@ -48,6 +48,7 @@ async def test_full_creation_flow(tg, session):
     assert await wish_of(session, OWNER, room.number) == "Board games"
     texts = "\n".join(m.text for m in tg.messages(OWNER))
     assert f"start=room_{room.number}" in texts, "invite link must be sent"
+    assert "into the room automatically" in texts, "with the warning not to post it in public"
 
 
 @pytest.mark.parametrize("language", ["eng", "ru", "kaz", "uk"])

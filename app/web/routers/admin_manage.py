@@ -28,7 +28,8 @@ from app.core.database.repo.admin_search import MAX_ROOM_NUMBER, MAX_USER_ID, Ad
 from app.core.database.repo.contacts import ContactsRepo
 from app.core.database.repo.game_result import GameResultRepo
 from app.core.database.repo.rooms import RoomRepo
-from app.core.database.repo.settings import CONTACTS_DAYS, SettingsRepo
+from app.core.database.repo.settings import (CONTACTS_DAYS, JOIN_ATTEMPTS, JOIN_ATTEMPTS_DEFAULT, JOIN_PAUSE,
+                                             JOIN_PAUSE_DEFAULT, PIN_ENABLED, SettingsRepo)
 from app.core.database.repo.stats import StatsRepo
 from app.core.database.repo.users import UserRepo
 from app.core.database.repo.wishes import WishRepo
@@ -265,7 +266,11 @@ CONTACTS_DAYS_MAX = 3650
 @router.get('/settings')
 async def settings(admin: Admin = Depends(admin_user)) -> dict:
     async with get_session() as session:
-        return {'contacts_days': await SettingsRepo(session).get_int(CONTACTS_DAYS)}
+        stored = SettingsRepo(session)
+        return {'contacts_days': await stored.get_int(CONTACTS_DAYS),
+                'pin_enabled': bool(await stored.get_int(PIN_ENABLED)),
+                'join_attempts': await stored.get_int(JOIN_ATTEMPTS, JOIN_ATTEMPTS_DEFAULT),
+                'join_pause': await stored.get_int(JOIN_PAUSE, JOIN_PAUSE_DEFAULT)}
 
 
 @router.get('/settings/contacts')
@@ -288,3 +293,24 @@ async def set_contacts_days(body: ContactsIn, admin: Admin = Depends(admin_user)
         await AdminLogRepo(session).add(admin.user_id, 'contacts_days', details=body.days)
     logger.info(f'Admin panel: [ID:{admin.user_id}] set the deletion of the contacts to {body.days} days')
     return {'contacts_days': body.days}
+
+
+class JoinIn(BaseModel):
+    pin_enabled: bool
+    attempts: int = Field(ge=3, le=100)
+    # minutes, a week at most
+    pause: int = Field(ge=1, le=7 * 24 * 60)
+
+
+@router.post('/settings/join')
+async def set_join_settings(body: JoinIn, admin: Admin = Depends(admin_user)) -> JoinIn:
+    """May the owners set a PIN; after how many wrong numbers and PINs a user has to wait, and how long."""
+    details = f'PIN {"on" if body.pin_enabled else "off"} · {body.attempts} · {body.pause} min'
+    async with get_session() as session:
+        stored = SettingsRepo(session)
+        await stored.set(PIN_ENABLED, int(body.pin_enabled))
+        await stored.set(JOIN_ATTEMPTS, body.attempts)
+        await stored.set(JOIN_PAUSE, body.pause)
+        await AdminLogRepo(session).add(admin.user_id, 'join_settings', details=details)
+    logger.info(f'Admin panel: [ID:{admin.user_id}] changed how rooms are entered: {details}')
+    return body

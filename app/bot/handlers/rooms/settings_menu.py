@@ -8,7 +8,9 @@ from app.bot.formatting import format_html
 from app.bot.filters.rooms import RoomAccess, room_action
 from app.bot.keyboards.common import generate_inline_keyboard
 from app.bot.languages.schemes import TranslationMainSchema
+from app.core.database.models import Room
 from app.core.database.repo.rooms import RoomRepo
+from app.services.room_pin import pins_are_enabled
 
 logger = logging.getLogger(__name__)
 router = Router()
@@ -22,7 +24,7 @@ async def configuration_room(callback: types.CallbackQuery,
                              room_number: int):
     await state.clear()
     room = await RoomRepo(session).get(room_number)
-    await _show_settings(callback, room, lang)
+    await show_settings(callback, session, room, lang)
 
 
 @router.callback_query(room_action('owner-plays'), RoomAccess('owner'))
@@ -34,18 +36,18 @@ async def toggle_owner_plays(callback: types.CallbackQuery,
     rooms = RoomRepo(session)
     room = await rooms.get(room_number)
     if room.is_closed:
-        return await _show_settings(callback, room, lang)
+        return await show_settings(callback, session, room, lang)
     owner_plays = not room.owner_plays
     await rooms.update(room_number, owner_plays=owner_plays)
     logger.info(f'The owner of the room [{room_number}] '
                 + ('takes part in the draw' if owner_plays else 'only organizes it'))
     texts = lang.messages.rooms_menu.settings_menu
-    await _show_settings(callback, await rooms.get(room_number), lang,
-                         note=texts.owner_now_plays if owner_plays else texts.owner_now_organizes)
+    await show_settings(callback, session, await rooms.get(room_number), lang,
+                        note=texts.owner_now_plays if owner_plays else texts.owner_now_organizes)
 
 
-async def _show_settings(callback: types.CallbackQuery, room, lang: TranslationMainSchema,
-                         note: str | None = None) -> None:
+async def show_settings(callback: types.CallbackQuery, session: AsyncSession, room: Room,
+                        lang: TranslationMainSchema, note: str | None = None) -> None:
     buttons = lang.buttons.room_menu.config_menu
     room_number = room.number
     keyboard = {
@@ -57,6 +59,8 @@ async def _show_settings(callback: types.CallbackQuery, room, lang: TranslationM
     if not room.is_closed:
         keyboard[buttons.owner_plays_off if room.owner_plays
                  else buttons.owner_plays_on] = f"room_owner-plays_{room_number}"
+        if room.has_pin or await pins_are_enabled(session):
+            keyboard[buttons.room_pin] = f"room_pin_{room_number}"
     keyboard.update({
         buttons.room_change_owner: f"room_change-owner_{room_number}",
         buttons.room_delete: f"room_delete_{room_number}",

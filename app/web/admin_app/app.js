@@ -222,6 +222,7 @@ function roomCard(r) {
     el("span", { className: "chip" }, r.budget),
     !r.owner_plays ? el("span", { className: "chip" }, t("organizer")) : null,
     r.exchange_date ? el("span", { className: "chip" }, t("gift_day", { date: formatDate(r.exchange_date) })) : null,
+    r.pin ? el("span", { className: "chip" }, `🔐 ${t("with_pin")}`) : null,
     r.revealed ? el("span", { className: "chip" }, t("revealed")) : null);
   return linkCard(() => openDetails("rooms", r.number), title, el("div", { className: "muted" }, state), chips);
 }
@@ -494,9 +495,17 @@ function logCard(entry) {
 const contactsDays = document.getElementById("contacts-days");
 const contactsSave = document.getElementById("contacts-save");
 
+const joinPin = document.getElementById("join-pin");
+const joinAttempts = document.getElementById("join-attempts");
+const joinPause = document.getElementById("join-pause");
+const joinSave = document.getElementById("join-save");
+
 async function loadSettings() {
   try {
-    const { contacts_days: days } = await api("settings");
+    const { contacts_days: days, pin_enabled: pin, join_attempts: attempts, join_pause: pause } = await api("settings");
+    joinPin.checked = pin;
+    joinAttempts.value = attempts;
+    joinPause.value = pause;
     contactsDays.value = days;
     document.getElementById("contacts-state").textContent = days ? t("contacts_now", { n: days }) : t("contacts_never");
   } catch (e) {
@@ -520,6 +529,26 @@ contactsSave.addEventListener("click", async () => {
     failed(e);
   } finally {
     contactsSave.disabled = false;
+  }
+});
+
+joinSave.addEventListener("click", async () => {
+  // checkValidity: a whole number inside min and max, as the server wants it
+  if ([joinAttempts, joinPause].some((input) => input.value === "" || !input.checkValidity())) return alertText(t("err_join"));
+  joinSave.disabled = true;
+  try {
+    await api("settings/join", {
+      method: "POST",
+      body: JSON.stringify({
+        pin_enabled: joinPin.checked, attempts: Number(joinAttempts.value), pause: Number(joinPause.value),
+      }),
+    });
+    alertText(t("done"));
+    await loadSettings();
+  } catch (e) {
+    failed(e);
+  } finally {
+    joinSave.disabled = false;
   }
 });
 

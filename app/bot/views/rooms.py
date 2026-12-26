@@ -14,6 +14,7 @@ from app.core.database.models import GameResult, Room
 from app.core.database.repo.game_result import GameResultRepo
 from app.core.database.repo.users import UserRepo
 from app.core.scheduler.operations import TaskScheduler
+from app.services.room_pin import pin_of
 
 # the text and the buttons ({text: callback data}) of a part of the menu
 Part = tuple[str, dict]
@@ -32,7 +33,10 @@ async def open_room_view(room: Room, user_id: int, session: AsyncSession,
                        room_budget=room.budget,
                        delivery_mode=delivery_mode_line(room, lang))
     if is_owner:
-        text += format_html(texts.text_control_room_url, room_url=invitation_url(room.number))
+        text += format_html(texts.text_control_room_url, room_url=invitation_url(room.number, room.join_key))
+        text += f'{texts.share_warning}\n\n'
+        if room.has_pin:
+            text += format_html(texts.text_control_room_pin, pin=pin_of(room) or '—')
     organizes = not room.is_player(user_id)
     if organizes:
         text += texts.organizer_line
@@ -48,7 +52,7 @@ async def open_room_view(room: Room, user_id: int, session: AsyncSession,
     keyboard = {}
     if is_owner:
         invite_text = lang.messages.rooms_menu.subscribe.invited_from_room_menu.format(
-            room_url=invitation_url(room.number))
+            room_url=invitation_url(room.number, room.join_key))
         keyboard.update({
             buttons.started_game if draw_task else buttons.start_game: f'room_start-game_{room.number}',
             buttons.room_member_list: f'room_member-list_{room.number}',

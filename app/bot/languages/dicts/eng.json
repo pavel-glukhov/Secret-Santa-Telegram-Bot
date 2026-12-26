@@ -50,7 +50,9 @@
       "rooms_menu": {
         "main": {
           "text_control_room": "🏠 <b>{room_name}</b> · room {room_number}\n💰 Budget: {room_budget}\n{delivery_mode}\n\n",
-          "text_control_room_url": "🔗 Invitation link: {room_url}\n\n",
+          "text_control_room_url": "🔗 Invitation link: {room_url}\n",
+          "share_warning": "⚠️ The link and the QR code let people into the room automatically, with no check. Send them only to those you invite to play, and don't post them in public.",
+          "text_control_room_pin": "🔐 PIN: <code>{pin}</code> — for those who enter by the room number\n\n",
           "text_control_room_not_scheduler": "📅 The draw isn't scheduled yet. Once it's done, the bot will send everyone their recipient.",
           "text_control_room_scheduler": "📅 Draw: <b>{next_time_run}</b> — on that day the bot will send everyone their recipient.",
           "delivery_mail_line": "📦 Gifts are sent by post",
@@ -122,7 +124,7 @@
           "received_undone_notice": "↩️ Your recipient in the room <b>{room_name}</b> marked the gift as received by mistake: it has not come yet."
         },
         "group_card": {
-          "about": "📣 <b>Invitation for a group chat</b>\n\nPick a group: the bot will post a card there with the room name, budget, number of players, draw day and a button to join. The number of players updates by itself. Names, wishes and addresses stay in private chats.\n\nIf the bot isn't in the group yet, Telegram will add it. If you're an anonymous administrator there, turn anonymity off for a moment: otherwise the bot can't tell it's you.",
+          "about": "📣 <b>Invitation for a group chat</b>\n\nPick a group: the bot will post a card there with the room name, budget, number of players, draw day and a button to join. The number of players updates by itself. Names, wishes and addresses stay in private chats.\n\n⚠️ Everyone who sees the card can enter the room automatically, with no check. Pick a group where you know everybody.\n\nIf the bot isn't in the group yet, Telegram will add it. If you're an anonymous administrator there, turn anonymity off for a moment: otherwise the bot can't tell it's you.",
           "failed": "⚠️ The card of “{room_name}” wasn't posted in the group. Check that the room is still open and that the bot is allowed to write there, then try again.",
           "open": "🎅 <b>We're playing Secret Santa!</b>\n\nRoom: <b>{room_name}</b>\nBudget: {budget}\nPlayers so far: <b>{count}</b>\n{draw}\n\nTap the button to join: the bot will ask for your gift wishes in a private chat.",
           "draw_day": "Draw day: {date}",
@@ -140,6 +142,14 @@
           "main_menu": "⚙️ <b>Settings of “{room_name}”</b> ({room_number})\n\nHere you can rename the room, change the budget, the gift exchange or the gift day, hand it over to another player or delete it.",
           "owner_now_plays": "🎁 You take part in the draw now. Don't forget to write your wish in the room.",
           "owner_now_organizes": "📋 You only organize the room now: you won't get a recipient and nobody will draw you."
+        },
+        "room_pin": {
+          "current": "🔐 <b>PIN of the room:</b> <code>{pin}</code>\n\nIt is asked when somebody enters by the room number. The invitation link, the QR code and the card in a group let in without it.\n\nIf you change the PIN, the links you gave before will ask for the new one.",
+          "ask": "🔐 Think of a PIN of 4 to 8 digits. Whoever enters by the room number will have to know it.",
+          "format_error": "A PIN is 4 to 8 digits. Please try again.",
+          "done": "✅ The PIN of the room is now <code>{pin}</code>.\n\nThe new invitation link lets in without the PIN: {room_url}\n\nThe links you gave before will ask for the PIN. Those who are in the room already stay in it.",
+          "removed": "🔓 The PIN is removed: the room number is enough to enter.",
+          "disabled": "The administrator of the bot has turned PINs off. Nothing has changed in the room."
         },
         "create_new_room": {
           "limit": "😔 <b>You can't create another room</b>\n\nYou can own up to {maximal_count_rooms} open rooms at a time — finished games don't count.",
@@ -192,6 +202,10 @@
           "subscribe_third_msg": "🎉 You're in room <b>{room_number}</b>!\n\nOn the big day the bot will hold the draw and tell you who you're giving a gift to. Meanwhile, fill in your profile so Santa knows where to send yours 📦",
           "subscribe_third_msg_in_person": "🎉 You're in room <b>{room_number}</b>!\n\nGifts here are handed over in person, so no address or phone is needed. On the big day the bot will hold the draw and tell you who you're giving a gift to 🎁",
           "room_invitation": "🎅 Ho-ho-ho! You're invited to play Secret Santa!\n\nRoom: <b>{room_name}</b> ({room_id})\n\nTap “Join the room”, share your gift wishes — and you're in ✨",
+          "room_invitation_pin": "🎅 Ho-ho-ho! You're invited to play Secret Santa!\n\nRoom {room_id} is protected with a PIN. Tap “Join the room” and enter the PIN — its owner can tell you.",
+          "pin_ask": "🔐 Room {room_number} is protected. Send its PIN — the owner of the room can tell you.",
+          "pin_wrong": "That's not the PIN. Attempts left: {left}.",
+          "too_many_attempts": "⏳ Too many wrong attempts. You can try again in {minutes} min.",
           "invited_from_room_menu": "🎅 Let's play Secret Santa! Join my room: {room_url}"
         },
         "unsubscribe": {
@@ -378,6 +392,9 @@
           "room_change_delivery": "📦 Change the gift exchange",
           "room_exchange_date": "🗓 Set the gift day",
           "room_exchange_date_remove": "🗑 Remove the gift day",
+          "room_pin": "🔐 PIN code",
+          "pin_change": "✏️ Change the PIN",
+          "pin_remove": "🔓 Remove the PIN",
           "room_delete": "🗑 Delete room",
           "owner_plays_on": "🎁 I'll take part in the draw",
           "owner_plays_off": "📋 Only organize, don't play"

@@ -58,6 +58,43 @@ thing: it posts an invitation card when the owner of a room asks for it.
 - `USER_ROOMS_LIMIT` limits the number of open rooms one user can own (finished games do not count);
   `ROOM_NUMBER_LENGTH` sets the length of the random room number.
 
+### Protection of a room: the PIN and the limit of attempts
+
+A room number can be guessed, so entering is protected in two ways.
+
+**The limit of attempts** always works and in every room, also without a PIN. After 5 wrong room numbers or PINs the user
+waits for 1 hour. The mistakes are counted together for all rooms and ways to enter: the number in the menu, a link, a
+button. During the pause only the invitation link of a room with a PIN lets in: it carries a secret key. A right number
+does not use an attempt, but does not reset the earlier mistakes either.
+
+**The PIN** of 4 to 8 digits is set, changed and removed by the owner in the settings of the room. It is **off** by
+default: the administrator of the bot turns it on.
+
+| How a room with a PIN is entered | Is the PIN needed |
+|--|--|
+| by the room number | yes |
+| by the invitation link, the QR code, the button of the card in a group | no: the link has a secret key |
+| by a link given before the PIN was set or changed | yes |
+
+- Where the owner takes the link or the QR code, or posts the card, the bot warns that they let people in automatically
+  and should not be posted in public. Rooms without a PIN have the warning too.
+- A new PIN brings a new key: if the link got to the wrong people, change the PIN and share the new link. The cards in
+  groups are updated by themselves. Those who are in the room already stay in it.
+- Only the owner sees the PIN. It is stored encrypted, as the addresses are; it is not in the logs or in the admin panel.
+- "Play again" takes the PIN to the new room when the feature is on.
+
+The administrator sets all this for the whole bot in the [admin panel](#administration): "Settings" → "Entering rooms".
+
+| Setting | Default | Allowed |
+|--|--|--|
+| Owners may set a PIN | off | |
+| Wrong attempts before the pause | 5 | 3–100 |
+| Pause, minutes | 60 | 1–10080 (a week) |
+
+When PINs are turned off, the ones already set keep working, so that no room opens by itself: its owner can only remove
+the PIN. The panel exists in webhook mode only, but the settings saved in it work in polling mode too. If it was never
+opened, the defaults are used.
+
 ### Profile
 
 - **First and last name**
@@ -93,6 +130,7 @@ Address and phone number are encrypted in the database with Fernet.
     - **Delivery mode** — until the draw
     - **Take part in the draw / Only organize** — until the draw
     - **Gift day** — the day the gifts are given, not before the draw
+    - **PIN code** — before the draw, if [the administrator allows it](#protection-of-a-room-the-pin-and-the-limit-of-attempts)
     - **Hand the room over** to another player
     - **Delete the room**
 
@@ -615,7 +653,9 @@ Bot commands for administrators (for everyone else they do not exist):
   cannot be blocked). The donations are listed and can be refunded.
   Charts show the new users, new rooms and draws by day. The log keeps what administrators did (draws, rooms,
   blocks, broadcasts, refunds, settings): who, when and with what.
-  In the settings an administrator chooses after how many days old addresses and phones are deleted; `0`, the
+  In the settings an administrator allows PINs, sets the
+  [limit of attempts to enter](#protection-of-a-room-the-pin-and-the-limit-of-attempts) and chooses after how many days
+  old addresses and phones are deleted; `0`, the
   default, means never. Every night (04:00 of the server's time zone) they are deleted for the users who are in no
   open room, whose last game ended and who last changed them longer ago than that; the users are told, their
   names and wishes stay.
@@ -700,6 +740,14 @@ An API for other services is only planned: [docs/api-plan.ru.md](docs/api-plan.r
 ---
 
 ## Changelog
+
+**Unreleased**
+* The PIN of a room: the owner sets it in the settings when the administrator has turned the feature on. The invitation
+  link lets in without the PIN.
+* Next to the link, the QR code and the card for a group the bot warns that they let people in automatically.
+* A limit of attempts to enter any room: after 5 wrong numbers or PINs, a pause of 1 hour. The administrator changes
+  both in the admin panel. Before, room numbers could be guessed without a limit.
+* Upgrading: a migration adds two columns; the links given before keep working.
 
 **v 0.9.3**
 * Metrics for Prometheus and `/health` with the reason of a failure in both modes, turned on with `METRICS_ENABLED`;

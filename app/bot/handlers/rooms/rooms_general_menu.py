@@ -47,10 +47,11 @@ async def invitation_qr(callback: types.CallbackQuery,
     room = await RoomRepo(session).get(room_number)
     if room.is_closed:
         return await show_room_menu(callback, session, lang, room_number)
-    url = invitation_url(room_number)
+    url = invitation_url(room_number, room.join_key)
+    texts = lang.messages.rooms_menu.main
     await callback.message.answer_photo(
         photo=types.BufferedInputFile(qr_png(url), filename=f'room_{room_number}.png'),
-        caption=format_html(lang.messages.rooms_menu.main.qr_caption, room_name=room.name, url=url))
+        caption=f'{format_html(texts.qr_caption, room_name=room.name, url=url)}\n\n{texts.share_warning}')
 
 
 @router.callback_query(room_action('group'), RoomAccess('owner'))

@@ -68,6 +68,8 @@ class MessagesProfileMenu(BaseModel):
 class MessagesRoomsMenuMain(BaseModel):
     text_control_room: str
     text_control_room_url: str
+    share_warning: str
+    text_control_room_pin: str
     text_control_room_not_scheduler: str
     text_control_room_scheduler: str
     delivery_mail_line: str
@@ -168,6 +170,15 @@ class MessagesRoomsMenuSettingsMenu(BaseModel):
     owner_now_organizes: str
 
 
+class MessagesRoomsMenuRoomPin(BaseModel):
+    current: str
+    ask: str
+    format_error: str
+    done: str
+    removed: str
+    disabled: str
+
+
 class MessagesRoomsMenuCreateNewRoom(BaseModel):
     limit: str
     create_new_room_first_msg: str
@@ -222,6 +233,10 @@ class MessagesRoomsMenuSubscribe(BaseModel):
     subscribe_third_msg: str
     subscribe_third_msg_in_person: str
     room_invitation: str
+    room_invitation_pin: str
+    pin_ask: str
+    pin_wrong: str
+    too_many_attempts: str
     invited_from_room_menu: str
 
 
@@ -246,6 +261,7 @@ class MessagesRoomsMenu(BaseModel):
     group_card: MessagesRoomsMenuGroupCard
     play_again: MessagesRoomsMenuPlayAgain
     settings_menu: MessagesRoomsMenuSettingsMenu
+    room_pin: MessagesRoomsMenuRoomPin
     create_new_room: MessagesRoomsMenuCreateNewRoom
     delete_room: MessagesRoomsMenuDeleteRoom
     members: MessagesRoomsMenuMembers
@@ -437,6 +453,9 @@ class ButtonsRoomMenuConfigMenu(BaseModel):
     room_change_delivery: str
     room_exchange_date: str
     room_exchange_date_remove: str
+    room_pin: str
+    pin_change: str
+    pin_remove: str
     room_delete: str
     owner_plays_on: str
     owner_plays_off: str

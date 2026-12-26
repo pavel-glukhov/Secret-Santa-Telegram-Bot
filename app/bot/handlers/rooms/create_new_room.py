@@ -157,7 +157,8 @@ async def _create(message: types.Message,
                       format_html(texts.create_new_room_forth_msg, room_name=room.name, room_number=room.number))
     await state.clear()
 
-    await message.answer(text=format_html(texts.join_room_url, url=invitation_url(room.number)))
+    await message.answer(text=f'{format_html(texts.join_room_url, url=invitation_url(room.number))}\n\n'
+                              f'{lang.messages.rooms_menu.main.share_warning}')
     if not room.owner_plays:
         next_step = texts.create_new_room_additional_msg_organizer
     elif room.gifts_are_sent:
