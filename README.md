@@ -211,7 +211,13 @@ docker compose version
 
 ### Configuration
 
-Create `.env` from `.env.example` and fill it in (see the table below). The encryption key:
+The easiest way is the setup page: open the file [docs/setup/index.html](docs/setup/index.html) in a browser. It asks a
+few questions and gives a finished `.env` with new passwords and a key, `backup.json` for the copies in a cloud, the
+commands for your system and a list of what to check after the start. It can also open the `.env` of a bot that is
+already running and change it; the key and the passwords stay. The page works from the file, without the internet, and
+sends nothing anywhere.
+
+By hand: create `.env` from `.env.example` and fill it in (see the table below). The encryption key:
 
 ```bash
 python manage.py generate_key                                        # with the dependencies installed
@@ -735,11 +741,16 @@ A new text of the bot goes into the four dictionaries `app/bot/languages/dicts/*
 `python scripts/translations.py` writes the schema. The texts of the admin panel are in
 `app/web/admin_app/texts/*.json`.
 
-An API for other services is only planned: [docs/api-plan.ru.md](docs/api-plan.ru.md) (in Russian).
+After a change of `.env.example` or of the table of variables in the README, `python scripts/setup_page.py` copies them
+into the setup page.
 
 ---
 
 ## Changelog
+
+**Unreleased**
+* A setup page, `docs/setup/index.html`: it makes `.env` and `backup.json` and gives the commands to start and check the
+  bot. It opens an existing `.env` too.
 
 **v 0.10.0**
 * The PIN of a room: the owner sets it in the settings when the administrator has turned the feature on. The invitation

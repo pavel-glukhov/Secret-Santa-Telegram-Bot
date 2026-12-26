@@ -1,0 +1,1453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- the page works with the bot token and passwords: no request of any kind may leave it -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Secret Santa bot: setup</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #edf3f1; --card: #ffffff; --field: #f4f8f6; --line: #cddad5; --text: #15302a; --hint: #56706a;
+    --main: #1d5f4c; --main-text: #ffffff; --alert: #b3262e; --soft: #dcebe5; --link: #14614c;
+    --file: #10251f; --file-text: #c9ddd5; --file-hint: #86a298; --file-value: #f3c97a; --file-line: #28443b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0c1613; --card: #14231f; --field: #1b2e28; --line: #2c453d; --text: #e2eeea; --hint: #93aba3;
+      --main: #58b698; --main-text: #0a1a15; --alert: #ff8f8f; --soft: #1e382f; --link: #7fd0b5;
+      --file: #0a1210; --file-line: #24392f;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, "Segoe UI", sans-serif; }
+  [hidden] { display: none !important; }
+  a { color: var(--link); }
+  code, pre, .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace; }
+  code { font-size: .9em; background: var(--soft); border-radius: 4px; padding: .1em .35em; overflow-wrap: anywhere; }
+  header, .page { max-width: 1240px; margin: 0 auto; padding: 0 24px; }
+  header { padding-top: 36px; padding-bottom: 28px; display: flex; gap: 24px; justify-content: space-between; align-items: flex-start; }
+  h1 { font-size: 34px; line-height: 1.15; margin: 0 0 10px; letter-spacing: -.02em; text-wrap: balance; }
+  header p { margin: 0; max-width: 62ch; color: var(--hint); }
+  .langs { display: flex; gap: 4px; flex: none; }
+  .langs button { border: 0; background: none; color: var(--hint); font: inherit; padding: 6px 10px; border-radius: 8px; cursor: pointer; }
+  .langs button[aria-pressed="true"] { background: var(--soft); color: var(--text); font-weight: 600; }
+  .page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 460px); gap: 0 28px; align-items: start; padding-bottom: 64px; }
+  .step { background: var(--card); border-radius: 14px; padding: 24px 26px 26px; margin-bottom: 18px; }
+  h2 { font-size: 21px; line-height: 1.25; margin: 0 0 6px; display: flex; gap: 12px; align-items: baseline; }
+  h2 .num { color: var(--alert); font-variant-numeric: tabular-nums; }
+  h3 { font-size: 16px; margin: 22px 0 6px; }
+  .step p { margin: 0 0 14px; max-width: 66ch; }
+  .hint { color: var(--hint); font-size: 14px; margin: 4px 0 0; }
+  .field { margin-top: 18px; }
+  .field > label { display: block; font-weight: 600; margin-bottom: 5px; }
+  input[type="text"], input[type="password"], textarea {
+    width: 100%; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--text);
+    font: 15px/1.4 ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace; padding: 10px 12px;
+  }
+  textarea { min-height: 84px; resize: vertical; }
+  .bad input, .bad textarea { border-color: var(--alert); }
+  .error { color: var(--alert); font-size: 14px; margin: 5px 0 0; }
+  :focus-visible { outline: 3px solid var(--main); outline-offset: 2px; }
+  fieldset { border: 0; padding: 0; margin: 18px 0 0; min-width: 0; }
+  legend { font-weight: 600; padding: 0; margin-bottom: 7px; }
+  .choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+  .choice { display: flex; align-items: flex-start; gap: 10px; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; cursor: pointer; }
+  .choices.pairs { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .choice:has(input:checked) { border-color: var(--main); background: var(--soft); }
+  .choice input { margin: 4px 0 0; accent-color: var(--main); flex: none; }
+  .choice b { display: block; }
+  .choice span span { font-size: 14px; color: var(--hint); }
+  details { margin-top: 18px; }
+  summary { cursor: pointer; color: var(--link); font-weight: 600; }
+  .note { border-radius: 10px; background: var(--soft); padding: 12px 14px; margin: 16px 0 0; font-size: 15px; }
+  .button {
+    border: 0; border-radius: 9px; background: var(--main); color: var(--main-text); font: inherit; font-weight: 600;
+    padding: 10px 16px; cursor: pointer;
+  }
+  .button.second { background: var(--soft); color: var(--text); }
+  .command { position: relative; margin: 8px 0 4px; }
+  .command pre {
+    margin: 0; background: var(--file); color: var(--file-text); border-radius: 9px; padding: 12px 104px 12px 14px;
+    font-size: 14px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  .command button {
+    position: absolute; top: 7px; right: 7px; border: 0; border-radius: 6px; background: var(--file-line);
+    color: var(--file-text); font: inherit; font-size: 13px; padding: 5px 9px; cursor: pointer;
+  }
+  .checks { list-style: none; margin: 18px 0 0; padding: 0; }
+  .checks > li { border-top: 1px solid var(--line); padding: 14px 0; }
+  .checks label { display: flex; gap: 11px; font-weight: 600; cursor: pointer; }
+  .checks label input { width: 19px; height: 19px; margin: 3px 0 0; accent-color: var(--main); flex: none; }
+  .checks .body { margin-left: 30px; }
+  .checks .body p { margin: 5px 0 0; }
+  .checks details { margin-top: 8px; font-size: 15px; }
+  .checks details summary { font-weight: 400; }
+  main, .steps-after { grid-column: 1; }
+  aside { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 18px; background: var(--file); color: var(--file-text); border-radius: 14px; overflow: hidden; }
+  aside .top { padding: 16px 18px 14px; }
+  aside .status { margin: 0 0 12px; font-size: 15px; }
+  aside .status button { border: 0; background: none; color: var(--file-value); font: inherit; padding: 0; text-decoration: underline; cursor: pointer; }
+  aside .row { display: flex; flex-wrap: wrap; gap: 8px; }
+  aside .button { background: var(--file-value); color: #1c1503; }
+  aside .button.second { background: var(--file-line); color: var(--file-text); }
+  aside .tabs { display: flex; gap: 2px; padding: 0 12px; border-bottom: 1px solid var(--file-line); }
+  aside .tabs button { border: 0; background: none; color: var(--file-hint); font: 14px ui-monospace, "Cascadia Mono", Consolas, monospace; padding: 9px 8px; cursor: pointer; border-bottom: 2px solid transparent; }
+  aside .tabs button[aria-selected="true"] { color: var(--file-text); border-color: var(--file-value); }
+  aside pre { margin: 0; padding: 14px 18px 20px; max-height: calc(100vh - 210px); min-height: 200px; overflow: auto; font-size: 13px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+  aside .comment { color: var(--file-hint); }
+  aside .value { color: var(--file-value); }
+  aside .missing { color: #ffa3a3; }
+  @media (max-width: 940px) {
+    .page { grid-template-columns: minmax(0, 1fr); padding: 0 14px 40px; }
+    header { padding: 24px 14px 20px; }
+    h1 { font-size: 27px; }
+    .step { padding: 20px 16px; }
+    aside { grid-column: 1; grid-row: 2; position: static; margin-bottom: 18px; }
+    aside pre { max-height: 340px; }
+    .checks .body { margin-left: 0; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1 data-t="title"></h1>
+    <p data-t="intro"></p>
+  </div>
+  <div class="langs" role="group" aria-label="Language">
+    <button type="button" data-lang="ru">RU</button>
+    <button type="button" data-lang="eng">EN</button>
+  </div>
+</header>
+
+<div class="page">
+  <main>
+    <section class="step">
+      <h2><span class="num">1</span><span data-t="s1"></span></h2>
+      <fieldset>
+        <legend data-t="os"></legend>
+        <div class="choices">
+          <label class="choice"><input type="radio" name="os" value="windows"><span><b>Windows</b><span data-t="os_windows"></span></span></label>
+          <label class="choice"><input type="radio" name="os" value="linux"><span><b>Linux</b><span data-t="os_linux"></span></span></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend data-t="mode"></legend>
+        <div class="choices">
+          <label class="choice"><input type="radio" name="mode" value="polling"><span><b data-t="mode_polling"></b><span data-t="mode_polling_text"></span></span></label>
+          <label class="choice"><input type="radio" name="mode" value="webhook"><span><b data-t="mode_webhook"></b><span data-t="mode_webhook_text"></span></span></label>
+        </div>
+      </fieldset>
+      <details id="import">
+        <summary data-t="import"></summary>
+        <p class="hint" data-t="import_text"></p>
+        <div class="field">
+          <label for="import-file" data-t="import_file"></label>
+          <input type="file" id="import-file">
+        </div>
+        <div class="field">
+          <label for="import-text" data-t="import_paste"></label>
+          <textarea id="import-text" spellcheck="false" autocomplete="off"></textarea>
+        </div>
+      </details>
+      <p class="note" id="imported" role="status" hidden></p>
+    </section>
+
+    <section class="step">
+      <h2><span class="num">2</span><span data-t="s2"></span></h2>
+      <p class="hint" data-t="s2_text"></p>
+      <div data-field="TELEGRAM_TOKEN" data-secret></div>
+      <div data-field="TELEGRAM_LOGIN"></div>
+      <div data-field="SUPPORT_ACCOUNT"></div>
+      <div data-field="TELEGRAM_CHAT_ID"></div>
+      <div id="webhook-fields">
+        <div data-field="DOMAIN_NAME"></div>
+        <div data-field="EMAIL"></div>
+      </div>
+    </section>
+
+    <section class="step">
+      <h2><span class="num">3</span><span data-t="s3"></span></h2>
+      <p class="hint" data-t="s3_text"></p>
+      <div data-field="BACKUP_ROOT"></div>
+      <div data-field="BACKUP_KEEP_DAYS"></div>
+      <fieldset>
+        <legend data-t="copy"></legend>
+        <div class="choices pairs">
+          <label class="choice"><input type="radio" name="copy" value="none"><span><b data-t="copy_none"></b><span data-t="copy_none_text"></span></span></label>
+          <label class="choice"><input type="radio" name="copy" value="google"><span><b data-t="copy_google"></b><span data-t="copy_google_text"></span></span></label>
+          <label class="choice"><input type="radio" name="copy" value="workspace"><span><b data-t="copy_workspace"></b><span data-t="copy_workspace_text"></span></span></label>
+          <label class="choice"><input type="radio" name="copy" value="rclone"><span><b data-t="copy_rclone"></b><span data-t="copy_rclone_text"></span></span></label>
+        </div>
+      </fieldset>
+      <div data-copy="google">
+        <p class="hint" data-t="google_text"></p>
+        <div data-field="client_id"></div>
+        <div data-field="client_secret" data-secret></div>
+        <div id="authorize"></div>
+        <div data-field="google_token" data-area></div>
+      </div>
+      <div data-copy="workspace">
+        <p class="hint" data-t="workspace_text"></p>
+        <div data-field="shared_drive"></div>
+      </div>
+      <div data-copy="rclone">
+        <p class="hint" data-t="rclone_text"></p>
+        <div data-field="remote"></div>
+      </div>
+      <details>
+        <summary data-t="more"></summary>
+        <p class="hint" data-t="more_text"></p>
+        <div id="more"></div>
+      </details>
+    </section>
+  </main>
+
+  <aside aria-labelledby="files-title">
+    <div class="top">
+      <h2 id="files-title" data-t="files"></h2>
+      <p class="status" id="status" role="status"></p>
+      <div class="row">
+        <button type="button" class="button" data-download="env"></button>
+        <button type="button" class="button" data-download="backup"></button>
+        <button type="button" class="button second" id="copy-file" data-t="copy_button"></button>
+        <button type="button" class="button second" id="reveal" aria-pressed="false"></button>
+      </div>
+    </div>
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" data-file="env" aria-controls="file">.env</button>
+      <button type="button" role="tab" data-file="backup" aria-controls="file">backup.json</button>
+    </div>
+    <pre id="file" role="tabpanel" tabindex="0"></pre>
+  </aside>
+
+  <div class="steps-after">
+    <section class="step">
+      <h2><span class="num">4</span><span data-t="s4"></span></h2>
+      <p class="hint" data-t="s4_text"></p>
+      <div id="commands"></div>
+    </section>
+    <section class="step">
+      <h2><span class="num">5</span><span data-t="s5"></span></h2>
+      <p class="hint" data-t="s5_text"></p>
+      <ul class="checks" id="checks"></ul>
+      <p class="hint" data-t="after"></p>
+    </section>
+  </div>
+</div>
+
+<!-- .env.example and the descriptions of the README: written by scripts/setup_page.py, do not edit -->
+<script type="application/json" id="data">{
+ "env": "# --- SECURITY ---\n# Base64-encoded 32-byte key. Generate using: python manage.py generate_key\nENCRYPT_SECRET_KEY=\n\n# --- TELEGRAM BOT SETTINGS ---\n# Bot token provided by @BotFather\nTELEGRAM_TOKEN=\n# Bot username (e.g., bot_login_name)\nTELEGRAM_LOGIN=bot_login_name\n# Support contact displayed on the 'About' page\nSUPPORT_ACCOUNT=my_telegram_account\n# Administrator chat: alerts on CRITICAL errors of the bot (e.g. it cannot start)\n# and on failed backups. Leave empty to turn the alerts off.\nTELEGRAM_CHAT_ID=999999999\n# true: the bot works in Telegram's test environment\nTELEGRAM_TEST_SERVER=false\n# address of another Bot API server, e.g. http://bot-api:8081 (a Bot API server of your own); empty: api.telegram.org\nTELEGRAM_API_SERVER=\n# --- ROOM CONFIGURATION ---\n# Length of the generated room ID. Allowed values: 5, 6, 7, 8\nROOM_NUMBER_LENGTH=6\n# Maximum number of rooms a single user can create\nUSER_ROOMS_LIMIT=3\n\n# --- DATABASE (PostgreSQL) ---\n# Use 'db' if running inside Docker (matches the service name in docker-compose)\n# Use 'localhost' if running the app locally outside of Docker\nDATABASE_NAME=\nDATABASE_USER=\nDATABASE_PASSWORD=\nDATABASE_PORT=5432\nDATABASE_HOST=db\n# Number of permanent connections in the pool\nPOOL_SIZE=5\n# Maximum number of additional temporary connections allowed\nMAX_OVERFLOW=10\n\n# --- REDIS ---\n# Hostname 'redis' refers to the Docker service name defined in docker-compose\nREDIS_DB=0\nREDIS_HOST=redis\nREDIS_PORT=6379\n# required in Docker\nREDIS_PASSWORD=\n# the Redis container: log level (debug, verbose, notice, warning) and the memory limit\n#REDIS_LOGLEVEL=warning\n#REDIS_MAXMEM=300mb\n\n# --- WEBHOOK & SSL (Certbot) ---\n# Domain name for webhook setup (exclude http/https)\nDOMAIN_NAME=example.com\n# Optional secret Telegram sends with every webhook request (1-256 chars: A-Z a-z 0-9 _ -).\n# Generate e.g. with: python -c \"import secrets; print(secrets.token_urlsafe(32))\"\nWEBHOOK_SECRET=\n# Email address for SSL certificates (required for webhook mode)\nEMAIL=example@mail.com\n\n# --- LOGS AND MONITORING ---\n# DEBUG, INFO, WARNING, ERROR\nLOG_LEVEL=INFO\n# json: one line of JSON for a record (Loki); text: easier to read in a terminal\nLOG_FORMAT=json\n# true: /metrics for Prometheus and /health on METRICS_PORT, inside the network of Docker only\nMETRICS_ENABLED=false\nMETRICS_PORT=9464\n\n# --- SYSTEM SETTINGS ---\n# Default server timezone\nSERVER_TIMEZONE=Asia/Almaty\n# The folder of this computer for the backups, e.g. /var/backups/secret-santa-bot or D:/backups/santa.\n# Google Drive, rclone, the time: config/backup/backup.json, see \"Backups\" in README.md\nBACKUP_ROOT=./backups\n# a second folder, for example on another disk (used by a destination with \"path\": \"/backups_extra\")\nBACKUP_EXTRA_ROOT=\n# days the backups are kept (0: forever), a destination may have its own number\nBACKUP_KEEP_DAYS=7\n# compose file used by docker compose (docker-compose.yaml when empty)\n#COMPOSE_FILE=docker-compose_long_polling.yaml\n",
+ "variables": {
+  "ENCRYPT_SECRET_KEY": {
+   "eng": {
+    "group": "Security",
+    "text": "Base64-encoded 32-byte key for data encryption",
+    "note": "Required. `python manage.py generate_key`"
+   },
+   "ru": {
+    "group": "Безопасность",
+    "text": "Base64-кодированный 32-байтовый ключ шифрования данных",
+    "note": "Обязательна. `python manage.py generate_key`"
+   }
+  },
+  "TELEGRAM_TOKEN": {
+   "eng": {
+    "group": "Telegram Bot",
+    "text": "Bot token from @BotFather",
+    "note": "Required"
+   },
+   "ru": {
+    "group": "Telegram-бот",
+    "text": "Токен бота от @BotFather",
+    "note": "Обязательна"
+   }
+  },
+  "TELEGRAM_LOGIN": {
+   "eng": {
+    "group": "Telegram Bot",
+    "text": "Bot username without `@`",
+    "note": "Example: `my_bot_name`"
+   },
+   "ru": {
+    "group": "Telegram-бот",
+    "text": "Username бота без `@`",
+    "note": "Пример: `my_bot_name`"
+   }
+  },
+  "TELEGRAM_CHAT_ID": {
+   "eng": {
+    "group": "Telegram Bot",
+    "text": "Administrator's chat ID",
+    "note": "Alerts on CRITICAL errors and failed backups; empty turns them off. This user can also use the admin commands. The administrator must have started the bot. Example: `999999999`"
+   },
+   "ru": {
+    "group": "Telegram-бот",
+    "text": "Chat ID администратора",
+    "note": "Алерты о критических ошибках и неудачных бэкапах; пусто — алерты выключены. Этот пользователь также может пользоваться командами администратора. Администратор должен запустить бота (/start). Пример: `999999999`"
+   }
+  },
+  "SUPPORT_ACCOUNT": {
+   "eng": {
+    "group": "Telegram Bot",
+    "text": "Support contact (Telegram username)",
+    "note": "Shown on the About page"
+   },
+   "ru": {
+    "group": "Telegram-бот",
+    "text": "Контакт поддержки (Telegram)",
+    "note": "Показывается на странице «Об игре»"
+   }
+  },
+  "TELEGRAM_TEST_SERVER": {
+   "eng": {
+    "group": "Telegram Bot",
+    "text": "`true`: the bot works in [Telegram's test environment](https://core.telegram.org/bots/webapps#testing-mini-apps)",
+    "note": "It has accounts and bots of its own: a token of a test bot is needed"
+   },
+   "ru": {
+    "group": "Telegram-бот",
+    "text": "`true` — бот работает в [тестовой среде Telegram](https://core.telegram.org/bots/webapps#testing-mini-apps)",
+    "note": "Там отдельные аккаунты и боты: нужен токен тестового бота"
+   }
+  },
+  "TELEGRAM_API_SERVER": {
+   "eng": {
+    "group": "Telegram Bot",
+    "text": "Address of another Bot API server",
+    "note": "Empty: `https://api.telegram.org`. Example for [a server of your own](https://github.com/tdlib/telegram-bot-api): `http://bot-api:8081`; in Docker `localhost` is the container itself"
+   },
+   "ru": {
+    "group": "Telegram-бот",
+    "text": "Адрес другого сервера Bot API",
+    "note": "Пусто — `https://api.telegram.org`. Пример для [своего сервера](https://github.com/tdlib/telegram-bot-api): `http://bot-api:8081`; в Docker `localhost` — это сам контейнер"
+   }
+  },
+  "ROOM_NUMBER_LENGTH": {
+   "eng": {
+    "group": "Rooms",
+    "text": "Length of the room number",
+    "note": "Allowed: `5–8`"
+   },
+   "ru": {
+    "group": "Комнаты",
+    "text": "Длина номера комнаты",
+    "note": "Допустимо: `5–8`"
+   }
+  },
+  "USER_ROOMS_LIMIT": {
+   "eng": {
+    "group": "Rooms",
+    "text": "Maximum open rooms per user",
+    "note": ""
+   },
+   "ru": {
+    "group": "Комнаты",
+    "text": "Максимум открытых комнат на пользователя",
+    "note": ""
+   }
+  },
+  "DATABASE_NAME": {
+   "eng": {
+    "group": "PostgreSQL",
+    "text": "Database name",
+    "note": ""
+   },
+   "ru": {
+    "group": "PostgreSQL",
+    "text": "Имя базы данных",
+    "note": ""
+   }
+  },
+  "DATABASE_USER": {
+   "eng": {
+    "group": "PostgreSQL",
+    "text": "Database user",
+    "note": ""
+   },
+   "ru": {
+    "group": "PostgreSQL",
+    "text": "Пользователь БД",
+    "note": ""
+   }
+  },
+  "DATABASE_PASSWORD": {
+   "eng": {
+    "group": "PostgreSQL",
+    "text": "Database password",
+    "note": "⚠️ keep secret"
+   },
+   "ru": {
+    "group": "PostgreSQL",
+    "text": "Пароль БД",
+    "note": "⚠️ хранить в секрете"
+   }
+  },
+  "DATABASE_HOST": {
+   "eng": {
+    "group": "PostgreSQL",
+    "text": "Database host",
+    "note": "`db` for Docker, `localhost` locally"
+   },
+   "ru": {
+    "group": "PostgreSQL",
+    "text": "Хост БД",
+    "note": "`db` — Docker, `localhost` — локально"
+   }
+  },
+  "DATABASE_PORT": {
+   "eng": {
+    "group": "PostgreSQL",
+    "text": "PostgreSQL port",
+    "note": ""
+   },
+   "ru": {
+    "group": "PostgreSQL",
+    "text": "Порт PostgreSQL",
+    "note": ""
+   }
+  },
+  "POOL_SIZE": {
+   "eng": {
+    "group": "PostgreSQL",
+    "text": "Persistent DB connections",
+    "note": ""
+   },
+   "ru": {
+    "group": "PostgreSQL",
+    "text": "Постоянных соединений в пуле",
+    "note": ""
+   }
+  },
+  "MAX_OVERFLOW": {
+   "eng": {
+    "group": "PostgreSQL",
+    "text": "Temporary connections beyond the pool",
+    "note": ""
+   },
+   "ru": {
+    "group": "PostgreSQL",
+    "text": "Временных соединений сверх пула",
+    "note": ""
+   }
+  },
+  "REDIS_HOST": {
+   "eng": {
+    "group": "Redis",
+    "text": "Redis host",
+    "note": "`redis` for Docker, `localhost` locally"
+   },
+   "ru": {
+    "group": "Redis",
+    "text": "Хост Redis",
+    "note": "`redis` — Docker, `localhost` — локально"
+   }
+  },
+  "REDIS_PORT": {
+   "eng": {
+    "group": "Redis",
+    "text": "Redis port",
+    "note": ""
+   },
+   "ru": {
+    "group": "Redis",
+    "text": "Порт Redis",
+    "note": ""
+   }
+  },
+  "REDIS_DB": {
+   "eng": {
+    "group": "Redis",
+    "text": "Redis database index",
+    "note": ""
+   },
+   "ru": {
+    "group": "Redis",
+    "text": "Номер базы Redis",
+    "note": ""
+   }
+  },
+  "REDIS_PASSWORD": {
+   "eng": {
+    "group": "Redis",
+    "text": "Redis password",
+    "note": "Required in Docker: the Redis container does not start without it"
+   },
+   "ru": {
+    "group": "Redis",
+    "text": "Пароль Redis",
+    "note": "Обязательна в Docker: без пароля контейнер Redis не запустится"
+   }
+  },
+  "REDIS_LOGLEVEL": {
+   "eng": {
+    "group": "Redis",
+    "text": "Log level of the Redis container",
+    "note": "`debug`, `verbose`, `notice`, `warning`"
+   },
+   "ru": {
+    "group": "Redis",
+    "text": "Уровень логов контейнера Redis",
+    "note": "`debug`, `verbose`, `notice`, `warning`"
+   }
+  },
+  "REDIS_MAXMEM": {
+   "eng": {
+    "group": "Redis",
+    "text": "Memory limit of the Redis container",
+    "note": "When it is reached, Redis refuses to write, it does not delete the draws"
+   },
+   "ru": {
+    "group": "Redis",
+    "text": "Предел памяти контейнера Redis",
+    "note": "При нехватке Redis отказывает в записи, но не удаляет жеребьёвки"
+   }
+  },
+  "DOMAIN_NAME": {
+   "eng": {
+    "group": "Webhook & HTTPS",
+    "text": "Domain for the webhook (no http/https)",
+    "note": "Required for webhook"
+   },
+   "ru": {
+    "group": "Webhook и HTTPS",
+    "text": "Домен для webhook (без http/https)",
+    "note": "Обязательна для webhook"
+   }
+  },
+  "WEBHOOK_SECRET": {
+   "eng": {
+    "group": "Webhook & HTTPS",
+    "text": "Secret Telegram sends with every webhook request",
+    "note": "Optional. 1–256 chars `A-Z a-z 0-9 _ -`; requests without it are rejected when set"
+   },
+   "ru": {
+    "group": "Webhook и HTTPS",
+    "text": "Секрет, который Telegram передаёт с каждым запросом webhook",
+    "note": "Необязательна. 1–256 символов `A-Z a-z 0-9 _ -`; если задана, запросы без неё отклоняются"
+   }
+  },
+  "EMAIL": {
+   "eng": {
+    "group": "Webhook & HTTPS",
+    "text": "Email for SSL certificates",
+    "note": "Required for webhook"
+   },
+   "ru": {
+    "group": "Webhook и HTTPS",
+    "text": "Email для SSL-сертификатов",
+    "note": "Обязательна для webhook"
+   }
+  },
+  "LOG_LEVEL": {
+   "eng": {
+    "group": "Logs and monitoring",
+    "text": "Log level of the bot",
+    "note": "`DEBUG`, `INFO`, `WARNING`, `ERROR`"
+   },
+   "ru": {
+    "group": "Логи и мониторинг",
+    "text": "Уровень логов бота",
+    "note": "`DEBUG`, `INFO`, `WARNING`, `ERROR`"
+   }
+  },
+  "LOG_FORMAT": {
+   "eng": {
+    "group": "Logs and monitoring",
+    "text": "`json` or `text`",
+    "note": "`text` is easier to read in a terminal"
+   },
+   "ru": {
+    "group": "Логи и мониторинг",
+    "text": "`json` или `text`",
+    "note": "`text` удобнее читать в терминале"
+   }
+  },
+  "METRICS_ENABLED": {
+   "eng": {
+    "group": "Logs and monitoring",
+    "text": "`true` turns on `/metrics` and `/health` for the monitoring",
+    "note": ""
+   },
+   "ru": {
+    "group": "Логи и мониторинг",
+    "text": "`true` — включить `/metrics` и `/health` для мониторинга",
+    "note": ""
+   }
+  },
+  "METRICS_PORT": {
+   "eng": {
+    "group": "Logs and monitoring",
+    "text": "Their port inside the Docker network",
+    "note": ""
+   },
+   "ru": {
+    "group": "Логи и мониторинг",
+    "text": "Их порт внутри сети Docker",
+    "note": ""
+   }
+  },
+  "SERVER_TIMEZONE": {
+   "eng": {
+    "group": "System",
+    "text": "Server time zone",
+    "note": "Example: `Asia/Almaty`"
+   },
+   "ru": {
+    "group": "Система",
+    "text": "Часовой пояс сервера",
+    "note": "Пример: `Asia/Almaty`"
+   }
+  },
+  "BACKUP_ROOT": {
+   "eng": {
+    "group": "System",
+    "text": "Folder of this computer for the backups",
+    "note": "Example: `D:/backups/santa`"
+   },
+   "ru": {
+    "group": "Система",
+    "text": "Папка на этом компьютере для бэкапов",
+    "note": "Пример: `D:/backups/santa`"
+   }
+  },
+  "BACKUP_EXTRA_ROOT": {
+   "eng": {
+    "group": "System",
+    "text": "A second folder for the backups",
+    "note": ""
+   },
+   "ru": {
+    "group": "Система",
+    "text": "Вторая папка для бэкапов",
+    "note": ""
+   }
+  },
+  "BACKUP_KEEP_DAYS": {
+   "eng": {
+    "group": "System",
+    "text": "Days the backups are kept, `0`: forever",
+    "note": ""
+   },
+   "ru": {
+    "group": "Система",
+    "text": "Сколько дней хранить бэкапы, `0` — всегда",
+    "note": ""
+   }
+  },
+  "COMPOSE_FILE": {
+   "eng": {
+    "group": "System",
+    "text": "Compose file used by `docker compose`",
+    "note": "e.g. `docker-compose_long_polling.yaml` for polling"
+   },
+   "ru": {
+    "group": "Система",
+    "text": "Compose-файл для `docker compose`",
+    "note": "Например, `docker-compose_long_polling.yaml` для polling"
+   }
+  }
+ }
+}</script>
+
+<script id="texts">
+"use strict";
+const TEXTS = {
+  ru: {
+    title: "Запуск бота «Тайный Санта»",
+    intro: "Ответьте на вопросы, и страница соберёт файл `.env` и команды для вашего компьютера. Пароли и ключ шифрования она создаст сама. Всё остаётся в этой вкладке: отправлять данные странице запрещено, после закрытия они исчезнут.",
+    s1: "Где будет работать бот",
+    os: "Система",
+    os_windows: "Docker Desktop, команды для PowerShell",
+    os_linux: "сервер или компьютер, команды для терминала",
+    mode: "Есть ли у вас домен, который указывает на этот компьютер?",
+    mode_polling: "Нет домена",
+    mode_polling_text: "Режим polling: самый простой, открывать порты не нужно. Админки в Telegram не будет, команды администратора работают.",
+    mode_webhook: "Есть домен",
+    mode_webhook_text: "Режим webhook: нужны открытые порты 80 и 443. Доступна админка, сертификат HTTPS выпускается сам.",
+    import: "Бот уже запускался: открыть его .env",
+    import_text: "Обязательно начните с этого, если бот уже работал. С новым ключом шифрования сохранённые адреса и телефоны не прочитать, с новым паролем не откроется база. Ключ и пароли из файла останутся прежними.",
+    import_file: "Выберите файл .env",
+    import_paste: "или вставьте его содержимое",
+    import_done: "Прочитано настроек: {count}. Ключ и пароли прежние.",
+    import_no_key: "В этом файле нет `ENCRYPT_SECRET_KEY`. Если бот уже хранит адреса, найдите прежний ключ: новый к ним не подойдёт.",
+    import_dropped: "Боту больше не нужны, в новый файл не попадут: {names}.",
+    import_empty: "Настроек бота здесь нет. Нужен файл `.env` из папки бота.",
+    s2: "Бот в Telegram",
+    s2_text: "Бота создаёт [@BotFather](https://t.me/BotFather): отправьте ему `/newbot` и выберите имя.",
+    s3: "Бэкапы",
+    s3_text: "Базы копируются каждый день в 03:00. Копия на другом устройстве спасёт, если сломается этот компьютер.",
+    copy: "Куда ещё отправлять копии",
+    copy_none: "Никуда", copy_none_text: "Только папка на этом компьютере. Добавить место можно позже.",
+    copy_google: "Google Диск", copy_google_text: "Личный аккаунт.",
+    copy_workspace: "Google Workspace", copy_workspace_text: "Общий диск организации и сервисный аккаунт.",
+    copy_rclone: "Другое хранилище", copy_rclone_text: "S3, SFTP, WebDAV, Яндекс Диск и всё, что умеет rclone.",
+    google_text: "Установите [rclone](https://rclone.org/downloads/) на компьютер с браузером и создайте [свой client ID](https://rclone.org/drive/#making-your-own-client-id): с общим Google ограничивает скорость.",
+    workspace_text: "Создайте сервисный аккаунт в Google Cloud с включённым Drive API, добавьте его email на общий диск с ролью контент-менеджера. Скачанный ключ сохраните в папке бота как `config/backup/gdrive_key.json`.",
+    rclone_text: "Настройте хранилище командой `rclone config` и скопируйте полученный `rclone.conf` в папку бота: `config/backup/rclone.conf`.",
+    authorize: "Выполните на компьютере с браузером и войдите в аккаунт:",
+    more: "Дополнительные настройки",
+    more_text: "Уже заполнены, обычно менять их не нужно.",
+    files: "Ваши файлы",
+    ready: "Всё заполнено. Скачайте файл и переходите к шагу 4.",
+    ready_both: "Всё заполнено. Скачайте оба файла и переходите к шагу 4.",
+    left: "Осталось заполнить:",
+    download: "Скачать {name}",
+    copy_button: "Копировать", copied: "Скопировано", copy_failed: "Не вышло",
+    reveal: "Показать секреты", conceal: "Скрыть секреты",
+    s4: "Запустите",
+    s4_text: "Выполняйте команды по порядку в одном окне терминала.",
+    c_tools: "Проверьте, что установлены Docker и git",
+    c_tools_text: "Если команда не найдена, установите [Docker](https://docs.docker.com/get-started/get-docker/) или [git](https://git-scm.com/downloads). На Windows Docker Desktop должен быть запущен.",
+    c_clone: "Скачайте бота",
+    c_folder: "Перейдите в папку бота и обновите его",
+    c_folder_text: "Если бот лежит в другом месте, укажите свой путь.",
+    c_env: "Положите настройки на место",
+    c_env_windows: "Браузер сохраняет файл без точки в начале, команда возвращает правильное имя.",
+    c_env_linux: "Если бот на сервере, а браузер на другом компьютере, сначала передайте файл с того компьютера: `scp ~/Downloads/santa.env имя@сервер:` и замените `~/Downloads/santa.env` на `~/santa.env`.",
+    c_env_replaces: "Прежний файл сохранится как `.env.old`.",
+    c_backup: "Положите настройки бэкапов",
+    c_backup_replaces: "Если `backup.json` у вас уже есть, команда его заменит: другие места хранения перенесите в новый файл сами.",
+    c_start: "Запустите",
+    c_start_text: "В первый раз это занимает несколько минут. Дальше бот стартует сам вместе с Docker.",
+    s5: "Проверьте",
+    s5_text: "Отметки сохраняются в этом браузере.",
+    failed: "Не получилось?",
+    k_dns: "Домен указывает на этот компьютер",
+    k_dns_text: "У домена должна быть A-запись с внешним IP-адресом, порты 80 и 443 открыты. Команда должна показать этот адрес.",
+    k_dns_failed: "Новая DNS-запись может обновляться до нескольких часов. Порты откройте на роутере, в фаерволе и в панели хостинга.",
+    k_ps: "Контейнеры работают",
+    k_ps_text: "У `backend`, `db`, `redis` и `backup` состояние `healthy`, у `migrate` — `Exited (0)`. Боту нужно до полутора минут.",
+    k_ps_failed: "Бот пишет в лог, чего ему не хватает: какой сервис недоступен или какая настройка неверна.",
+    k_https: "Страница админки открывается",
+    k_https_text: "Откройте [{url}]({url}): браузер не должен ругаться на сертификат. Сама админка работает только внутри Telegram.",
+    k_https_failed: "Сертификат получает Caddy. Чаще всего мешает закрытый порт 80 или домен, который указывает не туда.",
+    k_start: "Бот отвечает на /start",
+    k_start_text: "Откройте [@{login}](https://t.me/{login}) и нажмите «Старт».",
+    k_start_failed: "Посмотрите лог. Если токен отклонён, возьмите новый у @BotFather и впишите его в `.env`, затем `docker compose up -d`.",
+    k_admin: "Вы администратор",
+    k_admin_text: "Отправьте боту `/stats`: он ответит статистикой.",
+    k_admin_webhook: "Команда `/admin` откроет админку.",
+    k_admin_unknown: "Вы не указали свой ID. После `/start` узнайте его этой командой, впишите в `.env` как `TELEGRAM_CHAT_ID` и выполните `docker compose up -d`.",
+    k_admin_failed: "Скорее всего, указан не тот ID. Команда покажет ID всех, кто запускал бота.",
+    k_backup: "Первый бэкап сделан",
+    k_backup_text: "Первая команда проверяет все места хранения, вторая делает копию сейчас.",
+    k_backup_failed: "Команда пишет причину для каждого места хранения.",
+    k_key: "Ключ шифрования сохранён отдельно",
+    k_key_text: "Положите `ENCRYPT_SECRET_KEY` в менеджер паролей. В бэкапах его нет, а без него адреса и телефоны не восстановить.",
+    copy_key: "Скопировать ключ",
+    k_groups: "Бота можно добавлять в группы",
+    k_groups_text: "Нужно для карточек-приглашений: в [@BotFather](https://t.me/BotFather) отправьте `/setjoingroups`, выберите бота и нажмите Enable.",
+    after: "Чтобы изменить настройки позже, откройте здесь готовый `.env` в шаге 1. Восстановление, мониторинг и остальное описаны в [README](https://github.com/pavel-glukhov/Secret-Santa-Telegram-Bot/blob/main/README.ru.md).",
+    fields: {
+      TELEGRAM_TOKEN: ["Токен бота", "Его присылает @BotFather, вида `123456789:AAH…`. Никому его не показывайте."],
+      TELEGRAM_LOGIN: ["Username бота", "Тот, что вы выбрали в @BotFather, например `my_santa_bot`."],
+      SUPPORT_ACCOUNT: ["Ваш username для вопросов", "Бот показывает его игрокам на странице «Об игре»."],
+      TELEGRAM_CHAT_ID: ["Ваш ID в Telegram (необязательно)", "Делает вас администратором, сюда приходят сообщения о сбоях. Это число, а не username. Если не знаете его, оставьте пустым: в шаге 5 есть команда, которая его покажет."],
+      DOMAIN_NAME: ["Домен", "Например, `santa.example.com`, без `https://`."],
+      EMAIL: ["Email для сертификата", "Нужен службе Let's Encrypt, которая выпускает сертификат HTTPS."],
+      BACKUP_ROOT: ["Папка для копий", "Лучше на другом диске. `./backups` — папка внутри папки бота."],
+      BACKUP_KEEP_DAYS: ["Сколько дней хранить копии", "`0` — всегда."],
+      client_id: ["Client ID (необязательно)", ""],
+      client_secret: ["Client secret (необязательно)", ""],
+      google_token: ["Ответ rclone", "Вставьте JSON, который напечатала команда, целиком."],
+      shared_drive: ["ID общего диска", "Последняя часть адреса диска в браузере."],
+      remote: ["Хранилище и папка", "Название из `rclone.conf`, двоеточие, папка: `nas:backups/santa`."],
+    },
+    errors: {
+      required: "Заполните это поле.",
+      token: "Токен выглядит иначе: цифры, двоеточие и длинная строка.",
+      login: "Только латинские буквы, цифры и `_`, без пробелов.",
+      number: "Нужно целое число.",
+      chat: "Нужно число, а не username.",
+      domain: "Нужен домен вида `santa.example.com`, IP-адрес не подойдёт.",
+      email: "Проверьте адрес.",
+      path_windows: "Нужен путь вида `D:/backups/santa` или `./backups`.",
+      path_linux: "Нужен путь вида `/var/backups/santa` или `./backups`.",
+      characters: "Кавычки, `$` и переносы строк здесь не подойдут.",
+      timezone: "Нужен часовой пояс вида `Asia/Almaty`.",
+      room: "Допустимо от 5 до 8.",
+      key: "Это не ключ бота: нужны 44 символа, как у `python manage.py generate_key`.",
+      secret: "Только латинские буквы, цифры, `_` и `-`, до 256 символов.",
+      json: "Не похоже на ответ rclone: нужен JSON с `access_token`.",
+      client: "Здесь есть лишние символы.",
+      remote: "Нужно название, двоеточие и папка.",
+    },
+  },
+  eng: {
+    title: "Set up the Secret Santa bot",
+    intro: "Answer the questions, and the page puts together the `.env` file and the commands for your computer. It creates the passwords and the encryption key itself. Everything stays in this tab: the page is not allowed to send anything, and the data is gone when you close it.",
+    s1: "Where the bot will run",
+    os: "System",
+    os_windows: "Docker Desktop, commands for PowerShell",
+    os_linux: "a server or a computer, commands for the terminal",
+    mode: "Do you have a domain that points to this computer?",
+    mode_polling: "No domain",
+    mode_polling_text: "Polling mode: the simplest one, no open ports needed. There is no admin panel in Telegram; the administrator's commands work.",
+    mode_webhook: "I have a domain",
+    mode_webhook_text: "Webhook mode: ports 80 and 443 must be open. The admin panel works, the HTTPS certificate is obtained automatically.",
+    import: "The bot has run before: open its .env",
+    import_text: "Start here if the bot has already worked. With a new encryption key the saved addresses and phones cannot be read, and with a new password the database does not open. The key and the passwords of the file stay as they are.",
+    import_file: "Choose the .env file",
+    import_paste: "or paste its text",
+    import_done: "Settings read: {count}. The key and the passwords are the same.",
+    import_no_key: "There is no `ENCRYPT_SECRET_KEY` in this file. If the bot already stores addresses, find the former key: a new one does not fit them.",
+    import_dropped: "The bot no longer needs these, they are left out of the new file: {names}.",
+    import_empty: "There are no settings of the bot here. Choose the `.env` file from the folder of the bot.",
+    s2: "The bot in Telegram",
+    s2_text: "[@BotFather](https://t.me/BotFather) creates the bot: send it `/newbot` and choose a name.",
+    s3: "Backups",
+    s3_text: "The databases are copied every day at 03:00. A copy on another device helps when this computer breaks.",
+    copy: "Where else to send the copies",
+    copy_none: "Nowhere", copy_none_text: "Only a folder of this computer. A place can be added later.",
+    copy_google: "Google Drive", copy_google_text: "A personal account.",
+    copy_workspace: "Google Workspace", copy_workspace_text: "A shared drive of an organization and a service account.",
+    copy_rclone: "Another storage", copy_rclone_text: "S3, SFTP, WebDAV and everything else rclone supports.",
+    google_text: "Install [rclone](https://rclone.org/downloads/) on a computer with a browser and create [your own client ID](https://rclone.org/drive/#making-your-own-client-id): Google limits the speed of the shared one.",
+    workspace_text: "Create a service account in Google Cloud with the Drive API enabled and add its email to the shared drive as a content manager. Save the downloaded key in the folder of the bot as `config/backup/gdrive_key.json`.",
+    rclone_text: "Set the storage up with `rclone config` and copy the resulting `rclone.conf` to the folder of the bot: `config/backup/rclone.conf`.",
+    authorize: "Run this on a computer with a browser and sign in:",
+    more: "More settings",
+    more_text: "Filled in already, there is usually no need to change them.",
+    files: "Your files",
+    ready: "Everything is filled in. Download the file and go to step 4.",
+    ready_both: "Everything is filled in. Download both files and go to step 4.",
+    left: "Still to fill in:",
+    download: "Download {name}",
+    copy_button: "Copy", copied: "Copied", copy_failed: "Failed",
+    reveal: "Show secrets", conceal: "Hide secrets",
+    s4: "Start it",
+    s4_text: "Run the commands one after another in the same terminal window.",
+    c_tools: "Check that Docker and git are installed",
+    c_tools_text: "If a command is not found, install [Docker](https://docs.docker.com/get-started/get-docker/) or [git](https://git-scm.com/downloads). On Windows, Docker Desktop must be running.",
+    c_clone: "Download the bot",
+    c_folder: "Go to the folder of the bot and update it",
+    c_folder_text: "If the bot is somewhere else, use your own path.",
+    c_env: "Put the settings in place",
+    c_env_windows: "The browser saves the file without the dot at the start, the command gives it the right name.",
+    c_env_linux: "If the bot is on a server and the browser on another computer, send the file from there first: `scp ~/Downloads/santa.env name@server:`, then use `~/santa.env` instead of `~/Downloads/santa.env`.",
+    c_env_replaces: "The former file is kept as `.env.old`.",
+    c_backup: "Put the settings of the backups in place",
+    c_backup_replaces: "If you already have a `backup.json`, the command replaces it: move the other places from it to the new file yourself.",
+    c_start: "Start",
+    c_start_text: "The first time takes a few minutes. After that the bot starts together with Docker.",
+    s5: "Check it",
+    s5_text: "The marks are kept in this browser.",
+    failed: "Didn't work?",
+    k_dns: "The domain points to this computer",
+    k_dns_text: "The domain needs an A record with the public IP address, and ports 80 and 443 must be open. The command must show that address.",
+    k_dns_failed: "A new DNS record can take up to a few hours. Open the ports on the router, in the firewall and in the panel of the hosting.",
+    k_ps: "The containers are running",
+    k_ps_text: "`backend`, `db`, `redis` and `backup` are `healthy`, `migrate` is `Exited (0)`. The bot needs up to a minute and a half.",
+    k_ps_failed: "The bot writes to its log what is missing: which service is unavailable or which setting is wrong.",
+    k_https: "The page of the admin panel opens",
+    k_https_text: "Open [{url}]({url}): the browser must not complain about the certificate. The panel itself works inside Telegram only.",
+    k_https_failed: "Caddy obtains the certificate. Usually port 80 is closed or the domain points somewhere else.",
+    k_start: "The bot answers /start",
+    k_start_text: "Open [@{login}](https://t.me/{login}) and press Start.",
+    k_start_failed: "Look at the log. If the token was rejected, take a new one from @BotFather, put it into `.env` and run `docker compose up -d`.",
+    k_admin: "You are the administrator",
+    k_admin_text: "Send `/stats` to the bot: it answers with the statistics.",
+    k_admin_webhook: "The command `/admin` opens the admin panel.",
+    k_admin_unknown: "You have not given your ID. After `/start`, find it with this command, put it into `.env` as `TELEGRAM_CHAT_ID` and run `docker compose up -d`.",
+    k_admin_failed: "The ID is probably a different one. The command shows the IDs of everybody who has started the bot.",
+    k_backup: "The first backup is made",
+    k_backup_text: "The first command checks every place the copies go to, the second one makes a copy now.",
+    k_backup_failed: "The command writes the reason for every place.",
+    k_key: "The encryption key is kept separately",
+    k_key_text: "Put `ENCRYPT_SECRET_KEY` into a password manager. It is not in the backups, and without it the addresses and phones cannot be restored.",
+    copy_key: "Copy the key",
+    k_groups: "The bot can be added to groups",
+    k_groups_text: "Needed for the invitation cards: send `/setjoingroups` to [@BotFather](https://t.me/BotFather), choose the bot and press Enable.",
+    after: "To change the settings later, open the finished `.env` here in step 1. Restoring, monitoring and the rest are in the [README](https://github.com/pavel-glukhov/Secret-Santa-Telegram-Bot/blob/main/README.md).",
+    fields: {
+      TELEGRAM_TOKEN: ["Bot token", "@BotFather sends it, it looks like `123456789:AAH…`. Do not show it to anybody."],
+      TELEGRAM_LOGIN: ["Bot username", "The one you chose in @BotFather, for example `my_santa_bot`."],
+      SUPPORT_ACCOUNT: ["Your username for questions", "The bot shows it to the players on the About page."],
+      TELEGRAM_CHAT_ID: ["Your Telegram ID (optional)", "Makes you the administrator, messages about failures come here. It is a number, not a username. If you don't know it, leave it empty: step 5 has a command that shows it."],
+      DOMAIN_NAME: ["Domain", "For example `santa.example.com`, without `https://`."],
+      EMAIL: ["Email for the certificate", "Let's Encrypt, which issues the HTTPS certificate, asks for it."],
+      BACKUP_ROOT: ["Folder for the copies", "Better on another disk. `./backups` is a folder inside the folder of the bot."],
+      BACKUP_KEEP_DAYS: ["Days to keep the copies", "`0`: forever."],
+      client_id: ["Client ID (optional)", ""],
+      client_secret: ["Client secret (optional)", ""],
+      google_token: ["The answer of rclone", "Paste the whole JSON the command printed."],
+      shared_drive: ["ID of the shared drive", "The last part of its address in the browser."],
+      remote: ["Storage and folder", "The name in `rclone.conf`, a colon, the folder: `nas:backups/santa`."],
+    },
+    errors: {
+      required: "Fill in this field.",
+      token: "A token looks different: digits, a colon and a long string.",
+      login: "Only Latin letters, digits and `_`, no spaces.",
+      number: "A whole number is needed.",
+      chat: "A number is needed, not a username.",
+      domain: "A domain like `santa.example.com` is needed, an IP address does not work.",
+      email: "Check the address.",
+      path_windows: "A path like `D:/backups/santa` or `./backups` is needed.",
+      path_linux: "A path like `/var/backups/santa` or `./backups` is needed.",
+      characters: "Quotes, `$` and line breaks do not work here.",
+      timezone: "A time zone like `Asia/Almaty` is needed.",
+      room: "From 5 to 8.",
+      key: "This is not a key of the bot: 44 characters are needed, as `python manage.py generate_key` prints.",
+      secret: "Only Latin letters, digits, `_` and `-`, up to 256 characters.",
+      json: "This is not the answer of rclone: JSON with `access_token` is needed.",
+      client: "There are characters that do not belong here.",
+      remote: "The name, a colon and the folder are needed.",
+    },
+  },
+};
+if (typeof module !== "undefined") module.exports.TEXTS = TEXTS;
+</script>
+
+<!-- what the page answers, without the page: tests/unit/test_setup_page.py runs it in Node.js -->
+<script id="logic">
+"use strict";
+const Setup = (() => {
+  const LINE = /^(#?)([A-Z][A-Z0-9_]*)=(.*)$/;
+  const POLLING = "docker-compose_long_polling.yaml";
+  const WEBHOOK = "docker-compose.yaml";
+  const REPOSITORY = "https://github.com/pavel-glukhov/Secret-Santa-Telegram-Bot";
+  const FOLDER = "Secret-Santa-Telegram-Bot";
+  // in .env.example these are samples, not defaults
+  const SAMPLES = ["TELEGRAM_LOGIN", "SUPPORT_ACCOUNT", "TELEGRAM_CHAT_ID", "DOMAIN_NAME", "EMAIL"];
+  const SECRETS = ["ENCRYPT_SECRET_KEY", "TELEGRAM_TOKEN", "DATABASE_PASSWORD", "REDIS_PASSWORD", "WEBHOOK_SECRET"];
+  const NUMBERS = ["DATABASE_PORT", "REDIS_PORT", "REDIS_DB", "METRICS_PORT", "POOL_SIZE", "MAX_OVERFLOW",
+    "USER_ROOMS_LIMIT", "BACKUP_KEEP_DAYS"];
+  const REQUIRED = ["TELEGRAM_TOKEN", "TELEGRAM_LOGIN", "SUPPORT_ACCOUNT", "ENCRYPT_SECRET_KEY", "DATABASE_NAME",
+    "DATABASE_USER", "DATABASE_PASSWORD", "REDIS_PASSWORD", "BACKUP_ROOT"];
+
+  function unquote(raw) {
+    const text = raw.trim();
+    const quoted = /^(['"])(.*?)\1\s*(#.*)?$/.exec(text);
+    return quoted ? quoted[2] : text.replace(/\s+#.*$/, "");
+  }
+
+  /** {name: {value, raw}} of the lines that are not comments. */
+  function parseEnv(text) {
+    const found = {};
+    for (const line of text.replace(/^\uFEFF/, "").split(/\r?\n/)) {
+      const match = LINE.exec(line.trim());
+      if (match && !match[1]) found[match[2]] = { value: unquote(match[3]), raw: match[3].trim() };
+    }
+    return found;
+  }
+
+  function defaults(template) {
+    const env = {};
+    for (const line of template.split("\n")) {
+      const match = LINE.exec(line);
+      if (match) env[match[2]] = SAMPLES.includes(match[2]) ? "" : unquote(match[3]);
+    }
+    return env;
+  }
+
+  const quote = (value) => (/^[\w./:@%+,=~-]*$/.test(value) ? value : `'${value}'`);
+
+  /** The example with the values; imported: what parseEnv has read, an unchanged value keeps its spelling. */
+  function buildEnv(template, env, imported = {}) {
+    return template.split("\n").map((line) => {
+      const match = LINE.exec(line);
+      if (!match || !(match[2] in env)) return line;
+      const [, commented, name, sample] = match;
+      const value = env[name];
+      if (imported[name] && imported[name].value === value) return `${name}=${imported[name].raw}`;
+      // the sample of COMPOSE_FILE is not its default
+      if (commented && (value === "" || (value === unquote(sample) && name !== "COMPOSE_FILE"))) return line;
+      return `${name}=${quote(value)}`;
+    }).join("\n");
+  }
+
+  function randomBytes(count) {
+    return crypto.getRandomValues(new Uint8Array(count));
+  }
+
+  /** Letters and digits only: no shell, .env or URL has to escape them. */
+  function password(length = 32) {
+    const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+    let text = "";
+    while (text.length < length) {
+      // 248 = 62 * 4: every letter is equally likely
+      for (const byte of randomBytes(length)) if (byte < 248 && text.length < length) text += letters[byte % 62];
+    }
+    return text;
+  }
+
+  /** As Fernet.generate_key(): 32 bytes in the URL-safe base64. */
+  function encryptionKey() {
+    return btoa(String.fromCharCode(...randomBytes(32))).replaceAll("+", "-").replaceAll("/", "_");
+  }
+
+  function newState(template, timezone) {
+    const env = defaults(template);
+    Object.assign(env, {
+      ENCRYPT_SECRET_KEY: encryptionKey(), DATABASE_NAME: "santa", DATABASE_USER: "santa",
+      DATABASE_PASSWORD: password(), REDIS_PASSWORD: password(), WEBHOOK_SECRET: password(),
+      SERVER_TIMEZONE: timezone || "UTC", COMPOSE_FILE: POLLING,
+    });
+    return {
+      os: "linux", env, imported: {}, copy: "none",
+      extra: { client_id: "", client_secret: "", google_token: "", shared_drive: "", remote: "" },
+    };
+  }
+
+  const isPolling = (state) => state.env.COMPOSE_FILE.includes("polling");
+  const setMode = (state, mode) => { state.env.COMPOSE_FILE = mode === "polling" ? POLLING : WEBHOOK; };
+  const isImported = (state) => Object.keys(state.imported).length > 0;
+
+  /** The settings of a bot that has run already; returns what to tell the user. */
+  function importEnv(state, text) {
+    const found = parseEnv(text);
+    const known = Object.keys(found).filter((name) => name in state.env);
+    if (!known.length) return { count: 0 };
+    state.imported = Object.fromEntries(known.map((name) => [name, found[name]]));
+    for (const name of known) state.env[name] = found[name].value;
+    if (!found.COMPOSE_FILE) state.env.COMPOSE_FILE = WEBHOOK;
+    // the bot worked without it, and Telegram learns it at the next start only
+    if (!found.WEBHOOK_SECRET) state.env.WEBHOOK_SECRET = "";
+    return {
+      count: known.length,
+      dropped: Object.keys(found).filter((name) => !(name in state.env)),
+      noKey: !state.imported.ENCRYPT_SECRET_KEY?.value,
+    };
+  }
+
+  /** What the user meant: a link instead of a username, backslashes in a path. */
+  function clean(name, text) {
+    const value = text.trim();
+    if (name === "TELEGRAM_LOGIN" || name === "SUPPORT_ACCOUNT") {
+      return value.replace(/^(https?:\/\/)?t\.me\//i, "").replace(/^@/, "");
+    }
+    if (name === "DOMAIN_NAME") return value.replace(/^https?:\/\//i, "").replace(/\/.*$/, "").toLowerCase();
+    if (name === "BACKUP_ROOT" || name === "BACKUP_EXTRA_ROOT") {
+      return /^([A-Za-z]:|\.{1,2})\\/.test(value) ? value.replaceAll("\\", "/") : value;
+    }
+    return value;
+  }
+
+  /** The key of TEXTS.errors, or "". */
+  function check(state, name) {
+    const value = name in state.extra ? state.extra[name] : state.env[name];
+    const test = (pattern, error) => (pattern.test(value) ? "" : error);
+    const needed = REQUIRED.includes(name) || (!isPolling(state) && ["DOMAIN_NAME", "EMAIL"].includes(name))
+      || (state.copy === "google" && name === "google_token")
+      || (state.copy === "workspace" && name === "shared_drive") || (state.copy === "rclone" && name === "remote");
+    if (!value) return needed || NUMBERS.includes(name) || name === "ROOM_NUMBER_LENGTH" ? "required" : "";
+    if (state.imported[name]?.value === value && SECRETS.includes(name) && name !== "ENCRYPT_SECRET_KEY") return "";
+    if (name in state.env && /['"$\r\n]/.test(value)) return "characters";
+    if (NUMBERS.includes(name)) return test(/^\d+$/, "number");
+    switch (name) {
+      case "TELEGRAM_TOKEN": return test(/^\d{5,}:[\w-]{30,}$/, "token");
+      case "TELEGRAM_LOGIN": case "SUPPORT_ACCOUNT": return test(/^\w{4,32}$/, "login");
+      case "TELEGRAM_CHAT_ID": return test(/^-?\d+$/, "chat");
+      case "DOMAIN_NAME": return test(/^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+(?!\d+$)[a-z0-9-]{2,}$/, "domain");
+      case "EMAIL": return test(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, "email");
+      case "ROOM_NUMBER_LENGTH": return test(/^[5-8]$/, "room");
+      case "ENCRYPT_SECRET_KEY": return test(/^[\w-]{43}=$/, "key");
+      case "WEBHOOK_SECRET": return test(/^[\w-]{1,256}$/, "secret");
+      case "BACKUP_ROOT": case "BACKUP_EXTRA_ROOT":
+        return state.os === "windows" ? test(/^([A-Za-z]:\/|\.\.?\/)/, "path_windows") : test(/^(\/|\.\.?\/)/, "path_linux");
+      case "SERVER_TIMEZONE":
+        try { new Intl.DateTimeFormat("en", { timeZone: value }); return ""; } catch { return "timezone"; }
+      case "client_id": case "client_secret": return test(/^[\w.-]+$/, "client");
+      case "remote": return test(/^[^:\s'"][^:'"]*:[^'"]*$/, "remote");
+      case "google_token": return googleToken(value) ? "" : "json";
+      default: return "";
+    }
+  }
+
+  /** rclone prints the token between arrows and explanations. */
+  function googleToken(text) {
+    try {
+      const token = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
+      return token && token.access_token ? token : null;
+    } catch { return null; }
+  }
+
+  function problems(state) {
+    const copy = { google: ["client_id", "client_secret", "google_token"], workspace: ["shared_drive"], rclone: ["remote"] };
+    const hidden = isPolling(state) ? ["DOMAIN_NAME", "EMAIL"] : [];
+    return [...Object.keys(state.env).filter((name) => !hidden.includes(name)), ...(copy[state.copy] || [])]
+      .filter((name) => check(state, name));
+  }
+
+  /** config/backup/backup.json, or null: without it the copies go to BACKUP_ROOT. */
+  function buildBackup(state) {
+    const { client_id, client_secret, google_token, shared_drive, remote } = state.extra;
+    const place = {
+      google: () => ({ type: "google", ...(client_id && { client_id }), ...(client_secret && { client_secret }),
+        token: googleToken(google_token) || {} }),
+      workspace: () => ({ type: "google", shared_drive, service_account_file: "gdrive_key.json" }),
+      rclone: () => ({ type: "rclone", config_file: "rclone.conf", remote }),
+    }[state.copy];
+    return place ? `${JSON.stringify({ times: ["03:00"], destinations: [{ type: "local" }, place()] }, null, 2)}\n` : null;
+  }
+
+  function authorize(state) {
+    const { client_id, client_secret } = state.extra;
+    return `rclone authorize "drive"${client_id && client_secret ? ` "${client_id}" "${client_secret}"` : ""}`;
+  }
+
+  /** [{title, notes, lines}]: title and notes are keys of TEXTS. */
+  function commands(state) {
+    const windows = state.os === "windows";
+    const again = isImported(state);
+    const list = [{ title: "c_tools", notes: ["c_tools_text"], lines: ["docker compose version", "git --version"] }];
+    if (again) list.push({ title: "c_folder", notes: ["c_folder_text"], lines: [`cd ${FOLDER}`, "git pull"] });
+    else list.push({ title: "c_clone", notes: [], lines: [`git clone ${REPOSITORY}`, `cd ${FOLDER}`] });
+
+    const put = (file, target) => (windows
+      ? `Move-Item -Force "$HOME\\Downloads\\${file}" ${target.replaceAll("/", "\\")}`
+      : `mv ~/Downloads/${file} ${target}`);
+    const keep = again ? [windows ? "Copy-Item .env .env.old" : "cp -p .env .env.old"] : [];
+    list.push({
+      title: "c_env", notes: [windows ? "c_env_windows" : "c_env_linux", ...(again ? ["c_env_replaces"] : [])],
+      lines: [...keep, put("santa.env", ".env"), ...(windows ? [] : ["chmod 600 .env"])],
+    });
+    if (buildBackup(state)) list.push({ title: "c_backup", notes: again ? ["c_backup_replaces"] : [], lines: [put("backup.json", "config/backup/backup.json")] });
+    list.push({ title: "c_start", notes: ["c_start_text"], lines: ["docker compose up -d --build"] });
+    return list;
+  }
+
+  /** [{id, notes, lines, failed: {note, lines}}] of the last step. */
+  function checks(state) {
+    const log = (service) => [`docker compose logs ${service} --tail 30`];
+    const users = [`docker compose exec db psql -U ${state.env.DATABASE_USER} -d ${state.env.DATABASE_NAME} `
+      + '-c "select user_id, username, first_name from users order by registered_at"'];
+    const webhook = !isPolling(state);
+    const known = Boolean(state.env.TELEGRAM_CHAT_ID);
+    return [
+      webhook && { id: "k_dns", notes: ["k_dns_text"], lines: [`nslookup ${state.env.DOMAIN_NAME || "santa.example.com"}`],
+        failed: { note: "k_dns_failed", lines: [] } },
+      { id: "k_ps", notes: ["k_ps_text"], lines: ["docker compose ps -a"], failed: { note: "k_ps_failed", lines: log("backend") } },
+      webhook && { id: "k_https", notes: ["k_https_text"], lines: [], failed: { note: "k_https_failed", lines: log("caddy") } },
+      { id: "k_start", notes: ["k_start_text"], lines: [], failed: { note: "k_start_failed", lines: log("backend") } },
+      known
+        ? { id: "k_admin", notes: ["k_admin_text", ...(webhook ? ["k_admin_webhook"] : [])], lines: [],
+          failed: { note: "k_admin_failed", lines: users } }
+        : { id: "k_admin", notes: ["k_admin_unknown", "k_admin_text", ...(webhook ? ["k_admin_webhook"] : [])], lines: users },
+      { id: "k_backup", notes: ["k_backup_text"],
+        lines: ["docker compose exec backup backup check", "docker compose exec backup backup run"],
+        failed: { note: "k_backup_failed", lines: log("backup") } },
+      { id: "k_key", notes: ["k_key_text"], lines: [] },
+      { id: "k_groups", notes: ["k_groups_text"], lines: [] },
+    ].filter(Boolean);
+  }
+
+  return { SECRETS, authorize, buildBackup, buildEnv, check, checks, clean, commands, importEnv, isImported,
+    isPolling, newState, parseEnv, problems, setMode };
+})();
+if (typeof module !== "undefined") module.exports.Setup = Setup;
+</script>
+
+<script>
+"use strict";
+const { env: TEMPLATE, variables: VARIABLES } = JSON.parse(document.getElementById("data").textContent);
+const MAIN = ["TELEGRAM_TOKEN", "TELEGRAM_LOGIN", "SUPPORT_ACCOUNT", "TELEGRAM_CHAT_ID", "DOMAIN_NAME", "EMAIL",
+  "BACKUP_ROOT", "BACKUP_KEEP_DAYS", "COMPOSE_FILE"];
+const byId = (id) => document.getElementById(id);
+const state = Setup.newState(TEMPLATE, Intl.DateTimeFormat().resolvedOptions().timeZone);
+state.os = /Windows/.test(navigator.userAgent) ? "windows" : "linux";
+
+const stored = (key, value) => {
+  // a browser may forbid it to a page opened from a file
+  try {
+    if (value === undefined) return localStorage.getItem(`santa-setup-${key}`);
+    localStorage.setItem(`santa-setup-${key}`, value);
+  } catch { /* the page works without it */ }
+  return null;
+};
+let lang = stored("lang") || (/^(ru|uk|be|kk)/.test(navigator.language) ? "ru" : "eng");
+let file = "env";
+let reveal = false;
+let done = [];
+try { done = JSON.parse(stored("checks")) || []; } catch { /* starts anew */ }
+let importResult = null;
+// an empty field is not an error until the user has left it
+const touched = new Set();
+
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+}
+
+const fill = (text, values) => text.replace(/\{(\w+)\}/g, (all, name) => values[name] ?? all);
+
+/** `code` and [links](https://...) of a text, as nodes: nothing is read as HTML. */
+function rich(text) {
+  return text.split(/(`[^`]+`|\[[^\]]+\]\(https:[^)]+\))/).filter(Boolean).map((part) => {
+    if (part.startsWith("`")) return el("code", {}, part.slice(1, -1));
+    const link = /^\[([^\]]+)\]\((https:[^)]+)\)$/.exec(part);
+    return link ? el("a", { href: link[2], target: "_blank", rel: "noopener noreferrer" }, link[1]) : part;
+  });
+}
+
+const t = (key, values = {}) => fill(TEXTS[lang][key], values);
+
+async function copy(text, button) {
+  let copied = true;
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const area = el("textarea", { value: text });
+    document.body.append(area);
+    area.select();
+    copied = document.execCommand("copy");
+    area.remove();
+  }
+  const label = button.textContent;
+  button.textContent = t(copied ? "copied" : "copy_failed");
+  setTimeout(() => { button.textContent = label; }, 1500);
+}
+
+function command(lines) {
+  const text = lines.join("\n");
+  const button = el("button", { type: "button" }, t("copy_button"));
+  button.addEventListener("click", () => copy(text, button));
+  return el("div", { className: "command" }, el("pre", {}, text), button);
+}
+
+// --- the fields -------------------------------------------------------------
+
+const valueOf = (name) => (name in state.extra ? state.extra[name] : state.env[name]);
+
+function buildField(holder, name) {
+  const secret = "secret" in holder.dataset || Setup.SECRETS.includes(name);
+  const input = "area" in holder.dataset ? el("textarea") : el("input", { type: secret ? "password" : "text" });
+  Object.assign(input, { id: `f-${name}`, spellcheck: false, autocomplete: "off" });
+  input.setAttribute("autocapitalize", "off");
+  input.setAttribute("aria-describedby", `h-${name} e-${name}`);
+  holder.className = "field";
+  holder.dataset.field = name;
+  holder.replaceChildren(el("label", { htmlFor: input.id }), input,
+    el("p", { className: "hint", id: `h-${name}` }), el("p", { className: "error", id: `e-${name}` }));
+  const set = (value) => { (name in state.extra ? state.extra : state.env)[name] = value; };
+  input.addEventListener("input", () => { set(Setup.clean(name, input.value)); render(); });
+  input.addEventListener("change", () => {
+    touched.add(name);
+    input.value = valueOf(name);
+    render();
+  });
+}
+
+function buildFields() {
+  for (const holder of document.querySelectorAll("[data-field]")) buildField(holder, holder.dataset.field);
+  let group = "";
+  for (const [name, variable] of Object.entries(VARIABLES)) {
+    if (MAIN.includes(name) || name === "ENCRYPT_SECRET_KEY") continue;
+    if (variable.eng.group !== group) {
+      group = variable.eng.group;
+      byId("more").append(el("h3", { className: "group" }, ""));
+      byId("more").lastChild.dataset.of = name;
+    }
+    const holder = el("div");
+    byId("more").append(holder);
+    buildField(holder, name);
+  }
+}
+
+function showValues() {
+  for (const holder of document.querySelectorAll("[data-field]")) {
+    holder.querySelector("input, textarea").value = valueOf(holder.dataset.field);
+  }
+  for (const [name, value] of [["os", state.os], ["mode", Setup.isPolling(state) ? "polling" : "webhook"], ["copy", state.copy]]) {
+    document.querySelector(`input[name="${name}"][value="${value}"]`).checked = true;
+  }
+}
+
+function labels(name) {
+  if (TEXTS[lang].fields[name]) return TEXTS[lang].fields[name];
+  const { text, note } = VARIABLES[name][lang];
+  return [name, [text, note].filter(Boolean).join(". ")];
+}
+
+// --- everything that follows from the state ---------------------------------
+
+function renderFields() {
+  for (const holder of document.querySelectorAll("[data-field]")) {
+    const name = holder.dataset.field;
+    const [label, hint] = labels(name);
+    holder.querySelector("label").textContent = label;
+    holder.querySelector(".hint").replaceChildren(...rich(hint));
+    const error = Setup.check(state, name);
+    const shown = error && (touched.has(name) || (valueOf(name) && error !== "required" && document.activeElement.id !== `f-${name}`));
+    holder.classList.toggle("bad", Boolean(shown));
+    holder.querySelector("input, textarea").setAttribute("aria-invalid", String(Boolean(shown)));
+    holder.querySelector(".error").replaceChildren(...(shown ? rich(TEXTS[lang].errors[error]) : []));
+  }
+  for (const title of document.querySelectorAll(".group")) title.textContent = VARIABLES[title.dataset.of][lang].group;
+  byId("webhook-fields").hidden = Setup.isPolling(state);
+  for (const part of document.querySelectorAll("[data-copy]")) part.hidden = part.dataset.copy !== state.copy;
+  byId("authorize").replaceChildren(el("div", { className: "field" }, el("p", { className: "hint" }, t("authorize")),
+    command([Setup.authorize(state)])));
+}
+
+function renderImport() {
+  const note = byId("imported");
+  note.hidden = !importResult;
+  if (!importResult) return;
+  const { count, noKey, dropped = [] } = importResult;
+  const parts = count ? [t(noKey ? "import_no_key" : "import_done", { count })] : [t("import_empty")];
+  if (dropped.length) parts.push(t("import_dropped", { names: dropped.map((name) => `\`${name}\``).join(", ") }));
+  note.replaceChildren(...rich(parts.join(" ")));
+}
+
+const files = {
+  env: { name: "santa.env", text: () => Setup.buildEnv(TEMPLATE, state.env, state.imported) },
+  backup: { name: "backup.json", text: () => Setup.buildBackup(state) },
+};
+
+function envNodes(text, missing) {
+  return text.split("\n").flatMap((line) => {
+    const match = /^([A-Z][A-Z0-9_]*)=(.*)$/.exec(line);
+    if (!match) return [el("span", { className: "comment" }, line), "\n"];
+    const [, name, value] = match;
+    const hidden = value && !reveal && Setup.SECRETS.includes(name);
+    const wrong = missing.includes(name);
+    return [`${name}=`, el("span", { className: wrong ? "missing" : "value" }, hidden ? "••••••••" : value || (wrong ? "?" : "")), "\n"];
+  });
+}
+
+function renderFiles() {
+  const missing = Setup.problems(state);
+  const backup = files.backup.text();
+  if (!backup) file = "env";
+  document.querySelector(".tabs").hidden = !backup;
+  for (const tab of document.querySelectorAll("[data-file]")) tab.setAttribute("aria-selected", String(tab.dataset.file === file));
+
+  const status = byId("status");
+  if (missing.length) {
+    const links = missing.flatMap((name, i) => {
+      const button = el("button", { type: "button" }, labels(name)[0]);
+      button.addEventListener("click", () => goTo(name));
+      return i ? [", ", button] : [button];
+    });
+    status.replaceChildren(`${t("left")} `, ...links);
+  } else status.textContent = t(backup ? "ready_both" : "ready");
+
+  const text = files[file].text();
+  const secrets = /("(?:access_token|refresh_token|client_secret)": ")[^"]*/g;
+  byId("file").replaceChildren(...(file === "env" ? envNodes(text, missing) : [reveal ? text : text.replace(secrets, "$1••••••••")]));
+  for (const button of document.querySelectorAll("[data-download]")) {
+    button.textContent = t("download", { name: files[button.dataset.download].name });
+    button.hidden = button.dataset.download === "backup" && !backup;
+  }
+  byId("reveal").textContent = t(reveal ? "conceal" : "reveal");
+  byId("reveal").setAttribute("aria-pressed", String(reveal));
+}
+
+function renderCommands() {
+  byId("commands").replaceChildren(...Setup.commands(state).flatMap(({ title, notes, lines }) => [
+    el("h3", {}, t(title)), command(lines), ...notes.map((note) => el("p", { className: "hint" }, ...rich(t(note)))),
+  ]));
+}
+
+function renderChecks() {
+  const open = new Set([...document.querySelectorAll("#checks details[open]")].map((node) => node.dataset.of));
+  const values = { login: state.env.TELEGRAM_LOGIN || "my_santa_bot", url: `https://${state.env.DOMAIN_NAME || "santa.example.com"}/admin` };
+  const paragraph = (key) => el("p", { className: "hint" }, ...rich(t(key, values)));
+  byId("checks").replaceChildren(...Setup.checks(state).map(({ id, notes, lines, failed }) => {
+    const box = el("input", { type: "checkbox", checked: done.includes(id) });
+    box.addEventListener("change", () => {
+      done = box.checked ? [...done, id] : done.filter((other) => other !== id);
+      stored("checks", JSON.stringify(done));
+    });
+    const body = el("div", { className: "body" }, ...notes.map(paragraph), ...(lines.length ? [command(lines)] : []));
+    if (id === "k_key") {
+      const button = el("button", { type: "button", className: "button second", style: "margin-top: 10px" }, t("copy_key"));
+      button.addEventListener("click", () => copy(state.env.ENCRYPT_SECRET_KEY, button));
+      body.append(button);
+    }
+    if (failed) {
+      const help = el("details", { open: open.has(id) }, el("summary", {}, t("failed")), paragraph(failed.note),
+        ...(failed.lines.length ? [command(failed.lines)] : []));
+      help.dataset.of = id;
+      body.append(help);
+    }
+    return el("li", {}, el("label", {}, box, t(id)), body);
+  }));
+}
+
+function render() {
+  renderFields();
+  renderImport();
+  renderFiles();
+  renderCommands();
+  renderChecks();
+}
+
+function renderLanguage() {
+  document.documentElement.lang = lang === "ru" ? "ru" : "en";
+  document.title = t("title");
+  for (const node of document.querySelectorAll("[data-t]")) node.replaceChildren(...rich(t(node.dataset.t)));
+  for (const button of document.querySelectorAll("[data-lang]")) button.setAttribute("aria-pressed", String(button.dataset.lang === lang));
+  render();
+}
+
+function goTo(name) {
+  touched.add(name);
+  render();
+  const input = byId(`f-${name}`);
+  const closed = input.closest("details");
+  if (closed) closed.open = true;
+  input.focus();
+}
+
+function openEnv(text) {
+  importResult = Setup.importEnv(state, text);
+  showValues();
+  render();
+}
+
+// --- events -----------------------------------------------------------------
+
+for (const button of document.querySelectorAll("[data-lang]")) {
+  button.addEventListener("click", () => { lang = button.dataset.lang; stored("lang", lang); renderLanguage(); });
+}
+for (const input of document.querySelectorAll('input[name="os"]')) {
+  input.addEventListener("change", () => { state.os = input.value; render(); });
+}
+for (const input of document.querySelectorAll('input[name="mode"]')) {
+  input.addEventListener("change", () => { Setup.setMode(state, input.value); render(); });
+}
+for (const input of document.querySelectorAll('input[name="copy"]')) {
+  input.addEventListener("change", () => { state.copy = input.value; file = input.value === "none" ? "env" : "backup"; render(); });
+}
+for (const tab of document.querySelectorAll("[data-file]")) {
+  tab.addEventListener("click", () => { file = tab.dataset.file; render(); });
+}
+byId("import-file").addEventListener("change", async (event) => {
+  if (event.target.files[0]) openEnv(await event.target.files[0].text());
+});
+byId("import-text").addEventListener("change", (event) => {
+  if (event.target.value.trim()) openEnv(event.target.value);
+  event.target.value = "";
+});
+byId("reveal").addEventListener("click", () => { reveal = !reveal; render(); });
+byId("copy-file").addEventListener("click", (event) => {
+  const [first] = Setup.problems(state);
+  if (first) return goTo(first);
+  return copy(files[file].text(), event.currentTarget);
+});
+for (const button of document.querySelectorAll("[data-download]")) {
+  button.addEventListener("click", () => {
+    const [first] = Setup.problems(state);
+    if (first) return goTo(first);
+    const { name, text } = files[button.dataset.download];
+    const url = URL.createObjectURL(new Blob([text()], { type: "application/octet-stream" }));
+    el("a", { href: url, download: name }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    return undefined;
+  });
+}
+
+buildFields();
+showValues();
+renderLanguage();
+</script>
+</body>
+</html>

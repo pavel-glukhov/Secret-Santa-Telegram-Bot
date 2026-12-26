@@ -114,10 +114,12 @@ venv.bak/
 .env.stage
 .env.test
 .env.e2e
+# from the setup page, .env.old: the settings before
+santa.env
+.env.old
 e2e/last_run.json
 e2e/load_last_run.json
 e2e/broadcast_last_run.json
-e2e/REPORT.md
 # Spyder project settings
 .spyderproject
 .spyproject
