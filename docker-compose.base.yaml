@@ -80,7 +80,7 @@ services:
       redis:
         condition: service_healthy
 
-  # daily copies of both databases, see "Backups" in README.md; the settings are in config/backup
+  # daily copies of both databases, see docs/backups.md; the settings are in config/backup
   backup:
     build: ./deploy/backup
     restart: always

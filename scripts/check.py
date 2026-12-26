@@ -57,7 +57,7 @@ CHECKS = [
       "print('heads:', heads); raise SystemExit(len(heads) != 1)"], None),
     ("Translations: the schema is generated from the dictionary",
      [PYTHON, "scripts/translations.py", "--check"], None),
-    ("Setup page: .env.example and the README are copied into it",
+    ("Setup page: .env.example and docs/settings.md are copied into it",
      [PYTHON, "scripts/setup_page.py", "--check"], None),
     # the coverage must not fall below this number
     ("Test suite (pytest), coverage",

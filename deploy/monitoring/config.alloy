@@ -1,4 +1,4 @@
-// An example for Grafana Alloy: the logs of the containers of the bot go to Loki, see "Logs and monitoring" in README.md.
+// An example for Grafana Alloy: the logs of the containers of the bot go to Loki, see docs/admin.md.
 // Alloy needs /var/run/docker.sock (read only).
 
 discovery.docker "santa" {

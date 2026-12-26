@@ -1,5 +1,5 @@
 {
-  "_help": "Copy to backup.json, keep what you need. The settings: README.md, Backups. Check: docker compose exec backup backup check",
+  "_help": "Copy to backup.json, keep what you need. The settings: docs/backups.md. Check: docker compose exec backup backup check",
   "times": ["03:00"],
   "destinations": [
     {"type": "local"},

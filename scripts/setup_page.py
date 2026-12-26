@@ -1,6 +1,6 @@
 """
 The setup page (docs/setup/index.html) shows .env.example and describes the
-variables with the words of the README. Both are copied into the page, which
+variables with the words of docs/settings.md. Both are copied into the page, which
 has to work from a file and without any request.
 
     python scripts/setup_page.py            write them into the page
@@ -13,7 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGE = ROOT / "docs" / "setup" / "index.html"
-READMES = {"eng": "README.md", "ru": "README.ru.md"}
+PAGES = {"eng": "docs/settings.md", "ru": "docs/settings.ru.md"}
 DATA = re.compile(r'(<script type="application/json" id="data">)(.*?)(</script>)', re.DOTALL)
 # | **Category** | `NAME` | description | default | note |
 ROW = re.compile(r"^\|([^|]*)\| `([A-Z_]+)` \|([^|]*)\|[^|]*\|([^|]*)\|", re.MULTILINE)
@@ -24,21 +24,21 @@ def read(name: str) -> str:
 
 
 def plain(text: str) -> str:
-    """Links to other parts of the README lead nowhere from the page."""
+    """Links to other pages of the documentation lead nowhere from the page."""
     return re.sub(r"\[([^]]+)]\((?!https:)[^)]+\)", r"\1", text).strip()
 
 
-def described(readme: str) -> dict[str, dict[str, str]]:
+def described(page_name: str) -> dict[str, dict[str, str]]:
     found, group = {}, ""
-    for category, name, text, note in ROW.findall(read(readme)):
+    for category, name, text, note in ROW.findall(read(page_name)):
         group = category.strip().strip("*") or group
         found[name] = {"group": group, "text": plain(text), "note": plain(note)}
     return found
 
 
 def data() -> str:
-    texts = {lang: described(readme) for lang, readme in READMES.items()}
-    variables = {name: {lang: texts[lang][name] for lang in READMES} for name in texts["eng"]}
+    texts = {lang: described(name) for lang, name in PAGES.items()}
+    variables = {name: {lang: texts[lang][name] for lang in PAGES} for name in texts["eng"]}
     code = json.dumps({"env": read(".env.example"), "variables": variables}, ensure_ascii=False, indent=1)
     return code.replace("</", "<\\/")
 

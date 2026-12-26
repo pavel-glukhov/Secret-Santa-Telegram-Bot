@@ -1,4 +1,4 @@
-# An example for a Prometheus in the Docker network of the bot, see "Logs and monitoring" in README.md.
+# An example for a Prometheus in the Docker network of the bot, see docs/admin.md.
 # With a Prometheus of your own, copy the two jobs and alerts.yml.
 global:
   scrape_interval: 30s
