@@ -4,6 +4,7 @@ the instance lock, the scheduler's jobs, the broadcast, the results of the
 draws waiting to be sent.
 """
 import asyncio
+import logging
 import time
 from datetime import timezone
 
@@ -14,6 +15,8 @@ from app.core.database.repo.game_result import GameResultRepo
 from app.core.health import instance_lock
 from app.core.redis import get_redis_client
 from app.core.scheduler.operations import EXCHANGE, FOLLOWUP, REMINDER, TaskScheduler
+
+logger = logging.getLogger(__name__)
 
 STARTED = time.monotonic()
 OK, DOWN, NONE = '✅', '❌', '—'
@@ -46,7 +49,8 @@ def job_kind(job_id: str) -> str:
 async def _ok(check) -> bool:
     try:
         return bool(await asyncio.wait_for(check(), CHECK_TIMEOUT))
-    except Exception:  # a status must be shown whatever a service does
+    except Exception as e:  # a status must be shown whatever a service does
+        logger.warning(f'A check for /status failed: {type(e).__name__}: {e}')
         return False
 
 

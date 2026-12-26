@@ -11,7 +11,7 @@ import logging
 import os
 import socket
 import tempfile
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 from redis import Redis
@@ -29,27 +29,47 @@ HEARTBEAT_FILE = Path(tempfile.gettempdir()) / "santa-heartbeat"
 CHECK_INTERVAL = 20
 HEARTBEAT_MAX_AGE = 60
 CHECK_TIMEOUT = 5
+SERVICES = ("postgres", "redis")
 
 LOCK_KEY = "santa:instance"
 # a lock not refreshed for this long (the instance was killed) is free again
 LOCK_TTL = 60
 
 
-async def services_ok(timeout: float = CHECK_TIMEOUT) -> bool:
-    """PostgreSQL and Redis answer within the timeout. Does not raise."""
+async def service_problems(timeout: float = CHECK_TIMEOUT) -> dict[str, str]:
+    """{service: error} of PostgreSQL and Redis that do not answer within the timeout. Does not raise."""
+    answers = await asyncio.gather(_problem(_ping_database(), timeout), _problem(_ping_redis(), timeout))
+    return {name: problem for name, problem in zip(SERVICES, answers) if problem}
+
+
+async def _problem(ping: Awaitable, timeout: float) -> str | None:
     try:
-        await asyncio.wait_for(
-            asyncio.gather(_ping_database(), asyncio.to_thread(lambda: get_redis_client().ping())),
-            timeout)
-    except (TimeoutError, RedisError, SQLAlchemyError, OSError) as e:
+        await asyncio.wait_for(ping, timeout)
+    except TimeoutError:
+        return f"no answer within {timeout:.0f} s"
+    except (RedisError, SQLAlchemyError, OSError) as e:
         logger.debug("Health check failed", exc_info=e)
-        return False
-    return True
+        # not the text: it may name the address and the user of the database
+        return type(e.__cause__ or e).__name__
+    return None
 
 
 async def _ping_database() -> None:
     async with get_session() as session:
         await session.execute(text("SELECT 1"))
+
+
+async def _ping_redis() -> None:
+    await asyncio.to_thread(lambda: get_redis_client().ping())
+
+
+async def health_report() -> tuple[bool, dict]:
+    """(healthy, the answer of /health): the state of every service and of the instance lock."""
+    problems = await service_problems()
+    checks = {name: problems.get(name, "ok") for name in SERVICES}
+    checks["instance_lock"] = "ok" if instance_lock.held else "not held"
+    healthy = all(state == "ok" for state in checks.values())
+    return healthy, {"status": "ok" if healthy else "unavailable", "checks": checks}
 
 
 class InstanceLock:
@@ -128,20 +148,26 @@ class Monitor:
         self.heartbeat = heartbeat
         self.interval = interval
         self.healthy = True
+        # the scheduler asks before it goes to Redis
+        self.redis_answers = True
         self._task: asyncio.Task | None = None
 
     async def check(self) -> bool:
-        try:
-            healthy = await services_ok() and await asyncio.wait_for(self.lock.refresh(), CHECK_TIMEOUT)
-        except (TimeoutError, RedisError, OSError) as e:
-            logger.debug("Instance lock refresh failed", exc_info=e)
-            healthy = False
+        problems = await service_problems()
+        self.redis_answers = "redis" not in problems
+        if not problems:
+            try:
+                if not await asyncio.wait_for(self.lock.refresh(), CHECK_TIMEOUT):
+                    problems["instance_lock"] = "held by another instance"
+            except (TimeoutError, RedisError, OSError) as e:
+                problems["instance_lock"] = f"not refreshed, {type(e).__name__}"
+        healthy = not problems
         if healthy != self.healthy:
             if healthy:
                 logger.info("Health check passes again")
             else:
-                logger.error("Health check failed: PostgreSQL or Redis does not answer, "
-                             "or another instance holds the lock")
+                logger.error("Health check failed: "
+                             + ", ".join(f"{name}: {problem}" for name, problem in problems.items()))
         self.healthy = healthy
         return healthy
 
@@ -164,6 +190,7 @@ class Monitor:
         if self._task is not None:
             self._task.cancel()
             self._task = None
+        self.redis_answers = True
         self.heartbeat.unlink(missing_ok=True)
 
 

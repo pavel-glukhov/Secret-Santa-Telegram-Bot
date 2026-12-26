@@ -3,6 +3,7 @@ The draw of a room: scheduled, moved or cancelled, by the owner in the bot or
 by an administrator in the panel. The draw itself is
 app.bot.communication.result_mailing, where the stored jobs look for it.
 """
+import logging
 from datetime import date, datetime, timezone
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -19,6 +20,8 @@ from app.bot.utils import to_user_timezone
 from app.core.database.models import Room
 from app.core.database.repo.rooms import RoomRepo
 from app.core.scheduler.operations import REMINDER, TaskScheduler, room_task_id
+
+logger = logging.getLogger(__name__)
 
 
 async def set_draw(session: AsyncSession, room: Room, draw_at: datetime, draw_day: date,
@@ -41,6 +44,8 @@ async def set_draw(session: AsyncSession, room: Room, draw_at: datetime, draw_da
         room_number=room.number,
     )
     schedule_draw_reminder(room.number, job.next_run_time)
+    logger.info(f'The draw of the room [{room.number}] is set to {job.next_run_time}'
+                + (f', it was {previous_draw_at}' if previous_draw_at else ''))
 
     reset_gift_day = None
     if room.exchange_date and room.exchange_date < draw_day:
@@ -48,6 +53,7 @@ async def set_draw(session: AsyncSession, room: Room, draw_at: datetime, draw_da
         reset_gift_day = room.exchange_date
         await RoomRepo(session).update(room.number, exchange_date=None)
         remove_exchange_reminder(room.number)
+        logger.info(f'The gift day of the room [{room.number}] is reset: {reset_gift_day} is before the draw')
     return reset_gift_day, await _draw_notices(session, room, owner_id, job.next_run_time, previous_draw_at)
 
 
@@ -59,6 +65,7 @@ async def cancel_draw(session: AsyncSession, room_number: int) -> bool:
     await RoomRepo(session).update(room_number, draw_at=None)
     TaskScheduler().remove_task(room_number)
     TaskScheduler().remove_task(room_task_id(room_number, REMINDER))
+    logger.info(f'The draw of the room [{room_number}] was cancelled')
     return True
 
 

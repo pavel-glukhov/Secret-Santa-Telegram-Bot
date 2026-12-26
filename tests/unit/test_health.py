@@ -96,21 +96,34 @@ def heartbeat(tmp_path):
 
 
 async def test_heartbeat_is_touched_while_services_answer(lock, heartbeat, monkeypatch):
-    monkeypatch.setattr(health, "services_ok", AsyncMock(return_value=True))
+    monkeypatch.setattr(health, "service_problems", AsyncMock(return_value={}))
     await lock.acquire(wait=0)
     assert await Monitor(lock, heartbeat).beat() is True
     assert heartbeat.exists()
 
 
 async def test_no_heartbeat_when_a_service_is_down(lock, heartbeat, monkeypatch):
-    monkeypatch.setattr(health, "services_ok", AsyncMock(return_value=False))
+    monkeypatch.setattr(health, "service_problems", AsyncMock(return_value={"postgres": "OSError"}))
     await lock.acquire(wait=0)
     assert await Monitor(lock, heartbeat).beat() is False
     assert not heartbeat.exists()
 
 
+async def test_the_scheduler_is_told_when_redis_is_down_and_back(lock, heartbeat, monkeypatch):
+    problems = AsyncMock(return_value={"redis": "ConnectionError"})
+    monkeypatch.setattr(health, "service_problems", problems)
+    await lock.acquire(wait=0)
+    monitor = Monitor(lock, heartbeat)
+    await monitor.check()
+    assert not monitor.redis_answers
+    # PostgreSQL is not a reason to stop the scheduler
+    problems.return_value = {"postgres": "OSError"}
+    await monitor.check()
+    assert monitor.redis_answers
+
+
 async def test_no_heartbeat_when_another_instance_took_the_lock(lock, other, heartbeat, monkeypatch):
-    monkeypatch.setattr(health, "services_ok", AsyncMock(return_value=True))
+    monkeypatch.setattr(health, "service_problems", AsyncMock(return_value={}))
     await lock.acquire(wait=0)
     get_redis_client().set(lock.key, other.owner)
     assert await Monitor(lock, heartbeat).beat() is False
@@ -118,7 +131,7 @@ async def test_no_heartbeat_when_another_instance_took_the_lock(lock, other, hea
 
 
 async def test_monitor_touches_the_heartbeat_until_stopped(lock, heartbeat, monkeypatch):
-    monkeypatch.setattr(health, "services_ok", AsyncMock(return_value=True))
+    monkeypatch.setattr(health, "service_problems", AsyncMock(return_value={}))
     await lock.acquire(wait=0)
     monitor = Monitor(lock, heartbeat, interval=0.01)
     monitor.start()
@@ -131,13 +144,13 @@ async def test_monitor_touches_the_heartbeat_until_stopped(lock, heartbeat, monk
     assert not heartbeat.exists()
 
 
-async def test_services_ok_with_database_and_redis(db_engine, redis_server):
-    assert await health.services_ok() is True
+async def test_no_problems_with_database_and_redis(db_engine, redis_server):
+    assert await health.service_problems() == {}
 
 
 async def test_services_not_ok_without_redis(db_engine, redis_server, monkeypatch):
     monkeypatch.setattr(health, "get_redis_client", lambda: SimpleNamespace(ping=_refused))
-    assert await health.services_ok() is False
+    assert await health.service_problems() == {"redis": "ConnectionError"}
 
 
 @pytest.fixture
@@ -151,9 +164,15 @@ def client():
 @pytest.mark.parametrize("held, services, status", [
     (True, True, 200), (True, False, 503), (False, True, 503)])
 def test_health_endpoint(client, monkeypatch, held, services, status):
-    monkeypatch.setattr(health_route.instance_lock, "held", held)
-    monkeypatch.setattr(health_route, "services_ok", AsyncMock(return_value=services))
-    assert client.get("/health").status_code == status
+    monkeypatch.setattr(health.instance_lock, "held", held)
+    monkeypatch.setattr(health, "service_problems",
+                        AsyncMock(return_value={} if services else {"postgres": "OSError"}))
+    answer = client.get("/health")
+    assert answer.status_code == status
+    assert answer.json() == {
+        "status": "ok" if status == 200 else "unavailable",
+        "checks": {"postgres": "ok" if services else "OSError", "redis": "ok",
+                   "instance_lock": "ok" if held else "not held"}}
 
 
 def _backend_healthcheck(compose_file):

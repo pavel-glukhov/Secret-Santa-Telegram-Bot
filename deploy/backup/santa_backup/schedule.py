@@ -4,13 +4,13 @@ from collections.abc import Callable
 from datetime import datetime, time, timedelta
 from pathlib import Path
 
-from santa_backup import config
+from santa_backup import config, metrics
 from santa_backup.alerts import alert
 from santa_backup.errors import ConfigError
 from santa_backup.log import log
 
 RETRY_AFTER = timedelta(hours=1)
-DONE_FILE = Path(config.LOCAL_ROOT) / '.last_backup'
+DONE_FILE = metrics.DONE_FILE
 HEALTH_FILE = Path('/tmp/backup-health')
 
 
@@ -33,7 +33,8 @@ class Scheduler:
         self.done_file = done_file
         self.health_file = health_file
         self.due: datetime | None = None
-        self.failed: set[str] = set()
+        # not changed in place: the thread of the metrics reads it
+        self.failed: frozenset[str] = frozenset()
         self.retry_at: datetime | None = None
         self.config_error = ''
 
@@ -44,7 +45,7 @@ class Scheduler:
         except ConfigError as error:
             if str(error) != self.config_error:
                 self.config_error = str(error)
-                log(f'❌ {error}')
+                log(str(error), 'ERROR')
                 alert(str(error))
             self._health(str(error))
             return
@@ -55,7 +56,7 @@ class Scheduler:
         due = last_due(now, settings.times)
         first_try = due != self.due
         if first_try:
-            self.due, self.failed, self.retry_at = due, set(), None
+            self.due, self.failed, self.retry_at = due, frozenset(), None
             if self._done() >= due:
                 self._health('')
                 return
@@ -66,7 +67,7 @@ class Scheduler:
         # after a failure only what has not got its copy; a dump that failed is missing everywhere
         chosen = self.failed if self.failed and self.failed <= names else names
         errors = self.run(tuple(d for d in settings.destinations if d.name in chosen))
-        self.failed = set(errors)
+        self.failed = frozenset(errors)
         if errors:
             text = '; '.join(f'{name}: {error}' for name, error in errors.items())
             self.retry_at = now + RETRY_AFTER
@@ -79,7 +80,7 @@ class Scheduler:
             try:
                 self.done_file.write_text(due.isoformat())
             except OSError as error:
-                log(f'{self.done_file} is not written, a restart will repeat the backup: {error.strerror}')
+                log(f'{self.done_file} is not written, a restart will repeat the backup: {error.strerror}', 'WARNING')
 
     def _done(self) -> datetime:
         try:
@@ -94,6 +95,7 @@ class Scheduler:
 def run_forever(run: Callable[[tuple], dict[str, str]]) -> None:
     log('The backups are scheduled. By hand: docker compose exec backup backup run')
     scheduler = Scheduler(run)
+    metrics.serve(lambda: scheduler.failed | ({metrics.CONFIG} if scheduler.config_error else set()))
     while True:
         scheduler.step(datetime.now())
         clock.sleep(20)

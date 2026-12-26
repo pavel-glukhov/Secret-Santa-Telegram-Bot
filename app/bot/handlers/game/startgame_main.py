@@ -107,6 +107,7 @@ async def calendar_change_month(callback: CallbackQuery,
         _, _, year, month = callback.data.split("_")
         month_start = date(int(year), int(month), 1)
     except ValueError:
+        logger.warning(f'Unexpected callback data {callback.data!r} from [{callback.from_user.id}]')
         return
     today = (await _user_now(session, callback.from_user.id)).date()
     if month_start < today.replace(day=1):
@@ -126,6 +127,7 @@ async def calendar_day_selected(callback: CallbackQuery,
     try:
         selected_day = date.fromisoformat(callback.data.removeprefix('cal_day_'))
     except ValueError:
+        logger.warning(f'Unexpected callback data {callback.data!r} from [{callback.from_user.id}]')
         return
     now = (await _user_now(session, callback.from_user.id)).replace(tzinfo=None)
     if selected_day < now.date():
@@ -151,6 +153,7 @@ async def calendar_time_selected(callback: CallbackQuery,
         selected_day = date.fromisoformat(state_data['selected_date'])
         start_time, end_time = parse_hhmm(start), parse_hhmm(end)
     except (KeyError, ValueError):
+        logger.warning(f'Unexpected callback data {callback.data!r} from [{callback.from_user.id}]')
         return
 
     now = (await _user_now(session, callback.from_user.id)).replace(tzinfo=None)

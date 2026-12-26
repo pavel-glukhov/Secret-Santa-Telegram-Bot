@@ -19,6 +19,7 @@ from aiogram.types import ErrorEvent, Update, User
 from app.bot.keyboards.common import generate_inline_keyboard
 from app.bot.loader import dp
 from app.bot.languages.loader import resolve_language, translation
+from app.core import metrics
 from app.core.database.repo.users import UserRepo
 from app.core.database.sessions import get_session
 
@@ -51,6 +52,7 @@ async def handle_error(event: ErrorEvent, bot: Bot) -> bool:
         logger.info(f"Update {update.update_id}: user [{user_id}] blocked the bot")
         return True
 
+    metrics.UNHANDLED_ERRORS.inc()
     logger.error(f"Unhandled error in update {update.update_id} from user [{user_id}]",
                  exc_info=exception)
     if user is None or chat_id is None:

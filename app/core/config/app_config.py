@@ -8,6 +8,8 @@ from sqlalchemy.engine import URL
 
 from app.core.alerts import install_alert_handler
 
+logger = logging.getLogger(__name__)
+
 ROOT_PATH = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(__file__))))
 
 
@@ -21,6 +23,16 @@ class WebSettings:
 @dataclass
 class LoggingConfig:
     config_file: str
+    level: str = 'INFO'
+    # json or text
+    format: str = 'json'
+
+
+@dataclass
+class MetricsConfig:
+    """/metrics and /health on a port of their own, not for the internet."""
+    enabled: bool = False
+    port: int = 9464
 
 
 @dataclass
@@ -86,8 +98,13 @@ class AppConfig:
     redis: RedisConfig
     room: RoomConfig
     log: LoggingConfig
+    metrics: MetricsConfig
     encryption: Encryption
     support_account: str
+
+
+def _is_on(name: str) -> bool:
+    return os.getenv(name, '').strip().lower() in ('1', 'true', 'yes')
 
 
 @lru_cache
@@ -103,7 +120,7 @@ def load_config() -> AppConfig:
                 ROOT_PATH, 'app', 'bot', 'languages', 'dicts'
             ),
             admin_chat_id=os.getenv('TELEGRAM_CHAT_ID') or None,
-            test_server=os.getenv('TELEGRAM_TEST_SERVER', '').lower() in ('1', 'true', 'yes'),
+            test_server=_is_on('TELEGRAM_TEST_SERVER'),
             api_server=(os.getenv('TELEGRAM_API_SERVER') or '').rstrip('/') or None,
         ),
         web=WebSettings(
@@ -114,23 +131,29 @@ def load_config() -> AppConfig:
             name=os.getenv('DATABASE_NAME'),
             user=os.getenv('DATABASE_USER'),
             password=os.getenv('DATABASE_PASSWORD'),
-            port=os.getenv('DATABASE_PORT'),
-            host=os.getenv('DATABASE_HOST'),
-            pool_size=int(os.getenv('POOL_SIZE')),
-            max_overflow=int(os.getenv('MAX_OVERFLOW')),
+            port=os.getenv('DATABASE_PORT') or '5432',
+            host=os.getenv('DATABASE_HOST') or 'db',
+            pool_size=int(os.getenv('POOL_SIZE') or 5),
+            max_overflow=int(os.getenv('MAX_OVERFLOW') or 10),
         ),
         redis=RedisConfig(
-            db=os.getenv('REDIS_DB'),
-            host=os.getenv('REDIS_HOST'),
-            port=os.getenv('REDIS_PORT'),
+            db=os.getenv('REDIS_DB') or '0',
+            host=os.getenv('REDIS_HOST') or 'redis',
+            port=os.getenv('REDIS_PORT') or '6379',
             password=os.getenv("REDIS_PASSWORD"),
         ),
         room=RoomConfig(
-            room_number_length=int(os.getenv('ROOM_NUMBER_LENGTH')),
-            user_rooms_count=int(os.getenv('USER_ROOMS_LIMIT'))
+            room_number_length=int(os.getenv('ROOM_NUMBER_LENGTH') or 6),
+            user_rooms_count=int(os.getenv('USER_ROOMS_LIMIT') or 3)
         ),
         log=LoggingConfig(
-            config_file='logging.yaml'
+            config_file='logging.yaml',
+            level=(os.getenv('LOG_LEVEL') or 'INFO').upper(),
+            format=(os.getenv('LOG_FORMAT') or 'json').lower(),
+        ),
+        metrics=MetricsConfig(
+            enabled=_is_on('METRICS_ENABLED'),
+            port=int(os.getenv('METRICS_PORT') or 9464),
         ),
         encryption=Encryption(
             key=os.getenv('ENCRYPT_SECRET_KEY')
@@ -155,6 +178,19 @@ def setup_logging(config: AppConfig) -> None:
     with open(configuration_file) as stream:
         logging_cfg = yaml.load(stream, Loader=yaml.FullLoader)
 
+    unknown = []
+    if config.log.level in logging.getLevelNamesMapping():
+        logging_cfg['loggers']['app']['level'] = config.log.level
+    else:
+        unknown.append(f'LOG_LEVEL "{config.log.level}"')
+    if config.log.format in logging_cfg['formatters']:
+        logging_cfg['handlers']['console']['formatter'] = config.log.format
+    else:
+        unknown.append(f'LOG_FORMAT "{config.log.format}"')
+
     logging.config.dictConfig(logging_cfg)
+    logging.captureWarnings(True)
+    for setting in unknown:
+        logger.warning(f'{setting} is unknown, the default is used')
     install_alert_handler(config.bot.token, config.bot.admin_chat_id, test_server=config.bot.test_server,
                           api_server=config.bot.api_server)

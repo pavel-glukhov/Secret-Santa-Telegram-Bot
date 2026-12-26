@@ -1,9 +1,18 @@
 # What both modes share, not a file to start: docker-compose.yaml (webhook) and
 # docker-compose_long_polling.yaml (polling) extend it.
+
+# the logs of a container take at most 50 MB
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "5"
+
 services:
   db:
     image: postgres:18.7
     restart: always
+    logging: *logging
     env_file:
       - .env
     environment:
@@ -23,6 +32,7 @@ services:
   redis:
     image: redis:8.12.2
     restart: always
+    logging: *logging
     env_file:
       - .env
     command:
@@ -32,7 +42,7 @@ services:
       - --loglevel ${REDIS_LOGLEVEL:-warning}
       - --maxmemory ${REDIS_MAXMEM:-300mb}
       # draw jobs and FSM states must never be evicted
-      - --maxmemory-policy ${REDIS_POLICY:-noeviction}
+      - --maxmemory-policy noeviction
       - --requirepass ${REDIS_PASSWORD}
     volumes:
       - redis_data:/data
@@ -44,6 +54,7 @@ services:
 
   migrate:
     build: .
+    logging: *logging
     command: alembic upgrade head
     env_file:
       - .env
@@ -55,10 +66,14 @@ services:
   backend:
     build: .
     restart: always
+    logging: *logging
+    # /metrics and /health when METRICS_ENABLED is set: for the containers of the same network, not for the computer
+    expose:
+      - "${METRICS_PORT:-9464}"
     env_file:
       - .env
     environment:
-      - TZ=${SERVER_TIMEZONE}
+      - TZ=${SERVER_TIMEZONE:-UTC}
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -69,6 +84,7 @@ services:
   backup:
     build: ./deploy/backup
     restart: always
+    logging: *logging
     init: true
     # not env_file: ENCRYPT_SECRET_KEY and the other secrets are of no use here
     environment:
@@ -86,6 +102,9 @@ services:
       TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
       TELEGRAM_TEST_SERVER: ${TELEGRAM_TEST_SERVER:-}
       TELEGRAM_API_SERVER: ${TELEGRAM_API_SERVER:-}
+      LOG_FORMAT: ${LOG_FORMAT:-}
+      METRICS_ENABLED: ${METRICS_ENABLED:-}
+      METRICS_PORT: ${METRICS_PORT:-}
       BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-7}
       BACKUP_EXTRA_ROOT: ${BACKUP_EXTRA_ROOT:-}
     volumes:

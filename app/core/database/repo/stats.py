@@ -7,6 +7,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database.models import Donation, GameResult, Room, User
 
 
+# an ordinary draw is over by then, results sent to a big room included
+OVERDUE_AFTER = timedelta(minutes=5)
+
+
 def _local_day(moment: datetime):
     return (moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)).astimezone().date()
 
@@ -41,6 +45,29 @@ class StatsRepo:
             'rooms': rooms[0], 'open_rooms': rooms[1],
             'drawn_rooms': results[0], 'players': results[1], 'sent': results[2], 'received': results[3],
             'stars': int(donations[0]), 'donations': donations[1],
+        }
+
+    async def state(self) -> dict[str, int]:
+        """The numbers for the monitoring: what is there now and what is stuck."""
+        now = datetime.now(timezone.utc)
+        users = (await self.session.execute(select(
+            func.count(User.user_id),
+            func.count(User.user_id).filter(User.is_active.isnot(False), User.banned_at.is_(None)),
+        ))).one()
+        rooms = (await self.session.execute(select(
+            func.count(Room.id),
+            func.count(Room.id).filter(Room.is_closed.isnot(True)),
+            # draw_at is emptied when the results have been sent
+            func.count(Room.id).filter(Room.draw_at < now - OVERDUE_AFTER),
+        ))).one()
+        undelivered = await self.session.scalar(
+            select(func.count(GameResult.id)).join(Room)
+            .where(GameResult.result_delivered_at.is_(None), GameResult.sender_id.isnot(None),
+                   Room.draw_at.is_(None)))
+        return {
+            'users_active': users[1], 'users_unreachable': users[0] - users[1],
+            'rooms_open': rooms[1], 'rooms_closed': rooms[0] - rooms[1],
+            'draws_overdue': rooms[2], 'results_undelivered': undelivered,
         }
 
     async def by_day(self, days: int) -> list[dict]:

@@ -20,4 +20,4 @@ def alert(text: str) -> None:
             response.read()
     except (OSError, ValueError) as error:
         # the text of the error may hold the address with the token
-        log(f'The alert was not sent to Telegram: {type(error).__name__}')
+        log(f'The alert was not sent to Telegram: {type(error).__name__}', 'WARNING')

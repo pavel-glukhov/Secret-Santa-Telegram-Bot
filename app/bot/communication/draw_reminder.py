@@ -17,6 +17,7 @@ from app.core.database.repo.game_result import GameResultRepo
 from app.core.database.repo.rooms import RoomRepo
 from app.core.database.repo.wishes import WishRepo
 from app.core.database.sessions import get_session
+from app.core.logs import add_context
 from app.core.scheduler.operations import REMINDER, TaskScheduler, room_task_id
 
 logger = logging.getLogger(__name__)
@@ -44,6 +45,7 @@ async def send_draw_reminder(room_number: int) -> None:
     The reminder job. Nothing is sent when the room is gone or closed, or
     when the job runs late, after the draw time or once the draw is cancelled.
     """
+    add_context(room=room_number)
     draw = TaskScheduler().get_task(room_task_id(room_number))
     if draw is None or draw.next_run_time is None or draw.next_run_time <= datetime.now(timezone.utc):
         logger.info(f'The reminder for the room [{room_number}] was skipped: no draw ahead.')

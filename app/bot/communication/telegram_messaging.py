@@ -18,6 +18,7 @@ from aiogram.exceptions import (TelegramAPIError, TelegramBadRequest,
 from aiohttp import ClientError
 
 from app.bot.loader import bot
+from app.core import metrics
 
 logger = logging.getLogger(__name__)
 
@@ -68,8 +69,15 @@ async def send_message(user_id: int,
                        max_retries: int = 3,
                        **kwargs) -> str:
     """Send one message; returns DELIVERED, BLOCKED (the user blocked the bot) or FAILED."""
+    outcome = await _send(user_id, text, disable_notification, max_retries, **kwargs)
+    metrics.MESSAGES.labels(outcome).inc()
+    return outcome
+
+
+async def _send(user_id: int, text: str, disable_notification: bool, max_retries: int, **kwargs) -> str:
     if len(text) > MAX_TEXT_LENGTH:
-        logger.error(f"Text too long: {len(text)} characters. Telegram limit is {MAX_TEXT_LENGTH}")
+        logger.error(f"Target [ID:{user_id}]: text too long, {len(text)} characters. "
+                     f"Telegram limit is {MAX_TEXT_LENGTH}")
         return FAILED
     send_kwargs = {k: v for k, v in kwargs.items() if k in SEND_KWARGS}
 
@@ -86,11 +94,13 @@ async def send_message(user_id: int,
 
         except TelegramRetryAfter as e:
             logger.warning(f"Target [ID:{user_id}]: too many requests, everyone waits {e.retry_after} s")
+            metrics.SEND_RETRIES.labels('flood_limit').inc()
             limiter.hold(e.retry_after)
 
         # aiogram wraps the errors of the connection and the timeouts in TelegramNetworkError
         except (TelegramServerError, TelegramNetworkError, ClientError) as e:
             logger.warning(f"Target [ID:{user_id}]: {type(e).__name__}, retrying")
+            metrics.SEND_RETRIES.labels('connection').inc()
             await asyncio.sleep(min(2 ** attempt, 60))
 
         except (TelegramBadRequest, TelegramNotFound) as e:
@@ -149,7 +159,8 @@ async def send_many(messages: list[dict],
         if isinstance(message, dict) and 'user_id' in message and 'text' in message:
             valid.append(message)
         else:
-            logger.error(f"Incorrect message data: {message}")
+            # without the values: the text may hold an address
+            logger.error(f"Incorrect message data: {list(message) if isinstance(message, dict) else type(message)}")
 
     async def send(message: dict) -> str:
         outcome = await send_message(message['user_id'], message['text'], reply_markup=message.get('reply_markup'))

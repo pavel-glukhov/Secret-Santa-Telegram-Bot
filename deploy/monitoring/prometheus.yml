@@ -1,0 +1,18 @@
+# An example for a Prometheus in the Docker network of the bot, see "Logs and monitoring" in README.md.
+# With a Prometheus of your own, copy the two jobs and alerts.yml.
+global:
+  scrape_interval: 30s
+  # the bot waits up to 5 s for a database that does not answer
+  scrape_timeout: 20s
+
+rule_files:
+  - alerts.yml
+
+scrape_configs:
+  - job_name: santa-bot
+    static_configs:
+      - targets: ["backend:9464"]
+
+  - job_name: santa-backup
+    static_configs:
+      - targets: ["backup:9464"]

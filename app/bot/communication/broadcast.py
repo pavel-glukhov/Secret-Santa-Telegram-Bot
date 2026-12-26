@@ -80,6 +80,7 @@ def stop_broadcast() -> bool:
     if not redis.exists(STATE_KEY):
         return False
     redis.hset(STATE_KEY, 'status', STOPPING)
+    logger.info('The broadcast is being stopped')
     return True
 
 
@@ -109,7 +110,15 @@ async def _disable(user_id: int) -> None:
 def _run(resumed: bool = False) -> None:
     task = asyncio.create_task(_send_all(resumed))
     tasks.add(task)
-    task.add_done_callback(tasks.discard)
+    task.add_done_callback(_finished)
+
+
+def _finished(task: asyncio.Task) -> None:
+    tasks.discard(task)
+    # nobody awaits the task: without this a failure would leave no trace
+    if not task.cancelled() and task.exception():
+        logger.error('The broadcast was interrupted, it goes on at the next start of the bot',
+                     exc_info=task.exception())
 
 
 async def _send_all(resumed: bool) -> None:

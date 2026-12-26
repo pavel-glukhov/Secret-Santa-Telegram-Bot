@@ -1,0 +1,56 @@
+# Alerts of the bot for Prometheus. The texts are for the administrator.
+groups:
+  - name: secret-santa
+    rules:
+      - alert: SantaDown
+        expr: up{job=~"santa-.*"} == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.job }} does not answer"
+
+      - alert: SantaServiceDown
+        # not "for": a slow answer of a bot in trouble would start the time again
+        expr: max_over_time(santa_service_up[2m]) == 0
+        labels: {severity: critical}
+        annotations:
+          summary: "The bot has no connection to {{ $labels.service }}"
+
+      - alert: SantaDrawOverdue
+        expr: santa_draws_overdue > 0
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $value }} draws should have been held already"
+
+      - alert: SantaJobFailed
+        expr: increase(santa_jobs_total{result=~"error|missed"}[15m]) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "The job {{ $labels.task }} failed: {{ $labels.result }}"
+
+      - alert: SantaUnhandledErrors
+        expr: increase(santa_unhandled_errors_total[15m]) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "Users got an error the bot did not expect, see the log"
+
+      - alert: SantaMessagesFail
+        expr: increase(santa_messages_total{result="failed"}[15m]) > 5
+        labels: {severity: warning}
+        annotations:
+          summary: "Telegram does not take the messages of the bot"
+
+      - alert: SantaBackupFailed
+        expr: santa_backup_failed == 1
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "The backup failed: {{ $labels.name }}"
+
+      - alert: SantaBackupOld
+        expr: time() - santa_backup_last_success_timestamp_seconds > 26 * 3600
+        for: 10m
+        labels: {severity: critical}
+        annotations:
+          summary: "No complete backup for more than a day"

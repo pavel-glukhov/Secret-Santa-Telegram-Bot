@@ -59,6 +59,7 @@ async def exchange_change_month(callback: types.CallbackQuery,
         _, _, year, month = callback.data.split('_')
         month_start = date(int(year), int(month), 1)
     except ValueError:
+        logger.warning(f'Unexpected callback data {callback.data!r} from [{callback.from_user.id}]')
         return
     first_day = await _first_day(session, callback.from_user.id, room_number)
     if month_start < first_day.replace(day=1):
@@ -81,6 +82,7 @@ async def exchange_day_selected(callback: types.CallbackQuery,
     try:
         selected_day = date.fromisoformat(callback.data.removeprefix('cal_day_'))
     except ValueError:
+        logger.warning(f'Unexpected callback data {callback.data!r} from [{callback.from_user.id}]')
         return
     if await _draw_held(session, room_number):
         await state.clear()

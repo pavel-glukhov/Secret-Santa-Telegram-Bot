@@ -190,6 +190,7 @@ async def process_timezone_callback(callback: types.CallbackQuery,
         return
 
     await UserRepo(session).update_user(user_id=callback.from_user.id, timezone=timezone)
+    logger.info(f'The user [{callback.from_user.id}] chose the timezone {timezone}')
     source = await _source_callback(state)
     await state.clear()
     await callback.message.edit_text(

@@ -1,88 +1,42 @@
+# LOG_LEVEL and LOG_FORMAT of .env change the level of "app" and the format, see setup_logging.
 version: 1
 disable_existing_loggers: False
 
 formatters:
-  default:
-    format: "%(asctime)s\t%(levelname)s\t%(filename)s:%(lineno)d\t%(message)s"
-    datefmt: "%Y-%m-%d %H:%M:%S"
   json:
-    format: '{"timestamp": "%(asctime)s", "level": "%(levelname)s", "filename": "%(filename)s", "lineno": %(lineno)d, "message": "%(message)s"}'
-    datefmt: "%Y-%m-%d %H:%M:%S"
+    (): app.core.logs.JsonFormatter
+  text:
+    (): app.core.logs.TextFormatter
 
 handlers:
-  console_handler:
+  console:
     class: logging.StreamHandler
-    level: INFO
     formatter: json
     stream: ext://sys.stdout
+  metrics:
+    class: app.core.metrics.LogCounter
+    level: WARNING
+
+# every record goes through the root: one format, also for the libraries not named below
+root:
+  level: WARNING
+  handlers: [console, metrics]
 
 loggers:
   app:
     level: INFO
-    handlers: [console_handler]
-    propagate: yes
 
-  fastapi:
-    level: INFO
-    handlers: [console_handler]
-    propagate: yes
-
-  aiogram.event:
-    level: WARNING
-    handlers: [console_handler]
-    propagate: no
-
+  # start and stop of the polling, a lost connection
   aiogram.dispatcher:
     level: INFO
-    handlers: [console_handler]
-    propagate: no
-
-  sqlalchemy:
-    level: WARNING
-    handlers: [console_handler]
-    propagate: yes
-
-  sqlalchemy.engine:
-    level: WARNING
-    handlers: [console_handler]
-    propagate: no
-
-  sqlalchemy.orm:
-    level: WARNING
-    handlers: [console_handler]
-    propagate: no
-
-  apscheduler:
-    level: INFO
-    handlers: [console_handler]
-    propagate: yes
-
-  redis:
-    level: WARNING
-    handlers: [console_handler]
-    propagate: yes
-
-  asyncio:
-    level: WARNING
-    handlers: [console_handler]
-    propagate: yes
-
-  asyncpg:
-    level: WARNING
-    handlers: [console_handler]
-    propagate: no
 
   uvicorn:
     level: INFO
-    handlers: [console_handler]
-    propagate: no
+    handlers: []
+    propagate: yes
 
-  uvicorn.error:
-    level: ERROR
-    handlers: [console_handler]
-    propagate: no
-
+  # WARNING, not INFO: the address of the webhook contains the token
   uvicorn.access:
     level: WARNING
-    handlers: [console_handler]
-    propagate: no
+    handlers: []
+    propagate: yes

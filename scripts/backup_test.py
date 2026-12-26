@@ -26,6 +26,7 @@ TELEGRAM_API_SERVER=http://telegram:8080
 SERVER_TIMEZONE=Asia/Almaty
 BACKUP_ROOT={root}/local
 BACKUP_KEEP_DAYS=7
+METRICS_ENABLED=true
 """
 # the settings of the person who runs the test (.env, config/backup) must not get in
 OVERRIDE = """
@@ -87,6 +88,10 @@ class Stack:
     def redis(self, *args: str) -> str:
         return self.compose("exec", "-T", "-e", "REDISCLI_AUTH=redis-pa$s", "redis", "redis-cli", *args).strip()
 
+    def metrics(self) -> str:
+        return self.compose("exec", "-T", "telegram", "python3", "-c",
+                            "import urllib.request as r; print(r.urlopen('http://backup:9464/metrics').read().decode())")
+
     def configure(self, *destinations: dict) -> None:
         text = json.dumps({"times": ["03:00"], "destinations": destinations})
         (self.folder / "config" / "backup.json").write_text(text, encoding="utf-8")
@@ -124,6 +129,8 @@ def scenario(stack: Stack) -> None:
     wait("the first backup", lambda: (stack.folder / "local" / ".last_backup").exists())
     expect("without backup.json a missed backup is made at the start, into BACKUP_ROOT", len(stack.files("local")) == 2)
     environment = stack.compose("exec", "-T", "backup", "env")
+    expect("the metrics tell the time of the last backup",
+           "timestamp_seconds 1" in stack.metrics() and 'failed{name="local"} 0' in stack.metrics())
     expect("the encryption key is not passed to the container", "ENCRYPT_SECRET_KEY" not in environment)
 
     obscured = stack.compose("exec", "-T", "backup", "rclone", "obscure", "storage").strip()
@@ -184,11 +191,13 @@ def scenario(stack: Stack) -> None:
     wait("the alert", lambda: "direct:" in stack.compose("logs", "telegram"))
     expect("one destination fails: an alert, the others get their copies", len(stack.files("local")) == before + 2)
     expect("the state of the container shows the failure", "direct" in stack.backup("health", ok=False))
+    expect("the metrics show which destination failed",
+           'failed{name="direct"} 1' in stack.metrics() and 'failed{name="local"} 0' in stack.metrics())
 
     (stack.folder / "config" / "backup.json").write_text("{", encoding="utf-8")
     wait("the alert", lambda: "not valid JSON" in stack.compose("logs", "telegram"))
     expect("a broken backup.json: an alert, the container keeps running",
-           "not valid JSON" in stack.backup("health", ok=False))
+           "not valid JSON" in stack.backup("health", ok=False) and 'failed{name="config"} 1' in stack.metrics())
     account = {"type": "service_account", "client_email": "a@b", "private_key": "x", "private_key_id": "1"}
     (stack.folder / "config" / "gdrive_key.json").write_text(json.dumps(account), encoding="utf-8")
     google = {"type": "google", "shared_drive": "1"}

@@ -33,7 +33,7 @@ def back_up(destinations: Iterable[Destination]) -> dict[str, str]:
             try:
                 for name, path in files.items():
                     destination.put(path, name)
-                log(f'{destination.name}: ✅ {", ".join(files)}')
+                log(f'{destination.name}: copied {", ".join(files)}')
                 # the old copies go only after the new ones have arrived, and only when there is a full new pair
                 if not errors.keys() & DUMPS.keys():
                     for name in outdated(destination.names(), destination.keep_days, now):
@@ -42,7 +42,7 @@ def back_up(destinations: Iterable[Destination]) -> dict[str, str]:
             except (BackupError, OSError) as error:
                 errors[destination.name] = str(error)
     for name, text in errors.items():
-        log(f'{name}: ❌ {text}')
+        log(f'{name}: {text}', 'ERROR')
     return errors
 
 
@@ -71,9 +71,9 @@ def restore(destination: Destination, stamp: str, databases: Iterable[str]) -> N
             destination.get(name, paths[database])
         if 'postgres' in paths:
             restore_postgres(paths['postgres'])
-            log(f'postgres: ✅ restored from {file_name("postgres", stamp)}')
+            log(f'postgres: restored from {file_name("postgres", stamp)}')
         if 'redis' in paths:
-            log(f'redis: ✅ restored from {file_name("redis", stamp)}, keys: {restore_redis(paths["redis"])}')
+            log(f'redis: restored from {file_name("redis", stamp)}, keys: {restore_redis(paths["redis"])}')
 
 
 DATABASES = tuple(NAMES)

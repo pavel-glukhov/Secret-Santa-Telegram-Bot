@@ -19,6 +19,7 @@ from app.bot.communication.users_checker import TelegramUnavailable, checking_us
 from app.bot.formatters import get_full_name
 from app.bot.languages.loader import translation
 from app.bot.languages.schemes import TranslationMainSchema
+from app.core import metrics
 from app.core.database.models import GameResult, Room, User
 from app.core.database.repo.exclusions import ExclusionRepo
 from app.core.database.repo.game_result import GameResultRepo
@@ -26,6 +27,7 @@ from app.core.database.repo.rooms import RoomRepo
 from app.core.database.repo.wishes import WishRepo
 from app.core.database.sessions import get_session
 from app.core.draw import MIN_PLAYERS, Exclusions, Repeats, random_cycle
+from app.core.logs import add_context
 from app.services.rooms import close_room
 
 logger = logging.getLogger(__name__)
@@ -48,6 +50,7 @@ async def send_result_of_game(room_number: int, semaphore=None) -> None:
     While rooms.draw_at is set the draw is not finished: an interrupted one
     is run again (draw_recovery) and only the results not sent yet are sent.
     """
+    add_context(room=room_number)
     if draw_is_running(room_number):
         logger.warning(f'The draw for the room [{room_number}] was skipped: it is running.')
         return
@@ -82,6 +85,7 @@ async def _hold_draw(room_number: int) -> int | None:
         except TelegramUnavailable as e:
             # draw_recovery runs the draw again in a minute
             logger.warning(f'The draw for the room [{room_number}] is put off, no connection to Telegram: {e}')
+            metrics.DRAWS.labels('postponed').inc()
             await RoomRepo(session).fill_draw_at(room_number, datetime.now(timezone.utc))
             return None
         if len(players) < MIN_PLAYERS:
@@ -92,6 +96,7 @@ async def _hold_draw(room_number: int) -> int | None:
         pairs = draw_pairs(players, excluded, await GameResultRepo(session).pairs_of(room.previous_id))
         await GameResultRepo(session).save_draw(
             room, [(santa.user_id, recipient.user_id) for santa, recipient in pairs])
+        metrics.DRAWS.labels('held').inc()
         logger.info(f'The draw for the room [{room_number}] took place: {len(pairs)} players.')
         return room.id
 
@@ -140,6 +145,8 @@ async def _mail_results(room_number: int, room_db_id: int) -> None:
             room_db_id, [message['user_id'] for message in messages if message['user_id'] not in undelivered])
         await _report_to_owner(room, pairs, undelivered, excluded, session)
         await GameResultRepo(session).finish_draw(room_db_id)
+    logger.info(f'The draw for the room [{room_number}] is finished: {stats.delivered} of {len(messages)} '
+                f'results were delivered.')
     # only now: until draw_at is empty the results belong to this mailing
     mark_pending(list(undelivered))
 
@@ -214,6 +221,7 @@ async def _active_players(room: Room, session) -> list[User]:
 
 async def _insufficient_number_players(room: Room, session) -> None:
     await close_room(session, room.number)
+    metrics.DRAWS.labels('not_enough_players').inc()
     logger.info(f'Insufficient number of players for the room [{room.number}]. The room was closed.')
 
     # The owner may have deleted the account (rooms.owner_id is SET NULL).

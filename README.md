@@ -33,6 +33,7 @@ Languages: Russian, English, Kazakh, Ukrainian.
 - [Startup checks](#startup-checks)
 - [Health and one instance](#health-and-one-instance)
 - [Data, backups and alerts](#data-backups-and-alerts)
+- [Logs and monitoring](#logs-and-monitoring)
 - [Administration](#administration)
 - [Development](#development)
 - [Changelog](#changelog)
@@ -175,7 +176,8 @@ docker compose version
 Create `.env` from `.env.example` and fill it in (see the table below). The encryption key:
 
 ```bash
-python manage.py generate_key
+python manage.py generate_key                                        # with the dependencies installed
+docker compose run --rm --no-deps backend python manage.py generate_key   # without Python, Docker only
 ```
 
 ### Environment variables
@@ -187,6 +189,8 @@ python manage.py generate_key
 |  | `TELEGRAM_LOGIN` | Bot username without `@` | ❌ *none* | Example: `my_bot_name` |
 |  | `TELEGRAM_CHAT_ID` | Administrator's chat ID | ❌ *none* | Alerts on CRITICAL errors and failed backups; empty turns them off. This user can also use the [admin commands](#administration). The administrator must have started the bot. Example: `999999999` |
 |  | `SUPPORT_ACCOUNT` | Support contact (Telegram username) | ❌ *none* | Shown on the About page |
+|  | `TELEGRAM_TEST_SERVER` | `true`: the bot works in [Telegram's test environment](https://core.telegram.org/bots/webapps#testing-mini-apps) | `false` | It has accounts and bots of its own: a token of a test bot is needed |
+|  | `TELEGRAM_API_SERVER` | Address of another Bot API server | *(empty)* | Empty: `https://api.telegram.org`. Example for [a server of your own](https://github.com/tdlib/telegram-bot-api): `http://bot-api:8081`; in Docker `localhost` is the container itself |
 | **Rooms** | `ROOM_NUMBER_LENGTH` | Length of the room number | `6` | Allowed: `5–8` |
 |  | `USER_ROOMS_LIMIT` | Maximum open rooms per user | `3` |  |
 | **PostgreSQL** | `DATABASE_NAME` | Database name | ❌ *none* |  |
@@ -199,11 +203,17 @@ python manage.py generate_key
 | **Redis** | `REDIS_HOST` | Redis host | `redis` | `redis` for Docker, `localhost` locally |
 |  | `REDIS_PORT` | Redis port | `6379` |  |
 |  | `REDIS_DB` | Redis database index | `0` |  |
-|  | `REDIS_PASSWORD` | Redis password | *(empty)* | If auth is disabled |
+|  | `REDIS_PASSWORD` | Redis password | *(empty)* | Required in Docker: the Redis container does not start without it |
+|  | `REDIS_LOGLEVEL` | Log level of the Redis container | `warning` | `debug`, `verbose`, `notice`, `warning` |
+|  | `REDIS_MAXMEM` | Memory limit of the Redis container | `300mb` | When it is reached, Redis refuses to write, it does not delete the draws |
 | **Webhook & HTTPS** | `DOMAIN_NAME` | Domain for the webhook (no http/https) | ❌ *none* | Required for webhook |
 |  | `WEBHOOK_SECRET` | Secret Telegram sends with every webhook request | *(empty)* | Optional. 1–256 chars `A-Z a-z 0-9 _ -`; requests without it are rejected when set |
 |  | `EMAIL` | Email for SSL certificates | ❌ *none* | Required for webhook |
-| **System** | `SERVER_TIMEZONE` | Server time zone | `Asia/Almaty` |  |
+| **Logs and monitoring** | `LOG_LEVEL` | Log level of the bot | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR` |
+|  | `LOG_FORMAT` | `json` or `text` | `json` | `text` is easier to read in a terminal |
+|  | `METRICS_ENABLED` | `true` turns on `/metrics` and `/health` for the [monitoring](#logs-and-monitoring) | `false` |  |
+|  | `METRICS_PORT` | Their port inside the Docker network | `9464` |  |
+| **System** | `SERVER_TIMEZONE` | Server time zone | `UTC` | Example: `Asia/Almaty` |
 |  | `BACKUP_ROOT` | Folder of this computer for the [backups](#backups) | `./backups` | Example: `D:/backups/santa` |
 |  | `BACKUP_EXTRA_ROOT` | A second folder for the backups | *(empty)* |  |
 |  | `BACKUP_KEEP_DAYS` | Days the backups are kept, `0`: forever | `7` |  |
@@ -364,8 +374,12 @@ The bot runs in one of two independent modes.
 Locally (reads `.env` from the project folder):
 
 ```bash
+pip install -r requirements.txt
+alembic upgrade head              # create or update the tables
 python -m app.runtimes.polling
 ```
+
+Start PostgreSQL and Redis yourself and set `DATABASE_HOST=localhost` and `REDIS_HOST=localhost` in `.env`.
 
 With Docker:
 
@@ -451,7 +465,7 @@ instance that holds it. Webhook mode: run uvicorn with one worker (the default).
 
 - polling: touches `/tmp/santa-heartbeat`; the compose healthcheck fails when the file is older than
   60 seconds (a service does not answer, or the process hangs);
-- webhook: `GET /health` answers `200` or `503`; the compose healthcheck asks it inside the container,
+- webhook: `GET /health` answers `200` or `503` with the reason; the compose healthcheck asks it inside the container,
   Caddy does not expose it.
 
 `docker compose ps` shows the backend as `healthy` or `unhealthy`. Docker itself does not restart an
@@ -482,6 +496,96 @@ answer pauses every send.
 
 ---
 
+## Logs and monitoring
+
+### Logs
+
+The bot writes to stdout, one line of JSON for a record:
+
+```json
+{"timestamp": "2026-12-26T18:00:01.250+05:00", "level": "INFO", "logger": "app.bot.communication.result_mailing", "message": "The draw for the room [123456] took place: 5 players.", "job": "123456", "room": 123456, "source": "result_mailing.py:101"}
+```
+
+- Every record says what it belongs to: `update_id` and `user_id` while a user is answered, `job` and `room` in the jobs
+  of the scheduler. The error with its traceback is in `exception`.
+- The token of the bot is replaced with `<token>`. Addresses, phones, wishes and texts of messages are not written, but
+  the Telegram IDs of the users are: limit the access to the logs.
+- `LOG_LEVEL=DEBUG` shows the details, `LOG_FORMAT=text` plain text.
+- The logs of a container take at most 50 MB: the old ones are deleted.
+
+```bash
+docker compose logs -f backend
+```
+
+### Metrics
+
+Off by default. Turn them on in `.env` and run `docker compose up -d`:
+
+```
+METRICS_ENABLED=true
+```
+
+The bot (`backend:9464`) serves `/metrics` and `/health` in both modes, the backup container (`backup:9464`) serves
+`/metrics`. The port is visible inside the Docker network only. There are no names, IDs or room numbers in the metrics.
+
+| Metric | What it shows |
+|--|--|
+| `santa_draws_overdue` | draws more than 5 minutes late |
+| `santa_results_undelivered` | Santas whose result did not arrive (usually they blocked the bot) |
+| `santa_service_up{service}` | whether `postgres` and `redis` answer |
+| `santa_instance_lock_held` | whether this instance holds the lock |
+| `santa_draws_total{result}` | draws: `held`, `not_enough_players`, `postponed` (no connection to Telegram) |
+| `santa_messages_total{result}` | messages the bot sent on its own: `delivered`, `blocked`, `failed` |
+| `santa_message_retries_total{reason}` | repeated attempts: `flood_limit` ("Too Many Requests"), `connection` |
+| `santa_update_seconds{type}` | number and duration of the handled updates of Telegram |
+| `santa_unhandled_errors_total` | unhandled errors |
+| `santa_jobs_total{task,result}`, `santa_jobs_scheduled{task}` | finished and waiting jobs of the scheduler |
+| `santa_log_records_total{level}` | log records from `WARNING` up |
+| `santa_users{state}`, `santa_rooms{state}` | users and rooms |
+| `santa_backup_last_success_timestamp_seconds` | when a daily backup reached every destination |
+| `santa_backup_failed{name}` | `1`: a dump or a destination failed, or `backup.json` has a mistake (`config`) |
+
+`/health` answers `200` or `503` and names the reason:
+
+```json
+{"status": "unavailable", "checks": {"postgres": "ok", "redis": "ConnectionError", "instance_lock": "ok"}}
+```
+
+### Prometheus, Loki and Grafana
+
+They are not a part of the project. Ready examples are in [deploy/monitoring](deploy/monitoring):
+
+| File | What for |
+|--|--|
+| [prometheus.yml](deploy/monitoring/prometheus.yml) | where to take the metrics |
+| [alerts.yml](deploy/monitoring/alerts.yml) | alerts: the bot does not answer, a draw is overdue, no fresh backup and others |
+| [config.alloy](deploy/monitoring/config.alloy) | Grafana Alloy: the logs go to Loki |
+
+Prometheus must be in the Docker network of the bot, `<project name>_default` (`docker network ls`). In its compose file:
+
+```yaml
+services:
+  prometheus:
+    networks: [default, santa]
+
+networks:
+  santa:
+    external: true
+    name: secret-santa-telegram-bot_default
+```
+
+Add Prometheus and Loki as data sources in Grafana. Examples of queries to the logs:
+
+```text
+{app="secret-santa", level="ERROR"}
+{app="secret-santa", service="backend"} | json | room="123456"
+```
+
+If the whole computer goes down, a monitoring on the same computer cannot tell: keep it on another machine or check the
+bot from outside.
+
+---
+
 ## Administration
 
 Administrators are the `TELEGRAM_CHAT_ID` user and the superusers.
@@ -489,9 +593,11 @@ Administrators are the `TELEGRAM_CHAT_ID` user and the superusers.
 Superusers are managed from the command line:
 
 ```bash
-python manage.py set_superuser <telegram_user_id>
-python manage.py remove_superuser <telegram_user_id>
+docker compose exec backend python manage.py set_superuser <telegram_user_id>
+docker compose exec backend python manage.py remove_superuser <telegram_user_id>
 ```
+
+Without Docker: the same `python manage.py …`. The user must have started the bot (/start) first.
 
 Bot commands for administrators (for everyone else they do not exist):
 
@@ -580,7 +686,7 @@ Where the code is:
 | `app/bot` | Telegram: `handlers`, `views` (the menu of a room), `keyboards`, `communication` (messages and jobs) |
 | `app/web` | the webhook, `/health`, the admin panel |
 | `app/runtimes` | the two entry points and the startup |
-| `deploy/backup` | the backup container; does not depend on the bot |
+| `deploy` | the backup container (does not depend on the bot), Caddy, examples for the monitoring |
 
 `tests/unit/test_architecture.py` keeps the layers apart. The functions the scheduler calls (`send_result_of_game`,
 the reminders) must stay where they are: Redis keeps their address.
@@ -596,6 +702,15 @@ An API for other services is only planned: [docs/api-plan.ru.md](docs/api-plan.r
 ## Changelog
 
 **Unreleased**
+* Metrics for Prometheus and `/health` with the reason of a failure in both modes, turned on with `METRICS_ENABLED`;
+  examples of alerts and of sending the logs to Loki.
+* Logs: every record is valid JSON (quotes and tracebacks used to break it), says which user, room or job it belongs
+  to, and hides the token. `LOG_LEVEL`, `LOG_FORMAT`; the size of the logs is limited.
+* Events that were missing in the logs: a draw set or cancelled, the outcome of sending the results, the reason of a
+  failure, an interrupted broadcast and others.
+* Without a connection to Redis the bot stood still for up to a minute at a time; now it goes on working and answers
+  `/health`.
+* The defaults in the table of the variables really work: before, the bot did not start without them.
 * Backups are made by a container of their own, `backup`, instead of `setup.sh`, cron and shell scripts. It works on
   Windows too. Destinations: folders of the computer, Google Drive, any storage of rclone; the settings are in
   `config/backup/backup.json`, keys as files or directly.

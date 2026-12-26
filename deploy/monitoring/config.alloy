@@ -1,0 +1,47 @@
+// An example for Grafana Alloy: the logs of the containers of the bot go to Loki, see "Logs and monitoring" in README.md.
+// Alloy needs /var/run/docker.sock (read only).
+
+discovery.docker "santa" {
+  host = "unix:///var/run/docker.sock"
+  filter {
+    name   = "label"
+    // the name of the compose project: the folder of the bot
+    values = ["com.docker.compose.project=" + coalesce(sys.env("SANTA_PROJECT"), "secret-santa-telegram-bot")]
+  }
+}
+
+discovery.relabel "santa" {
+  targets = discovery.docker.santa.targets
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+  }
+}
+
+loki.source.docker "santa" {
+  host       = "unix:///var/run/docker.sock"
+  targets    = discovery.relabel.santa.output
+  labels     = {app = "secret-santa"}
+  forward_to = [loki.process.santa.receiver]
+}
+
+loki.process "santa" {
+  // only the bot and the backups write JSON; the lines of PostgreSQL, Redis and Caddy pass as they are
+  stage.json {
+    expressions = {level = "level", timestamp = "timestamp"}
+  }
+  stage.labels {
+    values = {level = ""}
+  }
+  stage.timestamp {
+    source = "timestamp"
+    format = "RFC3339Nano"
+  }
+  forward_to = [loki.write.santa.receiver]
+}
+
+loki.write "santa" {
+  endpoint {
+    url = coalesce(sys.env("LOKI_URL"), "http://loki:3100/loki/api/v1/push")
+  }
+}

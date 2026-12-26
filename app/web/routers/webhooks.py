@@ -20,6 +20,7 @@ async def webhook_endpoint(
         x_telegram_bot_api_secret_token: str | None = Header(default=None)):
     secret = load_config().web.webhook_secret
     if secret and not hmac.compare_digest(x_telegram_bot_api_secret_token or '', secret):
+        logger.warning("Webhook request with a wrong secret token")
         raise HTTPException(status_code=403, detail="Forbidden")
 
     try:

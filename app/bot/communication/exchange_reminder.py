@@ -20,6 +20,7 @@ from app.core.database.models import Room, User
 from app.core.database.repo.game_result import GameResultRepo
 from app.core.database.repo.rooms import RoomRepo
 from app.core.database.sessions import get_session
+from app.core.logs import add_context
 from app.core.scheduler.operations import EXCHANGE, FOLLOWUP, TaskScheduler, room_task_id
 
 logger = logging.getLogger(__name__)
@@ -66,8 +67,7 @@ async def schedule_missing_followups() -> None:
 
 def remove_exchange_reminder(room_number: int) -> None:
     for kind in (EXCHANGE, FOLLOWUP):
-        if task := TaskScheduler().get_task(room_task_id(room_number, kind)):
-            task.remove()
+        TaskScheduler().remove_task(room_task_id(room_number, kind))
 
 
 async def send_exchange_reminder(room_number: int, exchange_date: str) -> None:
@@ -75,6 +75,7 @@ async def send_exchange_reminder(room_number: int, exchange_date: str) -> None:
     The reminder job. Nothing is sent when the room is gone, its gift day
     changed meanwhile, or the draw has not taken place yet.
     """
+    add_context(room=room_number)
     async with get_session() as session:
         room = await RoomRepo(session).get(room_number)
         if room is None or room.exchange_date is None or room.exchange_date.isoformat() != exchange_date:
@@ -111,6 +112,7 @@ async def send_exchange_followup(room_number: int, exchange_date: str) -> None:
     who has not marked it, and their names to the owner. Nobody is told
     anything when all the gifts are received.
     """
+    add_context(room=room_number)
     async with get_session() as session:
         room = await RoomRepo(session).get(room_number)
         if room is None or room.exchange_date is None or room.exchange_date.isoformat() != exchange_date:

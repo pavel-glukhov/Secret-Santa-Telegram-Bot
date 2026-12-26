@@ -38,6 +38,8 @@ async def update_language(callback: types.CallbackQuery,
 
     await UserRepo(session).update_user(user_id=event_from_user.id, language=language)
 
+    logger.info(f'The user [{event_from_user.id}] chose the language {language}')
+
     lang = translation(language)
     await callback.message.edit_text(
         text=format_html(lang.messages.main_menu.select_language_answer, language=language.upper()),

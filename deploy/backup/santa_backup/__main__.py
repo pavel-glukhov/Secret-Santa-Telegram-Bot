@@ -33,7 +33,7 @@ def _scheduled(chosen: tuple) -> dict[str, str]:
         with _alone(wait=True):
             return runs.back_up(chosen)
     except Exception as error:  # the schedule must go on whatever happens
-        log(f'❌ {type(error).__name__}: {error}')
+        log(f'{type(error).__name__}: {error}', 'ERROR')
         return {'backup': str(error) if isinstance(error, BackupError) else type(error).__name__}
 
 

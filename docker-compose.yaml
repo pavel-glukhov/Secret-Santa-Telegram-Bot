@@ -20,7 +20,7 @@ services:
     extends:
       file: docker-compose.base.yaml
       service: backend
-    command: uvicorn app.runtimes.webhook:create_app --factory --host 0.0.0.0 --port 8000
+    command: uvicorn app.runtimes.webhook:create_app --factory --host 0.0.0.0 --port 8000 --log-config logging.yaml
     expose:
       - "8000"
     # "unhealthy" in docker ps when PostgreSQL or Redis stops answering;
@@ -35,6 +35,11 @@ services:
   caddy:
     image: caddy:2.11.9
     restart: always
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
     ports:
       - "80:80"
       - "443:443"

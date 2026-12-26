@@ -12,6 +12,7 @@ from contextlib import suppress
 from aiogram.exceptions import TelegramAPIError
 from app.bot.communication.broadcast import cancel_broadcast
 from app.bot.loader import bot, dp
+from app.runtimes import monitoring
 from app.runtimes.startup import (StartupError, close_storage, init_application,
                                stop_scheduler, use_redis_storage)
 from app.core.config.app_config import load_config, setup_logging
@@ -51,6 +52,7 @@ class PollingApp:
         await self.shutdown()
 
     async def shutdown(self):
+        await monitoring.stop()
         logger.info("Cancelling polling task")
         if self._polling_task:
             self._polling_task.cancel()
@@ -78,6 +80,7 @@ async def release_after_failure() -> None:
     After a failure past the startup checks the scheduler runs, the lock is
     held and the FSM storage and the bot session are open.
     """
+    await monitoring.stop()
     await cancel_broadcast()
     stop_scheduler()
     await close_storage()

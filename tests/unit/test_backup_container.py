@@ -5,14 +5,16 @@ from datetime import datetime, time, timedelta
 from pathlib import Path
 
 import pytest
+from prometheus_client.parser import text_string_to_metric_families
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'deploy' / 'backup'))
 
-from santa_backup import config, runs, schedule  # noqa: E402
+from santa_backup import config, metrics, runs, schedule  # noqa: E402
 from santa_backup.destinations import LocalFolder, last_line  # noqa: E402
 from santa_backup.errors import BackupError, ConfigError  # noqa: E402
 from santa_backup.files import outdated  # noqa: E402
+from santa_backup.log import log  # noqa: E402
 
 KEY = {'type': 'service_account', 'private_key': 'line\nline'}
 
@@ -217,3 +219,28 @@ class TestSchedule:
         scheduler.step(self.NOW)
         assert len(world.runs) == 1
         assert scheduler.health_file.read_text() == ''
+
+
+def test_the_metrics_of_the_backups(tmp_path):
+    done = tmp_path / 'done'
+    names = ['config', 'postgres', 'my "nas"']
+
+    def read(failed):
+        families = text_string_to_metric_families(metrics.render(failed, names, done))
+        return {(sample.name, *sample.labels.values()): sample.value for family in families for sample in family.samples}
+
+    assert read(set())['santa_backup_last_success_timestamp_seconds',] == 0
+    done.write_text('')
+    values = read({'my "nas"'})
+    assert values['santa_backup_last_success_timestamp_seconds',] == done.stat().st_mtime
+    assert (values['santa_backup_failed', 'my "nas"'], values['santa_backup_failed', 'postgres']) == (1, 0)
+
+
+def test_the_log_is_json_by_default(capsys, monkeypatch):
+    monkeypatch.delenv('LOG_FORMAT', raising=False)
+    log('copied "x"', 'ERROR')
+    entry = json.loads(capsys.readouterr().out)
+    assert (entry['level'], entry['logger'], entry['message']) == ('ERROR', 'backup', 'copied "x"')
+    monkeypatch.setenv('LOG_FORMAT', 'text')
+    log('copied')
+    assert capsys.readouterr().out.rstrip().endswith('INFO     copied')

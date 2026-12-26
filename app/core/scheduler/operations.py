@@ -2,8 +2,10 @@ import logging
 from datetime import datetime
 from collections.abc import Callable
 
+from apscheduler.events import EVENT_JOB_ERROR, EVENT_JOB_EXECUTED, EVENT_JOB_MISSED, JobExecutionEvent
 from apscheduler.job import Job
 
+from app.core import metrics
 from app.core.scheduler import scheduler
 
 logger = logging.getLogger(__name__)
@@ -14,6 +16,20 @@ EXCHANGE = 'exchange'
 # the day after the gift day
 FOLLOWUP = 'followup'
 ROOM_TASK_KINDS = (REMINDER, EXCHANGE, FOLLOWUP)
+
+
+DRAW = 'draw'
+PERIODIC = ('draw-recovery', 'group-cards', 'contacts-cleanup')
+JOB_NAMES = (DRAW, *ROOM_TASK_KINDS, *PERIODIC)
+
+
+def job_name(job_id: str) -> str:
+    """What a job is, without the number of its room: one of JOB_NAMES or 'other'."""
+    if job_id.isdigit():
+        return DRAW
+    number, _, kind = job_id.partition('-')
+    name = kind if number.isdigit() else job_id
+    return name if name in JOB_NAMES else 'other'
 
 
 def room_task_id(room_number: int, kind: str | None = None) -> str:
@@ -53,8 +69,7 @@ class TaskScheduler:
             id=str(task_id)
         )
         logger.info(
-            f'New task {task_id} has been setup on '
-            f'{date_time.strftime("%Y-%b-%d, %H:%M:%S")}'
+            f'New task [{task_id}] has been set up on {task.next_run_time or date_time}'
         )
         return task
 
@@ -95,5 +110,18 @@ class TaskScheduler:
             task.remove()
             logger.info(f'The task [{task_id}] has been removed.')
             return True
-        logger.info(f'The requested [{task_id}] task does not existed.')
+        logger.debug(f'There is no task [{task_id}] to remove.')
         return False
+
+
+RESULTS = {EVENT_JOB_EXECUTED: 'ok', EVENT_JOB_ERROR: 'error', EVENT_JOB_MISSED: 'missed'}
+for _name in JOB_NAMES:
+    for _result in RESULTS.values():
+        metrics.JOBS.labels(_name, _result)
+
+
+def _count_job(event: JobExecutionEvent) -> None:
+    metrics.JOBS.labels(job_name(event.job_id), RESULTS[event.code]).inc()
+
+
+scheduler.add_listener(_count_job, EVENT_JOB_EXECUTED | EVENT_JOB_ERROR | EVENT_JOB_MISSED)

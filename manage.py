@@ -51,8 +51,11 @@ def register_webhook():
     if config.web.webhook_secret:
         params['secret_token'] = config.web.webhook_secret
 
+    # as the bot itself: another Bot API server, the test environment
+    server = config.bot.api_server or 'https://api.telegram.org'
+    test = '/test' if config.bot.test_server else ''
     response = requests.post(
-        f'https://api.telegram.org/bot{config.bot.token}/setWebhook',
+        f'{server}/bot{config.bot.token}{test}/setWebhook',
         data=params,
         timeout=10,
     )

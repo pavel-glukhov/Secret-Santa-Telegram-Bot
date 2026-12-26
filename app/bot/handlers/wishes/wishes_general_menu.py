@@ -82,6 +82,7 @@ async def process_updating_wishes(message: types.Message,
         return
 
     await WishRepo(session).create_or_update_wish_for_room(wish=wish, user_id=user_id, room_number=room_number)
+    logger.info(f'The user [{user_id}] changed the wishes in the room [{room_number}]')
     await edit_prompt(state, message,
                       format_html(lang.messages.wishes_menu.changed_wishes, room_name=room.name, wish=wish),
                       back_keyboard(lang, f'room_menu_{room_number}'))

@@ -1,3 +1,4 @@
+import logging
 from contextlib import suppress
 from typing import Any
 from collections.abc import Awaitable, Callable
@@ -10,6 +11,8 @@ from app.bot.filters.admin import is_admin
 from app.bot.formatting import format_html
 from app.core.config.app_config import load_config
 from app.core.database.models import User
+
+logger = logging.getLogger(__name__)
 
 
 class BanMiddleware(BaseMiddleware):
@@ -30,6 +33,7 @@ class BanMiddleware(BaseMiddleware):
         if user is None or user.banned_at is None or self._allowed(event) or await is_admin(session, user.user_id):
             return await handler(event, data)
 
+        logger.info(f'The update of [ID:{user.user_id}] was refused: the user is blocked by an administrator')
         text = format_html(data['lang'].messages.admin.user_banned, support_account=load_config().support_account)
         with suppress(TelegramAPIError):
             if event.message:

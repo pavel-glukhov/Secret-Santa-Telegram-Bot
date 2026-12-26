@@ -34,6 +34,7 @@ Telegram-бот для игры «Тайный Санта»: создай ком
 - [Проверка сервисов при запуске](#проверка-сервисов-при-запуске)
 - [Здоровье и один экземпляр](#здоровье-и-один-экземпляр)
 - [Данные, бэкапы и алерты](#данные-бэкапы-и-алерты)
+- [Логи и мониторинг](#логи-и-мониторинг)
 - [Администрирование](#администрирование)
 - [Разработка](#разработка)
 - [Changelog](#changelog)
@@ -176,7 +177,8 @@ docker compose version
 Создайте `.env` по примеру `.env.example` и заполните его (см. таблицу ниже). Ключ шифрования:
 
 ```bash
-python manage.py generate_key
+python manage.py generate_key                                        # с установленными зависимостями
+docker compose run --rm --no-deps backend python manage.py generate_key   # без Python, только Docker
 ```
 
 ### Переменные окружения
@@ -188,6 +190,8 @@ python manage.py generate_key
 |  | `TELEGRAM_LOGIN` | Username бота без `@` | ❌ *нет* | Пример: `my_bot_name` |
 |  | `TELEGRAM_CHAT_ID` | Chat ID администратора | ❌ *нет* | Алерты о критических ошибках и неудачных бэкапах; пусто — алерты выключены. Этот пользователь также может пользоваться [командами администратора](#администрирование). Администратор должен запустить бота (/start). Пример: `999999999` |
 |  | `SUPPORT_ACCOUNT` | Контакт поддержки (Telegram) | ❌ *нет* | Показывается на странице «Об игре» |
+|  | `TELEGRAM_TEST_SERVER` | `true` — бот работает в [тестовой среде Telegram](https://core.telegram.org/bots/webapps#testing-mini-apps) | `false` | Там отдельные аккаунты и боты: нужен токен тестового бота |
+|  | `TELEGRAM_API_SERVER` | Адрес другого сервера Bot API | *(пусто)* | Пусто — `https://api.telegram.org`. Пример для [своего сервера](https://github.com/tdlib/telegram-bot-api): `http://bot-api:8081`; в Docker `localhost` — это сам контейнер |
 | **Комнаты** | `ROOM_NUMBER_LENGTH` | Длина номера комнаты | `6` | Допустимо: `5–8` |
 |  | `USER_ROOMS_LIMIT` | Максимум открытых комнат на пользователя | `3` |  |
 | **PostgreSQL** | `DATABASE_NAME` | Имя базы данных | ❌ *нет* |  |
@@ -200,11 +204,17 @@ python manage.py generate_key
 | **Redis** | `REDIS_HOST` | Хост Redis | `redis` | `redis` — Docker, `localhost` — локально |
 |  | `REDIS_PORT` | Порт Redis | `6379` |  |
 |  | `REDIS_DB` | Номер базы Redis | `0` |  |
-|  | `REDIS_PASSWORD` | Пароль Redis | *(пусто)* | Если авторизация не используется |
+|  | `REDIS_PASSWORD` | Пароль Redis | *(пусто)* | Обязательна в Docker: без пароля контейнер Redis не запустится |
+|  | `REDIS_LOGLEVEL` | Уровень логов контейнера Redis | `warning` | `debug`, `verbose`, `notice`, `warning` |
+|  | `REDIS_MAXMEM` | Предел памяти контейнера Redis | `300mb` | При нехватке Redis отказывает в записи, но не удаляет жеребьёвки |
 | **Webhook и HTTPS** | `DOMAIN_NAME` | Домен для webhook (без http/https) | ❌ *нет* | Обязательна для webhook |
 |  | `WEBHOOK_SECRET` | Секрет, который Telegram передаёт с каждым запросом webhook | *(пусто)* | Необязательна. 1–256 символов `A-Z a-z 0-9 _ -`; если задана, запросы без неё отклоняются |
 |  | `EMAIL` | Email для SSL-сертификатов | ❌ *нет* | Обязательна для webhook |
-| **Система** | `SERVER_TIMEZONE` | Часовой пояс сервера | `Asia/Almaty` |  |
+| **Логи и мониторинг** | `LOG_LEVEL` | Уровень логов бота | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR` |
+|  | `LOG_FORMAT` | `json` или `text` | `json` | `text` удобнее читать в терминале |
+|  | `METRICS_ENABLED` | `true` — включить `/metrics` и `/health` для [мониторинга](#логи-и-мониторинг) | `false` |  |
+|  | `METRICS_PORT` | Их порт внутри сети Docker | `9464` |  |
+| **Система** | `SERVER_TIMEZONE` | Часовой пояс сервера | `UTC` | Пример: `Asia/Almaty` |
 |  | `BACKUP_ROOT` | Папка на этом компьютере для [бэкапов](#бэкапы) | `./backups` | Пример: `D:/backups/santa` |
 |  | `BACKUP_EXTRA_ROOT` | Вторая папка для бэкапов | *(пусто)* |  |
 |  | `BACKUP_KEEP_DAYS` | Сколько дней хранить бэкапы, `0` — всегда | `7` |  |
@@ -366,8 +376,12 @@ docker compose up -d
 Локально (читает `.env` из папки проекта):
 
 ```bash
+pip install -r requirements.txt
+alembic upgrade head              # создать или обновить таблицы
 python -m app.runtimes.polling
 ```
+
+PostgreSQL и Redis нужно запустить самостоятельно, а в `.env` указать `DATABASE_HOST=localhost` и `REDIS_HOST=localhost`.
 
 Через Docker:
 
@@ -453,7 +467,7 @@ Application startup aborted, unavailable services:
 
 - polling: обновляет файл `/tmp/santa-heartbeat`; healthcheck в compose не проходит, если файл старше
   60 секунд (сервис не отвечает или процесс завис);
-- webhook: `GET /health` отвечает `200` или `503`; healthcheck в compose обращается к нему внутри
+- webhook: `GET /health` отвечает `200` или `503` с причиной; healthcheck в compose обращается к нему внутри
   контейнера, Caddy его наружу не отдаёт.
 
 `docker compose ps` показывает backend как `healthy` или `unhealthy`. Сам Docker нездоровый контейнер
@@ -485,6 +499,96 @@ Application startup aborted, unavailable services:
 
 ---
 
+## Логи и мониторинг
+
+### Логи
+
+Бот пишет в stdout, по одной строке JSON на запись:
+
+```json
+{"timestamp": "2026-12-26T18:00:01.250+05:00", "level": "INFO", "logger": "app.bot.communication.result_mailing", "message": "The draw for the room [123456] took place: 5 players.", "job": "123456", "room": 123456, "source": "result_mailing.py:101"}
+```
+
+- К каждой записи добавлено, к чему она относится: `update_id` и `user_id` при ответе пользователю, `job` и `room` в
+  заданиях планировщика. Текст ошибки с трассировкой лежит в поле `exception`.
+- Токен бота в логах заменяется на `<token>`. Адреса, телефоны, пожелания и тексты сообщений не пишутся, но Telegram ID
+  пользователей есть: ограничьте доступ к логам.
+- `LOG_LEVEL=DEBUG` показывает подробности, `LOG_FORMAT=text` — обычный текст.
+- Логи каждого контейнера занимают не больше 50 МБ: старые удаляются.
+
+```bash
+docker compose logs -f backend
+```
+
+### Метрики
+
+По умолчанию выключены. Включите в `.env` и выполните `docker compose up -d`:
+
+```
+METRICS_ENABLED=true
+```
+
+Бот (`backend:9464`) отдаёт `/metrics` и `/health` в обоих режимах, контейнер бэкапов (`backup:9464`) — `/metrics`. Порт
+виден только внутри сети Docker. Имён, ID и номеров комнат в метриках нет.
+
+| Метрика | Что показывает |
+|--|--|
+| `santa_draws_overdue` | жеребьёвки, опоздавшие больше чем на 5 минут |
+| `santa_results_undelivered` | Санты, до которых не дошёл результат (обычно заблокировали бота) |
+| `santa_service_up{service}` | отвечают ли `postgres` и `redis` |
+| `santa_instance_lock_held` | держит ли этот экземпляр блокировку |
+| `santa_draws_total{result}` | жеребьёвки: `held`, `not_enough_players`, `postponed` (нет связи с Telegram) |
+| `santa_messages_total{result}` | сообщения по инициативе бота: `delivered`, `blocked`, `failed` |
+| `santa_message_retries_total{reason}` | повторы отправки: `flood_limit` («Too Many Requests»), `connection` |
+| `santa_update_seconds{type}` | число и длительность обработанных обновлений Telegram |
+| `santa_unhandled_errors_total` | необработанные ошибки |
+| `santa_jobs_total{task,result}`, `santa_jobs_scheduled{task}` | выполненные и ожидающие задания планировщика |
+| `santa_log_records_total{level}` | записи лога уровня `WARNING` и выше |
+| `santa_users{state}`, `santa_rooms{state}` | пользователи и комнаты |
+| `santa_backup_last_success_timestamp_seconds` | когда ежедневный бэкап дошёл во все места |
+| `santa_backup_failed{name}` | `1`: не удался дамп базы, место хранения или в `backup.json` ошибка (`config`) |
+
+`/health` отвечает `200` или `503` и называет причину:
+
+```json
+{"status": "unavailable", "checks": {"postgres": "ok", "redis": "ConnectionError", "instance_lock": "ok"}}
+```
+
+### Prometheus, Loki и Grafana
+
+Сами они в проект не входят. Готовые примеры — в [deploy/monitoring](deploy/monitoring):
+
+| Файл | Для чего |
+|--|--|
+| [prometheus.yml](deploy/monitoring/prometheus.yml) | откуда брать метрики |
+| [alerts.yml](deploy/monitoring/alerts.yml) | оповещения: бот не отвечает, просрочена жеребьёвка, нет свежего бэкапа и другие |
+| [config.alloy](deploy/monitoring/config.alloy) | Grafana Alloy: отправка логов в Loki |
+
+Prometheus должен быть в сети Docker бота, `<имя проекта>_default` (`docker network ls`). В его compose-файле:
+
+```yaml
+services:
+  prometheus:
+    networks: [default, santa]
+
+networks:
+  santa:
+    external: true
+    name: secret-santa-telegram-bot_default
+```
+
+В Grafana добавьте источники Prometheus и Loki. Примеры запросов к логам:
+
+```text
+{app="secret-santa", level="ERROR"}
+{app="secret-santa", service="backend"} | json | room="123456"
+```
+
+Если выключится весь компьютер, мониторинг на нём же об этом не сообщит: держите его на другой машине или проверяйте
+бота снаружи.
+
+---
+
 ## Администрирование
 
 Администраторы — пользователь из `TELEGRAM_CHAT_ID` и суперпользователи.
@@ -492,9 +596,11 @@ Application startup aborted, unavailable services:
 Суперпользователи назначаются из командной строки:
 
 ```bash
-python manage.py set_superuser <telegram_user_id>
-python manage.py remove_superuser <telegram_user_id>
+docker compose exec backend python manage.py set_superuser <telegram_user_id>
+docker compose exec backend python manage.py remove_superuser <telegram_user_id>
 ```
+
+Без Docker — те же команды `python manage.py …`. Пользователь сначала должен запустить бота (/start).
 
 Команды бота для администраторов (для остальных их нет):
 
@@ -584,7 +690,7 @@ python scripts/e2e.py broadcast   # рассылка на 150 пользоват
 | `app/bot` | Telegram: `handlers`, `views` (меню комнаты), `keyboards`, `communication` (сообщения и задания) |
 | `app/web` | webhook, `/health`, админка |
 | `app/runtimes` | две точки входа и запуск |
-| `deploy/backup` | контейнер бэкапов, от бота не зависит |
+| `deploy` | контейнер бэкапов (от бота не зависит), Caddy, примеры для мониторинга |
 
 `tests/unit/test_architecture.py` следит, чтобы слои не смешивались. Функции, которые вызывает планировщик
 (`send_result_of_game`, напоминания), переносить нельзя: их адрес хранится в Redis.
@@ -599,6 +705,14 @@ API для других сервисов пока только в планах: 
 ## Changelog
 
 **Не выпущено**
+* Метрики для Prometheus и `/health` с причиной сбоя в обоих режимах, включаются `METRICS_ENABLED`; примеры
+  оповещений и сбора логов в Loki.
+* Логи: каждая запись — верный JSON (раньше кавычки и трассировки его ломали), указано, к какому пользователю,
+  комнате или заданию она относится, токен скрыт. `LOG_LEVEL`, `LOG_FORMAT`; размер логов ограничен.
+* Записаны события, которых в логах не было: назначение и отмена жеребьёвки, итог отправки результатов, причина
+  сбоя, упавшая рассылка и другие.
+* Без связи с Redis бот замирал до минуты; теперь он продолжает работать и отвечает на `/health`.
+* Значения по умолчанию из таблицы переменных действительно работают: раньше бот без них не запускался.
 * Бэкапы делает отдельный контейнер `backup` вместо `setup.sh`, cron и shell-скриптов. Он работает и на Windows. Места
   хранения: папки на компьютере, Google Диск, любое хранилище rclone; настройки в `config/backup/backup.json`, ключи
   файлом или прямо в нём.

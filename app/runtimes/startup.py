@@ -13,6 +13,7 @@ from aiogram.fsm.storage.base import BaseStorage
 from aiogram.fsm.storage.redis import RedisStorage
 from redis.exceptions import RedisError
 
+from app import __version__
 from app.bot.communication.broadcast import resume_broadcast
 from app.bot.communication.contacts_cleanup import schedule_contacts_cleanup
 from app.bot.communication.draw_recovery import restore_draws
@@ -23,12 +24,14 @@ from app.bot.languages.loader import load_translations
 from app.bot.loader import bot, dp
 from app.bot.register_middlewares import register_middlewares
 from app.bot.register_routers import register_routers
+from app.core import runtime
 from app.core.config.app_config import AppConfig, setup_logging
 from app.core.config.app_config_validation import validate_room_length_value
 from app.core.database.health import check_database
 from app.core.health import instance_lock, monitor
 from app.core.redis import create_async_redis, get_redis_client
 from app.core.scheduler import allow_late_runs, scheduler
+from app.runtimes import monitoring
 
 logger = logging.getLogger(__name__)
 
@@ -57,6 +60,7 @@ async def init_application(config: AppConfig) -> None:
     registered or started in that case.
     """
     setup_logging(config)
+    logger.info(f"Secret Santa bot {__version__} is starting, {'webhook' if runtime.webhook else 'polling'} mode")
     validate_room_length_value(config)
 
     failures = await check_services(config)
@@ -87,6 +91,7 @@ async def init_application(config: AppConfig) -> None:
     resume_broadcast()
     # the results of the draws that did not reach their Santas are sent when they write
     await find_waiting_santas()
+    await monitoring.start(config)
     logger.info("All services are available, the bot is initialized")
 
 
