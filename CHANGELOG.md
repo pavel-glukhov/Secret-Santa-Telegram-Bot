@@ -1,6 +1,6 @@
 # Changelog
 
-**Unreleased**
+**v 0.10.1**
 * A [setup page](https://pavel-glukhov.github.io/Secret-Santa-Telegram-Bot/setup/): it makes `.env` and `backup.json` and gives the
   commands to start and check the bot. It opens an existing `.env` too.
 * A short README; the details are in `docs`.

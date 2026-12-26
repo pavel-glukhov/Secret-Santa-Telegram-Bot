@@ -7,7 +7,7 @@ A Telegram bot for the Secret Santa game: create a room, invite friends, collect
 
 Languages: Russian, English, Kazakh, Ukrainian.
 
-**Current version: 0.10.0**
+**Current version: 0.10.1**
 
 ## Features
 
